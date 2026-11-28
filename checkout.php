@@ -143,9 +143,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // Lấy restaurant_id từ sản phẩm đầu tiên trong giỏ hàng (mặc định 1)
         $restaurantId = 1;
         foreach ($cart as $id => $item) {
-            if (is_numeric($id) && (int)$id > 0) {
+            $checkProdId = !empty($item['productId']) ? (int)$item['productId'] : (int)preg_replace('/\D/', '', (string)$id);
+            if ($checkProdId > 0) {
                 $pCheck = $db->prepare("SELECT restaurant_id FROM products WHERE id = ? LIMIT 1");
-                $pCheck->execute([(int)$id]);
+                $pCheck->execute([$checkProdId]);
                 $rRow = $pCheck->fetch();
                 if (!empty($rRow['restaurant_id'])) {
                     $restaurantId = (int)$rRow['restaurant_id'];
