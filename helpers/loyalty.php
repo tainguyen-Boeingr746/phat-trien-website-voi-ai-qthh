@@ -191,8 +191,8 @@ function getMembershipTiers(): array {
                 }
             }
             $ratio = (float)($row['point_ratio'] ?? $row['points_ratio'] ?? 1.0);
-            $icon = $row['badge_icon'] ?? '';
-            if (empty($icon) || strpos($icon, 'fa-') !== false) {
+            $icon = trim((string)($row['badge_icon'] ?? ''));
+            if ($icon === '' || strpos($icon, 'fa-') !== false || strpos($icon, '?') !== false) {
                 $emojiMap = ['BRONZE' => '🥉', 'SILVER' => '🥈', 'GOLD' => '🥇', 'DIAMOND' => '💎'];
                 $icon = $emojiMap[$code] ?? '🥉';
             }
