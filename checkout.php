@@ -353,6 +353,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (empty($_SESSION['cart'])) {
                 unset($_SESSION['cart']);
             }
+            if ($userId > 0) {
+                require_once ROOT_PATH . '/helpers/cart_storage.php';
+                saveUserCartToDB($userId, $_SESSION['cart'] ?? []);
+            }
             unset($_SESSION['applied_coupon']);
 
             // Điều hướng

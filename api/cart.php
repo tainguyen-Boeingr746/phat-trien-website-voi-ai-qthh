@@ -5,6 +5,7 @@
  */
 require_once dirname(__DIR__) . '/config/config.php';
 require_once ROOT_PATH . '/helpers/response.php';
+require_once ROOT_PATH . '/helpers/cart_storage.php';
 
 if (!isset($_SESSION['cart']) || !is_array($_SESSION['cart'])) {
     $_SESSION['cart'] = [];
@@ -77,6 +78,7 @@ function getCartSummary() {
     if ($uid > 0) {
         if (!isset($_SESSION['user_carts'])) $_SESSION['user_carts'] = [];
         $_SESSION['user_carts'][$uid] = $_SESSION['cart'] ?? [];
+        saveUserCartToDB($uid, $_SESSION['cart'] ?? []);
     }
 
     $shippingFee = ($subtotal > 0 && $subtotal < 100000) ? 18000 : 0;

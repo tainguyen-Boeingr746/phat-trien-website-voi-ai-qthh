@@ -150,11 +150,19 @@ function setUserSession($user, $forceContext = null) {
         $_SESSION['user_role']    = $roleName;
         $_SESSION['user_avatar']  = $user['avatar_url'] ?? '';
 
-        // TÁCH BIỆT GIỎ HÀNG THEO TÀI KHOẢN (Per-User Cart Isolation)
+        // GIỮ & GỘP GIỎ HÀNG KHI ĐĂNG NHẬP (Giữ giỏ hàng trước khi đăng nhập + giỏ hàng cũ trong DB)
+        require_once __DIR__ . '/cart_storage.php';
+        $guestCart = (!empty($_SESSION['cart']) && is_array($_SESSION['cart'])) ? $_SESSION['cart'] : [];
         if (!isset($_SESSION['user_carts'])) {
             $_SESSION['user_carts'] = [];
         }
-        $_SESSION['cart'] = $_SESSION['user_carts'][$userId] ?? [];
+        $dbCart = loadUserCartFromDB($userId);
+        $savedCart = !empty($dbCart) ? $dbCart : ($_SESSION['user_carts'][$userId] ?? []);
+        $mergedCart = mergeCarts($savedCart, $guestCart);
+
+        $_SESSION['cart'] = $mergedCart;
+        $_SESSION['user_carts'][$userId] = $mergedCart;
+        saveUserCartToDB($userId, $mergedCart);
 
         // TÁCH BIỆT MÓN ĂN YÊU THÍCH THEO TÀI KHOẢN (Per-User Favorites Isolation)
         try {
@@ -177,6 +185,8 @@ function logoutUser($context = null) {
         $uid = (int)($_SESSION['user_id'] ?? 0);
         if ($uid > 0 && isset($_SESSION['cart'])) {
             $_SESSION['user_carts'][$uid] = $_SESSION['cart'];
+            require_once __DIR__ . '/cart_storage.php';
+            saveUserCartToDB($uid, is_array($_SESSION['cart']) ? $_SESSION['cart'] : []);
         }
         unset(
             $_SESSION['customer_user'],
