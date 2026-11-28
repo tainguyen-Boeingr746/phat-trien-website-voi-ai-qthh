@@ -6,7 +6,10 @@ require_once __DIR__ . '/config/config.php';
 requireLogin();
 
 $currentUser = currentUser();
-$cart = $_SESSION['cart'] ?? [];
+$rawCart = $_SESSION['cart'] ?? [];
+$cart = array_filter($rawCart, function($item) {
+    return !isset($item['selected']) || !empty($item['selected']);
+});
 
 if (empty($cart)) {
     header('Location: ' . getUrl('cart.php'));
@@ -343,8 +346,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $db->commit();
 
-            // Xóa giỏ hàng và voucher đã áp dụng
-            unset($_SESSION['cart']);
+            // Xóa các món đã đặt khỏi giỏ hàng và gỡ voucher đã áp dụng
+            foreach (array_keys($cart) as $orderedKey) {
+                unset($_SESSION['cart'][$orderedKey]);
+            }
+            if (empty($_SESSION['cart'])) {
+                unset($_SESSION['cart']);
+            }
             unset($_SESSION['applied_coupon']);
 
             // Điều hướng

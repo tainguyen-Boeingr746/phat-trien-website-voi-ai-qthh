@@ -10,6 +10,10 @@ if (!isset($_SESSION['cart']) || !is_array($_SESSION['cart'])) {
     $_SESSION['cart'] = [];
 }
 
+if (!defined('MAX_CART_ITEM_QTY')) {
+    define('MAX_CART_ITEM_QTY', 50);
+}
+
 $method = $_SERVER['REQUEST_METHOD'];
 $action = $_GET['action'] ?? $_POST['action'] ?? '';
 
@@ -18,18 +22,32 @@ function getCartSummary() {
     $rawCart = $_SESSION['cart'] ?? [];
     $items = [];
     $totalCount = 0;
+    $selectedCount = 0;
+    $selectedQty = 0;
     $subtotal = 0;
+    $selectedRawItems = [];
 
     foreach ($rawCart as $key => $item) {
-        $qty = max(1, (int)($item['qty'] ?? 1));
+        $qty = min(MAX_CART_ITEM_QTY, max(1, (int)($item['qty'] ?? 1)));
+        $_SESSION['cart'][$key]['qty'] = $qty;
+        $isSelected = !isset($item['selected']) || !empty($item['selected']);
+        $_SESSION['cart'][$key]['selected'] = $isSelected;
+
         $price = (float)($item['price'] ?? 0);
         $itemTotal = $qty * $price;
         $totalCount += $qty;
-        $subtotal += $itemTotal;
+
+        if ($isSelected) {
+            $subtotal += $itemTotal;
+            $selectedCount++;
+            $selectedQty += $qty;
+            $selectedRawItems[] = $_SESSION['cart'][$key];
+        }
 
         $itemCopy = $item;
         $itemCopy['cartKey'] = (string)$key;
         $itemCopy['qty'] = $qty;
+        $itemCopy['selected'] = $isSelected;
         $itemCopy['itemTotal'] = $itemTotal;
 
         // Chuẩn hóa và tự động phục hồi ảnh món ăn nếu session chưa có
@@ -68,7 +86,7 @@ function getCartSummary() {
     $discount = 0;
     if ($appliedCoupon && $subtotal > 0) {
         require_once __DIR__ . '/../helpers/voucher.php';
-        $vRes = validateAndCalculateVoucher($appliedCoupon, $subtotal, $uid > 0 ? $uid : null, (float)$shippingFee, array_values($rawCart));
+        $vRes = validateAndCalculateVoucher($appliedCoupon, $subtotal, $uid > 0 ? $uid : null, (float)$shippingFee, $selectedRawItems);
         if (!empty($vRes['valid'])) {
             $discount = (float)$vRes['discount_amount'];
         } else {
@@ -85,6 +103,10 @@ function getCartSummary() {
     return [
         'items'         => $items,
         'totalCount'    => $totalCount,
+        'selectedCount' => $selectedCount,
+        'selectedQty'   => $selectedQty,
+        'allSelected'   => (count($items) > 0 && $selectedCount === count($items)),
+        'maxQty'        => MAX_CART_ITEM_QTY,
         'subtotal'      => $subtotal,
         'shippingFee'   => $shippingFee,
         'discount'      => $discount,
@@ -193,11 +215,19 @@ if ($method === 'POST') {
             }
 
             if (isset($_SESSION['cart'][$cartKey])) {
-                $_SESSION['cart'][$cartKey]['qty'] += $qty;
+                $targetQty = $_SESSION['cart'][$cartKey]['qty'] + $qty;
+                if ($targetQty > MAX_CART_ITEM_QTY) {
+                    jsonError('Số lượng đặt tối đa cho mỗi món là ' . MAX_CART_ITEM_QTY . ' phần.');
+                }
+                $_SESSION['cart'][$cartKey]['qty'] = $targetQty;
+                $_SESSION['cart'][$cartKey]['selected'] = true;
                 if (empty($_SESSION['cart'][$cartKey]['image'])) {
                     $_SESSION['cart'][$cartKey]['image'] = $itemImg;
                 }
             } else {
+                if ($qty > MAX_CART_ITEM_QTY) {
+                    jsonError('Số lượng đặt tối đa cho mỗi món là ' . MAX_CART_ITEM_QTY . ' phần.');
+                }
                 $_SESSION['cart'][$cartKey] = [
                     'id'            => $cartKey,
                     'productId'     => $idKey,
@@ -212,6 +242,7 @@ if ($method === 'POST') {
                     'price'         => $unitPrice,
                     'image'         => $itemImg,
                     'qty'           => $qty,
+                    'selected'      => true,
                 ];
             }
 
@@ -222,9 +253,44 @@ if ($method === 'POST') {
             if (!$productId || !isset($_SESSION['cart'][$productId])) {
                 jsonError('Không tìm thấy món ăn trong giỏ hàng.');
             }
-            $newQty = max(1, (int)($input['qty'] ?? $_POST['qty'] ?? 1));
-            $_SESSION['cart'][$productId]['qty'] = $newQty;
+            $rawQty = (int)($input['qty'] ?? $_POST['qty'] ?? 1);
+            if ($rawQty < 1) {
+                jsonError('Số lượng đặt tối thiểu là 1 phần.');
+            }
+            if ($rawQty > MAX_CART_ITEM_QTY) {
+                jsonError('Số lượng đặt tối đa cho mỗi món là ' . MAX_CART_ITEM_QTY . ' phần.');
+            }
+            $_SESSION['cart'][$productId]['qty'] = $rawQty;
             jsonSuccess('Đã cập nhật số lượng món.', getCartSummary());
+            break;
+
+        case 'toggle_select':
+            if (!$productId || !isset($_SESSION['cart'][$productId])) {
+                jsonError('Không tìm thấy món ăn trong giỏ hàng.');
+            }
+            $selected = !empty($input['selected']);
+            $_SESSION['cart'][$productId]['selected'] = $selected;
+            jsonSuccess('Đã cập nhật lựa chọn.', getCartSummary());
+            break;
+
+        case 'select_all':
+            $selected = !empty($input['selected']);
+            foreach ($_SESSION['cart'] as $k => $v) {
+                $_SESSION['cart'][$k]['selected'] = $selected;
+            }
+            jsonSuccess($selected ? 'Đã chọn tất cả món.' : 'Đã bỏ chọn tất cả món.', getCartSummary());
+            break;
+
+        case 'remove_selected':
+            $productIds = $input['productIds'] ?? [];
+            if (!is_array($productIds) || empty($productIds)) {
+                jsonError('Vui lòng chọn ít nhất một món để xóa.');
+            }
+            foreach ($productIds as $pid) {
+                $pidStr = (string)$pid;
+                unset($_SESSION['cart'][$pidStr]);
+            }
+            jsonSuccess('Đã xóa các món đã chọn khỏi giỏ hàng.', getCartSummary());
             break;
 
         case 'remove':

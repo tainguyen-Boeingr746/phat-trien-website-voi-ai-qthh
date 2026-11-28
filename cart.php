@@ -8,11 +8,19 @@ $pageTitle = 'Giỏ Hàng Của Bạn - FASTFOOD';
 $activeNav = 'cart';
 $extraCss  = ['css/pages.css', 'css/vouchers.css'];
 
+$maxCartQty = 50;
 $cart = $_SESSION['cart'] ?? [];
+$selectedCart = [];
 $subtotal = 0;
-foreach ($cart as $item) {
-    $subtotal += (float)$item['price'] * (int)$item['qty'];
+foreach ($cart as $k => $item) {
+    $isSelected = !isset($item['selected']) || !empty($item['selected']);
+    if ($isSelected) {
+        $selectedCart[$k] = $item;
+        $subtotal += (float)$item['price'] * (int)$item['qty'];
+    }
 }
+$selectedCount = count($selectedCart);
+$allSelected = (count($cart) > 0 && $selectedCount === count($cart));
 $shippingFee = ($subtotal > 0 && $subtotal < 100000) ? 18000 : 0;
 
 // Xử lý giảm giá từ Coupon / Voucher (Chuẩn xác cả 4 loại & 1 lần/hạng thành viên)
@@ -22,7 +30,7 @@ $cUid = $cUser ? (int)$cUser['id'] : null;
 $appliedCoupon = $_SESSION['applied_coupon'] ?? null;
 $discount = 0;
 if ($appliedCoupon && $subtotal > 0) {
-    $vCheck = validateAndCalculateVoucher($appliedCoupon, (float)$subtotal, $cUid, (float)$shippingFee, array_values($cart));
+    $vCheck = validateAndCalculateVoucher($appliedCoupon, (float)$subtotal, $cUid, (float)$shippingFee, array_values($selectedCart));
     if (!empty($vCheck['valid'])) {
         $discount = (float)$vCheck['discount_amount'];
     } else {
@@ -63,16 +71,27 @@ require_once ROOT_PATH . '/includes/header.php';
     <div class="cart-layout">
       <!-- Items List -->
       <div class="cart-items-card">
-        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border-color); padding-bottom:1rem; margin-bottom:1rem;">
-          <h3 id="cart-count-title" style="font-size:1.15rem; font-weight:800; color:var(--text-main);">Danh Sách Món Đã Chọn (<?= count($cart) ?> món)</h3>
-          <button type="button" class="btn btn-outline btn-sm text-danger" onclick="clearCart()">
-            Xóa Toàn Bộ
-          </button>
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem; border-bottom:1px solid var(--border-color); padding-bottom:1rem; margin-bottom:1rem;">
+          <div style="display:flex; align-items:center; gap:0.75rem;">
+            <label style="display:inline-flex; align-items:center; gap:0.5rem; cursor:pointer; font-weight:700; color:var(--text-main); user-select:none;">
+              <input type="checkbox" id="cart-select-all" <?= $allSelected ? 'checked' : '' ?> onchange="toggleSelectAll(this.checked)" style="width:18px; height:18px; accent-color:var(--primary-color); cursor:pointer;">
+              <h3 id="cart-count-title" style="font-size:1.1rem; font-weight:800; color:var(--text-main); margin:0;">Chọn Tất Cả (<?= count($cart) ?> món)</h3>
+            </label>
+          </div>
+          <div style="display:flex; align-items:center; gap:0.5rem;">
+            <button type="button" id="btn-remove-selected" class="btn btn-outline btn-sm text-danger" onclick="removeSelectedItems()" <?= $selectedCount === 0 ? 'disabled style="opacity:0.5;cursor:not-allowed;"' : '' ?>>
+              Xóa Đã Chọn (<span id="selected-delete-count"><?= $selectedCount ?></span>)
+            </button>
+            <button type="button" class="btn btn-outline btn-sm text-danger" onclick="clearCart()">
+              Xóa Toàn Bộ
+            </button>
+          </div>
         </div>
 
         <div id="cart-items-container">
           <?php foreach ($cart as $id => $item): 
             $itemTotal = (float)$item['price'] * (int)$item['qty'];
+            $isSelected = !isset($item['selected']) || !empty($item['selected']);
 
             // Xử lý và chuẩn hóa ảnh món ăn
             $itemImg = !empty($item['image']) ? $item['image'] : '';
@@ -90,8 +109,9 @@ require_once ROOT_PATH . '/includes/header.php';
             }
             $itemImg = getFoodImageUrl($itemImg);
           ?>
-            <div class="cart-item-row" id="cart-item-row-<?= $id ?>" style="display:flex; align-items:center; justify-content:space-between; padding:1rem 0; border-bottom:1px solid var(--border-color); gap:1rem;">
-              <div style="display:flex; align-items:center; gap:1rem; flex:1;">
+            <div class="cart-item-row" id="cart-item-row-<?= escapeHtml($id) ?>" style="display:flex; align-items:center; justify-content:space-between; padding:1rem 0; border-bottom:1px solid var(--border-color); gap:1rem;">
+              <div style="display:flex; align-items:center; gap:0.85rem; flex:1;">
+                <input type="checkbox" class="cart-item-checkbox" id="cart-check-<?= escapeHtml($id) ?>" data-key="<?= escapeHtml($id) ?>" <?= $isSelected ? 'checked' : '' ?> onchange="toggleSelectItem('<?= escapeHtml($id) ?>', this.checked)" style="width:18px; height:18px; accent-color:var(--primary-color); cursor:pointer; flex-shrink:0;">
                 <img src="<?= escapeHtml($itemImg) ?>" 
                      alt="<?= escapeHtml($item['name']) ?>" 
                      style="width:76px; height:76px; border-radius:10px; object-fit:cover; border:1px solid #f1f5f9; box-shadow:0 2px 8px rgba(0,0,0,0.06);"
@@ -122,18 +142,21 @@ require_once ROOT_PATH . '/includes/header.php';
                 </div>
               </div>
 
-              <!-- Quantity Control -->
-              <div class="quantity-control" style="margin:0 1rem;">
-                <button type="button" class="qty-btn" onclick="changeItemQty('<?= $id ?>', -1)" title="Giảm số lượng">-</button>
-                <input type="text" id="qty-input-<?= $id ?>" class="qty-input" value="<?= $item['qty'] ?>" readonly>
-                <button type="button" class="qty-btn" onclick="changeItemQty('<?= $id ?>', 1)" title="Tăng số lượng">+</button>
+              <!-- Quantity Control (Cho phép nhập tay + Giới hạn 1..50) -->
+              <div style="display:flex; flex-direction:column; align-items:center; margin:0 0.75rem;">
+                <div class="quantity-control" style="margin:0;">
+                  <button type="button" class="qty-btn" onclick="changeItemQty('<?= escapeHtml($id) ?>', -1)" title="Giảm số lượng">-</button>
+                  <input type="text" inputmode="numeric" pattern="[0-9]*" id="qty-input-<?= escapeHtml($id) ?>" class="qty-input" value="<?= (int)$item['qty'] ?>" data-last-qty="<?= (int)$item['qty'] ?>" oninput="this.value = this.value.replace(/[^0-9]/g, '');" onchange="onManualQtyChange('<?= escapeHtml($id) ?>', this)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}" style="width:52px; text-align:center;">
+                  <button type="button" class="qty-btn" onclick="changeItemQty('<?= escapeHtml($id) ?>', 1)" title="Tăng số lượng">+</button>
+                </div>
+                <span style="font-size:0.7rem; color:#94a3b8; margin-top:3px;">Tối đa <?= $maxCartQty ?></span>
               </div>
 
               <!-- Item Total Price -->
-              <strong id="item-total-<?= $id ?>" style="min-width:90px; text-align:right; font-size:1.05rem;"><?= formatVND($itemTotal) ?></strong>
+              <strong id="item-total-<?= escapeHtml($id) ?>" style="min-width:90px; text-align:right; font-size:1.05rem;"><?= formatVND($itemTotal) ?></strong>
 
               <!-- Remove button -->
-              <button type="button" onclick="removeItem('<?= $id ?>')" style="background:none; border:none; color:#ef4444; font-size:1.2rem; cursor:pointer;" title="Xóa món">🗑️</button>
+              <button type="button" onclick="removeItem('<?= escapeHtml($id) ?>')" style="background:none; border:none; color:#ef4444; font-size:1.2rem; cursor:pointer;" title="Xóa món">🗑️</button>
             </div>
           <?php endforeach; ?>
         </div>
@@ -191,9 +214,9 @@ require_once ROOT_PATH . '/includes/header.php';
           <span id="cart-total-amount" style="color:var(--primary-color); font-size:1.4rem; font-weight:800;"><?= formatVND($total) ?></span>
         </div>
 
-        <button type="button" class="btn btn-primary btn-lg" style="width:100%; margin-top:1.5rem;" 
-                onclick="window.location.href='<?= getUrl('checkout.php') ?>'">
-          Tiến Hành Thanh Toán ➔
+        <button type="button" id="cart-checkout-btn" class="btn btn-primary btn-lg" style="width:100%; margin-top:1.5rem;<?= $selectedCount === 0 ? ' opacity:0.6;' : '' ?>" 
+                onclick="proceedToCheckout()">
+          Tiến Hành Thanh Toán (<span id="cart-selected-count"><?= $selectedCount ?></span> món) ➔
         </button>
 
         <a href="<?= getUrl('foods.php') ?>" style="display:block; text-align:center; margin-top:1rem; font-size:0.85rem; color:var(--text-muted);">
@@ -205,6 +228,16 @@ require_once ROOT_PATH . '/includes/header.php';
 </main>
 
 <script>
+const MAX_CART_QTY = <?= (int)$maxCartQty ?>;
+
+function showCartToast(msg, type = 'info') {
+  if (typeof UIComponents !== 'undefined' && UIComponents.showToast) {
+    UIComponents.showToast(msg, type);
+  } else {
+    alert(msg);
+  }
+}
+
 function formatVND(amount) {
   return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount || 0);
 }
@@ -241,17 +274,46 @@ function updateCartUI(data) {
     badge.style.display = data.totalCount > 0 ? 'flex' : 'none';
   }
 
-  // 3. Cập nhật tiêu đề tổng số món
+  // 3. Cập nhật tiêu đề chọn tất cả và nút xóa đã chọn
   const countTitle = document.getElementById('cart-count-title');
   if (countTitle) {
-    countTitle.textContent = `Danh Sách Món Đã Chọn (${data.items.length} món)`;
+    countTitle.textContent = `Chọn Tất Cả (${data.items.length} món)`;
   }
 
-  // 4. Cập nhật số lượng và tổng tiền từng dòng món ăn
+  const selectAllEl = document.getElementById('cart-select-all');
+  if (selectAllEl) {
+    selectAllEl.checked = !!data.allSelected;
+  }
+
+  const selectedCount = typeof data.selectedCount === 'number' ? data.selectedCount : data.items.length;
+  const selDelCountEl = document.getElementById('selected-delete-count');
+  if (selDelCountEl) selDelCountEl.textContent = selectedCount;
+
+  const btnRemoveSel = document.getElementById('btn-remove-selected');
+  if (btnRemoveSel) {
+    btnRemoveSel.disabled = selectedCount === 0;
+    btnRemoveSel.style.opacity = selectedCount === 0 ? '0.5' : '1';
+    btnRemoveSel.style.cursor = selectedCount === 0 ? 'not-allowed' : 'pointer';
+  }
+
+  const checkoutCountEl = document.getElementById('cart-selected-count');
+  if (checkoutCountEl) checkoutCountEl.textContent = selectedCount;
+
+  const checkoutBtn = document.getElementById('cart-checkout-btn');
+  if (checkoutBtn) {
+    checkoutBtn.style.opacity = selectedCount === 0 ? '0.6' : '1';
+  }
+
+  // 4. Cập nhật checkbox, số lượng và tổng tiền từng dòng món ăn
   data.items.forEach(item => {
+    const chk = document.getElementById(`cart-check-${item.cartKey}`);
+    if (chk) {
+      chk.checked = item.selected !== false;
+    }
     const qtyInput = document.getElementById(`qty-input-${item.cartKey}`);
     if (qtyInput) {
       qtyInput.value = item.qty;
+      qtyInput.dataset.lastQty = item.qty;
     }
     const itemTotalEl = document.getElementById(`item-total-${item.cartKey}`);
     if (itemTotalEl) {
@@ -334,18 +396,8 @@ function updateCartUI(data) {
   }
 }
 
-async function changeItemQty(productId, delta) {
-  const input = document.getElementById(`qty-input-${productId}`);
-  if (!input) return;
-  const currentQty = parseInt(input.value) || 1;
-  const newQty = currentQty + delta;
-  if (newQty < 1) {
-    return; // Giữ tối thiểu 1 phần, muốn xóa nhấn biểu tượng thùng rác
-  }
-
-  // Cập nhật ngay trên giao diện để có phản hồi siêu nhanh (optimistic update)
-  input.value = newQty;
-
+async function sendQtyUpdate(productId, newQty, inputEl, fallbackQty) {
+  inputEl.value = newQty;
   try {
     const res = await fetch('<?= getUrl('api/cart.php') ?>', {
       method: 'POST',
@@ -356,17 +408,119 @@ async function changeItemQty(productId, delta) {
     if (result.success && result.data) {
       updateCartUI(result.data);
     } else {
-      input.value = currentQty;
-      if (typeof UIComponents !== 'undefined' && UIComponents.showToast) {
-        UIComponents.showToast(result.message || 'Không thể cập nhật số lượng.', 'error');
-      } else {
-        alert(result.message || 'Không thể cập nhật số lượng.');
-      }
+      inputEl.value = fallbackQty;
+      showCartToast(result.message || 'Không thể cập nhật số lượng.', 'error');
     }
   } catch (err) {
     console.error(err);
-    input.value = currentQty;
+    inputEl.value = fallbackQty;
   }
+}
+
+async function changeItemQty(productId, delta) {
+  const input = document.getElementById(`qty-input-${productId}`);
+  if (!input) return;
+  const currentQty = parseInt(input.value, 10) || 1;
+  const newQty = currentQty + delta;
+  if (newQty < 1) {
+    showCartToast('Số lượng đặt tối thiểu là 1 phần.', 'warning');
+    return;
+  }
+  if (newQty > MAX_CART_QTY) {
+    showCartToast(`Số lượng đặt tối đa cho mỗi món là ${MAX_CART_QTY} phần.`, 'warning');
+    return;
+  }
+  await sendQtyUpdate(productId, newQty, input, currentQty);
+}
+
+async function onManualQtyChange(productId, input) {
+  const lastQty = parseInt(input.dataset.lastQty, 10) || 1;
+  const raw = String(input.value || '').trim();
+  let parsed = parseInt(raw, 10);
+
+  if (!raw || isNaN(parsed) || parsed < 1) {
+    showCartToast('Số lượng không hợp lệ, đã đặt lại tối thiểu 1 phần.', 'warning');
+    parsed = 1;
+  } else if (parsed > MAX_CART_QTY) {
+    showCartToast(`Số lượng đặt tối đa cho mỗi món là ${MAX_CART_QTY} phần.`, 'warning');
+    parsed = MAX_CART_QTY;
+  }
+
+  if (parsed === lastQty) {
+    input.value = lastQty;
+    return;
+  }
+  await sendQtyUpdate(productId, parsed, input, lastQty);
+}
+
+async function toggleSelectItem(productId, selected) {
+  try {
+    const res = await fetch('<?= getUrl('api/cart.php') ?>', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'toggle_select', productId, selected: !!selected })
+    });
+    const result = await res.json();
+    if (result.success && result.data) {
+      updateCartUI(result.data);
+    }
+  } catch (err) {
+    console.error(err);
+  }
+}
+
+async function toggleSelectAll(selected) {
+  try {
+    const res = await fetch('<?= getUrl('api/cart.php') ?>', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'select_all', selected: !!selected })
+    });
+    const result = await res.json();
+    if (result.success && result.data) {
+      updateCartUI(result.data);
+    }
+  } catch (err) {
+    console.error(err);
+  }
+}
+
+async function removeSelectedItems() {
+  const checked = Array.from(document.querySelectorAll('.cart-item-checkbox:checked'));
+  const productIds = checked.map(el => el.dataset.key).filter(Boolean);
+  if (productIds.length === 0) {
+    showCartToast('Vui lòng chọn ít nhất 1 món để xóa.', 'warning');
+    return;
+  }
+  if (!confirm(`Bạn có chắc muốn xóa ${productIds.length} món đã chọn khỏi giỏ hàng?`)) return;
+
+  try {
+    const res = await fetch('<?= getUrl('api/cart.php') ?>', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'remove_selected', productIds })
+    });
+    const result = await res.json();
+    if (result.success && result.data) {
+      productIds.forEach(pid => {
+        const row = document.getElementById(`cart-item-row-${pid}`);
+        if (row) row.remove();
+      });
+      updateCartUI(result.data);
+      showCartToast(`Đã xóa ${productIds.length} món đã chọn.`, 'success');
+    }
+  } catch (err) {
+    console.error(err);
+  }
+}
+
+function proceedToCheckout() {
+  const checkedCount = document.querySelectorAll('.cart-item-checkbox:checked').length;
+  if (checkedCount === 0) {
+    showCartToast('Vui lòng chọn ít nhất 1 món để tiến hành thanh toán.', 'warning');
+    return;
+  }
+  window.location.href = '<?= getUrl('checkout.php') ?>';
 }
 
 async function removeItem(productId) {
