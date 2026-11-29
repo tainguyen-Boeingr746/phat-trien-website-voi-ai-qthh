@@ -7521,15 +7521,11 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
             <path d="M10 17h4" />
           </svg><span>Trợ lý AI Chatbot</span>
         </button>
-        <?php
-          $totalReviewsCount = (int)($db->query("SELECT COUNT(*) FROM reviews")->fetchColumn() ?: 0)
-                             + (int)($db->query("SELECT COUNT(*) FROM product_reviews")->fetchColumn() ?: 0);
-        ?>
         <button class="nav-item" type="button" data-section="reviews">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
             <path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z" />
           </svg><span>Đánh giá khách hàng</span>
-          <span class="nav-badge" id="reviews-nav-badge" <?= $totalReviewsCount > 0 ? '' : 'hidden' ?>><?= $totalReviewsCount > 99 ? '99+' : $totalReviewsCount ?></span>
+          <span class="nav-badge" id="reviews-nav-badge" hidden>0</span>
         </button>
         <button class="nav-item" type="button" data-section="bestseller">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
@@ -8210,10 +8206,8 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
                 <span class="bs-header-icon" style="background: linear-gradient(135deg, #f97316, #ea580c);">🎨</span>
                 <span>Quản Lý Banner &amp; Slider Trang Chủ</span>
               </h2>
-              <p class="bs-header-desc">Mọi thay đổi (thêm, sửa, xóa, bật/tắt, chỉnh thời gian chuyển) đều tự động lưu và đồng bộ realtime ngay lập tức.</p>
             </div>
             <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-              <span style="background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; font-size:12.5px; font-weight:700; padding:6px 12px; border-radius:999px;">⚡ Tự động lưu &amp; Realtime</span>
               <button type="button" class="primary-button" id="btn-add-banner" style="background:#2563eb; border-color:#2563eb; padding:9px 18px; font-size:14px; font-weight:700; border-radius:10px; display:inline-flex; align-items:center; gap:6px;">
                 <span>➕</span> Thêm Banner Mới
               </button>
@@ -8224,8 +8218,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           <div class="bs-panel-card" style="margin-bottom:1.25rem; background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:1rem 1.25rem;">
             <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:1rem;">
               <div>
-                <h4 style="font-weight:700; font-size:0.95rem; margin-bottom:0.2rem; color:#1e293b;">⚡ Thời Gian Tự Động Chuyển Slide (Giây)</h4>
-                <p style="font-size:0.84rem; color:#64748b; margin:0;">Nhập thời gian bất kỳ (0.5s – 60s), tự động lưu và áp dụng realtime ngay:</p>
+                <h4 style="font-weight:700; font-size:0.95rem; margin:0; color:#1e293b;">⚡ Thời Gian Tự Động Chuyển Slide (Giây)</h4>
               </div>
               <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
                 <input type="number" id="banner-slide-interval" class="bs-input" min="0.5" max="60" step="0.1" value="1.8" style="width:110px; font-weight:800; padding:8px 12px; border-radius:8px; border:2px solid #cbd5e1; background:#f8fafc; text-align:center;">
@@ -9735,7 +9728,16 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         ));
 
         reviewsLoaded = true;
-        updateReviewsBadge(renderedReviews.length);
+        let lastSeenReviewMs = Number(localStorage.getItem('fastfood_admin_last_seen_review_time') || 0);
+        if (!lastSeenReviewMs) {
+          lastSeenReviewMs = Date.now();
+          try { localStorage.setItem('fastfood_admin_last_seen_review_time', String(lastSeenReviewMs)); } catch {}
+        }
+        const unseenReviewsCount = renderedReviews.filter((r) => {
+          const ts = new Date(r.submittedAt || 0).getTime();
+          return !Number.isNaN(ts) && ts > lastSeenReviewMs;
+        }).length;
+        updateReviewsBadge(unseenReviewsCount);
         if (activeSection === 'reviews' || options.forceRender) {
           renderOrderReviews(renderedReviews);
         }
@@ -10195,7 +10197,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
 
         notifList.querySelectorAll('.notif-item').forEach((itemEl) => {
           itemEl.addEventListener('click', async () => {
-            const notifId = Number(itemEl.dataset.notifId);
+            const notifId = itemEl.dataset.notifId;
             const orderCode = itemEl.dataset.orderCode;
             if (notifId) await markNotificationRead(notifId);
             if (orderCode) {
@@ -10207,22 +10209,44 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
       }
 
       async function loadAdminNotifications() {
+        let clearedAt = Number(localStorage.getItem('fastfood_admin_notif_cleared_at') || 0);
+        if (!clearedAt) {
+          clearedAt = Date.now();
+          try { localStorage.setItem('fastfood_admin_notif_cleared_at', String(clearedAt)); } catch {}
+        }
+        let readIds = [];
+        try { readIds = JSON.parse(localStorage.getItem('fastfood_admin_read_notifs') || '[]'); } catch {}
+        const readSet = new Set(Array.isArray(readIds) ? readIds.map(String) : []);
+
         const pendingOrders = (data.orders || []).filter(o => o.status === 'Chờ xác nhận' || o.status === 'pending');
-        adminNotifications = pendingOrders.slice(0, 10).map((o, idx) => ({
-          id: `notif-${idx}`,
-          title: 'Đơn hàng mới',
-          message: `Đơn #${o.orderNo || o.id} từ ${o.customer || 'Khách hàng'} đang chờ xác nhận`,
-          isRead: false,
-          createdAt: o.date || o.createdAt || new Date().toISOString()
-        }));
+        adminNotifications = pendingOrders.slice(0, 10).map((o) => {
+          const id = `order_${String(o.id).replace(/^#/, '')}`;
+          const createdMs = new Date(o.createdAt || o.date || 0).getTime();
+          const isOld = Number.isNaN(createdMs) || createdMs <= clearedAt;
+          return {
+            id,
+            title: 'Đơn hàng mới',
+            content: `Đơn ${o.orderNo || ('#' + o.id)} từ ${o.customer || 'Khách hàng'} đang chờ xác nhận`,
+            orderCode: String(o.id).replace(/^#/, ''),
+            type: 'order',
+            isRead: isOld || readSet.has(id),
+            createdAt: o.createdAt || o.date || new Date().toISOString()
+          };
+        });
         updateNotifBellBadge();
         renderAdminNotifications();
       }
 
       async function markNotificationRead(notifId) {
-        const item = adminNotifications.find((n) => n.id === notifId);
+        const item = adminNotifications.find((n) => String(n.id) === String(notifId));
         if (item && !item.isRead) {
           item.isRead = true;
+          try {
+            const readIds = JSON.parse(localStorage.getItem('fastfood_admin_read_notifs') || '[]');
+            const next = Array.isArray(readIds) ? readIds : [];
+            if (!next.includes(String(notifId))) next.push(String(notifId));
+            localStorage.setItem('fastfood_admin_read_notifs', JSON.stringify(next.slice(-100)));
+          } catch {}
           updateNotifBellBadge();
           renderAdminNotifications();
         }
@@ -10230,6 +10254,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
 
       async function markAllAdminNotificationsRead() {
         adminNotifications.forEach((n) => { n.isRead = true; });
+        try { localStorage.setItem('fastfood_admin_notif_cleared_at', String(Date.now())); } catch {}
         updateNotifBellBadge();
         renderAdminNotifications();
         showToast('Đã đánh dấu tất cả thông báo là đã đọc.');

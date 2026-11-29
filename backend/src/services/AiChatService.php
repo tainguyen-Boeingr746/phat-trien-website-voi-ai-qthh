@@ -575,6 +575,12 @@ class AiChatService {
     public static function deleteSession(string $sessionId): bool {
         $db = Database::getConnection();
         try {
+            if (preg_match('/^cust-(\d+)$/', $sessionId, $m)) {
+                $customerId = (int)$m[1];
+                $stmtCm = $db->prepare("DELETE FROM chat_messages WHERE customer_id = ?");
+                $stmtCm->execute([$customerId]);
+            }
+
             $stmt1 = $db->prepare("DELETE FROM ai_chat_messages WHERE session_id = ?");
             $stmt1->execute([$sessionId]);
 
