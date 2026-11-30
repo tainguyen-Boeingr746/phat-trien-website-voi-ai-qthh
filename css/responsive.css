@@ -13,6 +13,22 @@
     display: none; /* Collapsible or moved to mobile drawer */
   }
 
+  .nav-menu.is-mobile-open {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.75rem;
+    position: absolute;
+    top: var(--header-height);
+    left: 0;
+    right: 0;
+    z-index: 999;
+    background: #FFFFFF;
+    padding: 1.15rem 1.5rem;
+    border-bottom: 2px solid var(--primary-color);
+    box-shadow: var(--shadow-lg);
+  }
+
   .mobile-nav-toggle {
     display: block;
   }
@@ -250,5 +266,31 @@
     flex-direction: column;
     align-items: flex-start;
     gap: 0.75rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .navbar {
+    gap: 0.5rem;
+  }
+
+  .brand-logo-img {
+    height: 34px;
+  }
+
+  .header-actions {
+    gap: 0.45rem;
+  }
+
+  .cart-btn-link,
+  .favorite-nav-btn {
+    width: 38px;
+    height: 38px;
+    font-size: 1.05rem;
+  }
+
+  .user-dropdown-menu {
+    width: min(310px, calc(100vw - 1.5rem));
+    right: 0;
   }
 }

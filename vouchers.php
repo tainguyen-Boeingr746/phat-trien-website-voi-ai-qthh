@@ -51,7 +51,7 @@ $voucherPackages = getVoucherPackages();
 
 require_once ROOT_PATH . '/includes/header.php';
 ?>
-<link rel="stylesheet" href="<?= getAssetUrl('css/vouchers.css') ?>">
+<link rel="stylesheet" href="<?= getAssetUrl('css/vouchers.css') ?>?v=<?= @filemtime(__DIR__ . '/css/vouchers.css') ?: '20261128' ?>">
 
 <main class="container my-4">
   <!-- 1. HERO BANNER -->

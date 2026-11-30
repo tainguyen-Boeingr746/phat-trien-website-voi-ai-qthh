@@ -8,8 +8,8 @@
 }
 
 .auth-page-wrap {
-  min-height: 100vh;
-  padding: 2rem 1.25rem 3rem;
+  min-height: calc(100vh - var(--header-height, 74px));
+  padding: 1.75rem 1.25rem 2.75rem;
   background: 
     radial-gradient(620px circle at 10% 12%, rgba(242, 138, 36, 0.11) 0%, transparent 65%),
     radial-gradient(620px circle at 90% 88%, rgba(255, 87, 34, 0.09) 0%, transparent 65%),

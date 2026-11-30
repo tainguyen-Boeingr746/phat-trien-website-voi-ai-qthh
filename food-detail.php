@@ -55,18 +55,43 @@ if (!empty($product['options'])) {
 // Fallback thông minh nếu sản phẩm chưa có options
 if (empty($productOptions) || !is_array($productOptions)) {
     $catName = mb_strtolower($product['category_name'] ?? '', 'UTF-8');
-    if (strpos($catName, 'trà sữa') !== false || strpos($catName, 'uống') !== false) {
+    $pNameLow = mb_strtolower($product['name'] ?? '', 'UTF-8');
+    $isBeverageCat = (
+        strpos($catName, 'trà sữa') !== false ||
+        strpos($catName, 'uống') !== false ||
+        strpos($catName, 'cà phê') !== false ||
+        strpos($catName, 'trà') !== false
+    );
+    if ($isBeverageCat) {
+        $isCoffeeDrink = (strpos($pNameLow, 'cà phê') !== false || strpos($pNameLow, 'americano') !== false || strpos($pNameLow, 'latte') !== false);
+        $isPureJuiceOrSoda = (strpos($pNameLow, 'nước ép') !== false || strpos($pNameLow, 'nước cam') !== false || strpos($pNameLow, 'nước ngọt') !== false || strpos($pNameLow, 'nước khoáng') !== false || strpos($pNameLow, 'nước mát') !== false || strpos($pNameLow, 'sinh tố') !== false || strpos($pNameLow, 'sữa bắp') !== false || strpos($pNameLow, 'sữa đậu') !== false || strpos($pNameLow, 'sữa hạt') !== false);
+        if ($isCoffeeDrink) {
+            $drinkToppings = [
+                ['name' => 'Thêm lớp kem muối béo mặn', 'price' => 8000],
+                ['name' => 'Thêm 1 shot Espresso đậm vị', 'price' => 10000],
+                ['name' => 'Thêm cốt dừa béo thơm', 'price' => 7000],
+                ['name' => 'Thạch cà phê giòn thơm', 'price' => 6000]
+            ];
+        } elseif ($isPureJuiceOrSoda) {
+            $drinkToppings = [
+                ['name' => 'Hạt chia hữu cơ thanh mát', 'price' => 5000],
+                ['name' => 'Thạch nha đam tươi giòn', 'price' => 5000],
+                ['name' => 'Thêm mật ong rừng nguyên chất', 'price' => 6000]
+            ];
+        } else {
+            $drinkToppings = [
+                ['name' => 'Trân châu đường đen dẻo', 'price' => 6000],
+                ['name' => 'Kem cheese mặn béo ngậy', 'price' => 10000],
+                ['name' => 'Thạch nha đam thanh mát', 'price' => 5000],
+                ['name' => 'Pudding trứng mịn màng', 'price' => 7000]
+            ];
+        }
         $productOptions = [
             'sizes' => [
                 ['name' => 'Size M (500ml)', 'price' => 0, 'is_default' => true],
                 ['name' => 'Size L (700ml)', 'price' => 8000, 'is_default' => false]
             ],
-            'toppings' => [
-                ['name' => 'Trân châu đường đen dẻo', 'price' => 6000],
-                ['name' => 'Kem cheese mặn béo ngậy', 'price' => 10000],
-                ['name' => 'Thạch nha đam thanh mát', 'price' => 5000],
-                ['name' => 'Pudding trứng mịn màng', 'price' => 7000]
-            ],
+            'toppings' => $drinkToppings,
             'attributes' => [
                 ['name' => 'Lượng đường', 'options' => ['100% đường (Chuẩn)', '70% đường', '50% đường', '30% đường', 'Không đường']],
                 ['name' => 'Lượng đá', 'options' => ['100% đá (Chuẩn)', '50% đá (Ít đá)', 'Không đá']]
@@ -86,6 +111,80 @@ if (empty($productOptions) || !is_array($productOptions)) {
             ],
             'attributes' => [
                 ['name' => 'Hương vị', 'options' => ['Giòn truyền thống', 'Sốt cay Hàn Quốc', 'Lắc phô mai (+0đ)']]
+            ]
+        ];
+    } elseif (strpos($catName, 'pizza') !== false || strpos($catName, 'mỳ') !== false || strpos($catName, 'mì') !== false) {
+        $isPastaItem = (strpos($pNameLow, 'mì') !== false || strpos($pNameLow, 'spaghetti') !== false || strpos($pNameLow, 'nui') !== false || strpos($pNameLow, 'lasagna') !== false || strpos($pNameLow, 'ravioli') !== false || strpos($pNameLow, 'fettuccine') !== false);
+        $productOptions = $isPastaItem ? [
+            'sizes' => [
+                ['name' => 'Phần Tiêu Chuẩn', 'price' => 0, 'is_default' => true],
+                ['name' => 'Phần Lớn (Gấp rưỡi Mì & Sốt)', 'price' => 18000, 'is_default' => false]
+            ],
+            'toppings' => [
+                ['name' => 'Gấp đôi phô mai Parmesan', 'price' => 12000],
+                ['name' => 'Thêm phô mai Mozzarella đút lò', 'price' => 15000],
+                ['name' => 'Thêm bánh mì bơ tỏi ăn kèm', 'price' => 15000]
+            ],
+            'attributes' => [
+                ['name' => 'Khẩu vị sốt', 'options' => ['Truyền thống Ý', 'Nhiều sốt kem béo', 'Cay nhẹ ớt bột']]
+            ]
+        ] : [
+            'sizes' => [
+                ['name' => 'Cỡ Nhỏ (6 inch)', 'price' => 0, 'is_default' => true],
+                ['name' => 'Cỡ Vừa (9 inch)', 'price' => 35000, 'is_default' => false],
+                ['name' => 'Cỡ Lớn (12 inch)', 'price' => 70000, 'is_default' => false]
+            ],
+            'toppings' => [
+                ['name' => 'Gấp đôi phô mai Mozzarella', 'price' => 15000],
+                ['name' => 'Thêm xúc xích Pepperoni cay', 'price' => 18000],
+                ['name' => 'Viền xúc xích phô mai', 'price' => 25000]
+            ],
+            'attributes' => [
+                ['name' => 'Đế bánh Pizza', 'options' => ['Đế vừa truyền thống', 'Đế mỏng giòn rụm', 'Đế dày xốp mềm']]
+            ]
+        ];
+    } elseif (strpos($catName, 'sushi') !== false || strpos($catName, 'nhật') !== false) {
+        $productOptions = [
+            'sizes' => [
+                ['name' => 'Phần Tiêu Chuẩn', 'price' => 0, 'is_default' => true],
+                ['name' => 'Phần Đặc Biệt (Gấp rưỡi)', 'price' => 25000, 'is_default' => false]
+            ],
+            'toppings' => [
+                ['name' => 'Thêm trứng cá hồi Tobiko', 'price' => 20000],
+                ['name' => 'Súp Miso rong biển nóng', 'price' => 12000],
+                ['name' => 'Gừng hồng chua ngọt Nhật', 'price' => 6000]
+            ],
+            'attributes' => [
+                ['name' => 'Wasabi & Nước tương', 'options' => ['Wasabi vừa (Chuẩn)', 'Nhiều Wasabi', 'Không lấy Wasabi']]
+            ]
+        ];
+    } elseif (strpos($catName, 'salad') !== false || strpos($catName, 'healthy') !== false) {
+        $productOptions = [
+            'sizes' => [
+                ['name' => 'Phần Tiêu Chuẩn', 'price' => 0, 'is_default' => true],
+                ['name' => 'Phần Lớn (Tăng Protein)', 'price' => 20000, 'is_default' => false]
+            ],
+            'toppings' => [
+                ['name' => 'Thêm trứng gà luộc lòng đào', 'price' => 8000],
+                ['name' => 'Thêm sốt mè rang Nhật Bản', 'price' => 6000],
+                ['name' => 'Thêm hạt hạnh nhân / granola giòn', 'price' => 10000]
+            ],
+            'attributes' => [
+                ['name' => 'Sốt trộn Salad', 'options' => ['Sốt mè rang', 'Sốt dầu giấm Balsamic', 'Để riêng nước sốt']]
+            ]
+        ];
+    } elseif (strpos($catName, 'ăn vặt') !== false || strpos($catName, 'bánh') !== false) {
+        $productOptions = [
+            'sizes' => [
+                ['name' => 'Phần Vừa', 'price' => 0, 'is_default' => true],
+                ['name' => 'Phần Lớn (+ Thêm phần)', 'price' => 12000, 'is_default' => false]
+            ],
+            'toppings' => [
+                ['name' => 'Thêm phô mai lắc / sốt phô mai', 'price' => 8000],
+                ['name' => 'Thêm sốt chấm đặc biệt FASTFOOD', 'price' => 5000]
+            ],
+            'attributes' => [
+                ['name' => 'Khẩu vị', 'options' => ['Chuẩn vị nguyên bản', 'Cay nhẹ', 'Để riêng nước sốt']]
             ]
         ];
     } else {
@@ -204,24 +303,28 @@ require_once ROOT_PATH . '/includes/header.php';
 }
 .fd-size-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: 0.65rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.7rem;
 }
 .fd-size-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0.75rem 0.9rem;
+  gap: 0.65rem;
+  min-height: 52px;
+  padding: 0.7rem 0.9rem;
   border: 1.5px solid #e2e8f0;
-  border-radius: 10px;
+  border-radius: 12px;
   background: #fff;
   cursor: pointer;
-  transition: all 0.16s ease;
+  transition: all 0.18s ease;
   user-select: none;
 }
 .fd-size-item:hover {
   border-color: #fdba74;
   background: #fffaf5;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(234, 88, 12, 0.08);
 }
 .fd-size-item.selected {
   border-color: #ea580c;
@@ -231,70 +334,122 @@ require_once ROOT_PATH . '/includes/header.php';
 .fd-size-info {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.55rem;
+  min-width: 0;
+  flex: 1;
 }
 .fd-size-radio {
   width: 17px;
   height: 17px;
+  flex-shrink: 0;
   accent-color: #ea580c;
   cursor: pointer;
 }
 .fd-size-name {
-  font-size: 0.88rem;
+  font-size: 0.87rem;
   font-weight: 700;
   color: #1e293b;
+  line-height: 1.3;
 }
 .fd-size-price {
-  font-size: 0.85rem;
+  font-size: 0.84rem;
   font-weight: 800;
   color: #ea580c;
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
 }
 
 .fd-toppings-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 0.65rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.7rem;
 }
 .fd-topping-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0.7rem 0.85rem;
+  gap: 0.65rem;
+  min-height: 52px;
+  padding: 0.7rem 0.9rem;
   border: 1.5px solid #e2e8f0;
-  border-radius: 10px;
+  border-radius: 12px;
   background: #fff;
   cursor: pointer;
-  transition: all 0.16s ease;
+  transition: all 0.18s ease;
   user-select: none;
 }
 .fd-topping-item:hover {
   border-color: #fdba74;
   background: #fffaf5;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(234, 88, 12, 0.08);
 }
 .fd-topping-item.selected {
   border-color: #ea580c;
   background: #fff7ed;
+  box-shadow: 0 0 0 2px rgba(234, 88, 12, 0.1);
 }
 .fd-topping-left {
   display: flex;
   align-items: center;
   gap: 0.55rem;
+  min-width: 0;
+  flex: 1;
 }
 .fd-topping-cb {
   width: 17px;
   height: 17px;
+  flex-shrink: 0;
   accent-color: #ea580c;
   cursor: pointer;
 }
 .fd-topping-name {
-  font-size: 0.88rem;
+  font-size: 0.87rem;
   font-weight: 600;
   color: #334155;
+  line-height: 1.3;
 }
 .fd-topping-price {
-  font-size: 0.85rem;
+  font-size: 0.84rem;
   font-weight: 800;
   color: #ea580c;
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.fd-cta-bar {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 0.85rem;
+  margin-top: 1.35rem;
+}
+.fd-cta-bar .quantity-control {
+  height: 48px;
+  flex-shrink: 0;
+}
+.fd-cta-bar .btn {
+  width: 100%;
+  height: 48px;
+  padding: 0 1rem;
+  justify-content: center;
+  white-space: nowrap;
+  font-size: 0.92rem;
+}
+@media (max-width: 560px) {
+  .fd-size-grid,
+  .fd-toppings-list {
+    grid-template-columns: 1fr;
+  }
+  .fd-cta-bar {
+    grid-template-columns: 1fr 1fr;
+  }
+  .fd-cta-bar .quantity-control {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
 }
 
 .fd-attr-group {
@@ -989,9 +1144,9 @@ require_once ROOT_PATH . '/includes/header.php';
         </div>
 
         <!-- Thao tác mua hàng & Số lượng -->
-        <div style="display:flex; align-items:center; gap:1.25rem; margin-top:1.5rem; flex-wrap:wrap;">
+        <div class="fd-cta-bar">
           <?php if ($isManager): ?>
-            <div style="flex:1; padding:1rem 1.25rem; background:#fff7ed; color:#c2410c; border:1px solid #fed7aa; border-radius:var(--radius-md); font-weight:700; font-size:0.95rem;">
+            <div style="grid-column: 1 / -1; padding:1rem 1.25rem; background:#fff7ed; color:#c2410c; border:1px solid #fed7aa; border-radius:var(--radius-md); font-weight:700; font-size:0.95rem;">
               👑 <span>Tài khoản Quản trị viên (Admin) chỉ dùng để quản trị hệ thống.</span>
             </div>
           <?php else: ?>

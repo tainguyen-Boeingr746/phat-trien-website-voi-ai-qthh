@@ -109,19 +109,6 @@ require_once ROOT_PATH . '/includes/header.php';
   <div class="auth-bg-orb auth-bg-orb-1" aria-hidden="true"></div>
   <div class="auth-bg-orb auth-bg-orb-2" aria-hidden="true"></div>
 
-  <div class="auth-topbar">
-    <a href="<?= getUrl('index.php') ?>" class="auth-topbar-logo" title="Quay về Trang Chủ FASTFOOD">
-      <img src="<?= getAssetUrl('assets/images/logo.svg') ?>" alt="FASTFOOD" class="auth-brand-top-img">
-    </a>
-    <a href="<?= getUrl('index.php') ?>" class="auth-back-home-btn">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <line x1="19" y1="12" x2="5" y2="12"></line>
-        <polyline points="12 19 5 12 12 5"></polyline>
-      </svg>
-      <span>Về trang chủ</span>
-    </a>
-  </div>
-
   <div class="auth-shell">
     <!-- Left Brand Showcase -->
     <aside class="auth-showcase" aria-label="Giới thiệu FASTFOOD VIP">

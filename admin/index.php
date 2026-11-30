@@ -20,16 +20,26 @@ if (isset($db) && $db instanceof \PDO) {
     }
 }
 
-// 1. Categories
-$categoriesRaw = $db->query("SELECT id, name, slug, icon_url, display_order, is_active FROM categories ORDER BY display_order ASC, id ASC")->fetchAll();
+// 1. Categories (chỉ lấy danh mục đang kích hoạt chuẩn 30..37 kèm số món thực tế)
+$categoriesRaw = $db->query("
+    SELECT c.id, c.name, c.slug, c.icon_url, c.display_order, c.is_active,
+           COUNT(p.id) AS item_count
+    FROM categories c
+    LEFT JOIN products p ON p.category_id = c.id
+    WHERE c.is_active = 1
+    GROUP BY c.id, c.name, c.slug, c.icon_url, c.display_order, c.is_active
+    ORDER BY c.display_order ASC, c.id ASC
+")->fetchAll();
 $categories = array_map(function($c) {
+    $rawIcon = trim((string)($c['icon_url'] ?? ''));
+    $resolvedIcon = $rawIcon !== '' ? getFoodImageUrl($rawIcon) : '🍔';
     return [
         'id' => (string)$c['id'],
         'name' => $c['name'],
         'description' => 'Danh mục ' . $c['name'],
-        'itemCount' => 0,
+        'itemCount' => (int)($c['item_count'] ?? 0),
         'status' => $c['is_active'] ? 'Đang hoạt động' : 'Đã ẩn',
-        'icon' => $c['icon_url'] ?: '🍔'
+        'icon' => $resolvedIcon
     ];
 }, $categoriesRaw);
 
@@ -58,7 +68,7 @@ $products = array_map(function($p) {
     ];
 }, $productsRaw);
 
-// Cấu hình Best Seller & Giờ Vàng
+// Cấu hình Best Seller & Giờ Vàng + Top bán chạy theo 1 ngày
 $bsRaw = $db->query("SELECT content FROM website_content WHERE collection_name = 'bestseller' LIMIT 1")->fetchColumn();
 $bsConfig = $bsRaw ? json_decode($bsRaw, true) : [
     'title'         => 'Món Ăn Bán Chạy Nhất (Best Sellers)',
@@ -69,6 +79,8 @@ $bsConfig = $bsRaw ? json_decode($bsRaw, true) : [
     'discount_text' => 'Ưu đãi có hạn',
     'product_ids'   => [1, 2, 3, 5]
 ];
+$dailyBsAdmin = getDailyBestSellers($db, $bsConfig['product_ids'] ?? [1, 2, 3, 5], 5);
+$dailyTopIdsJson = json_encode(array_map(fn($p) => (int)$p['id'], $dailyBsAdmin['products']));
 
 // Cấu hình Chân Trang (Footer Settings)
 $footerRaw = $db->query("SELECT content FROM website_content WHERE collection_name = 'footer_settings' LIMIT 1")->fetchColumn();
@@ -6834,6 +6846,539 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
       min-width: 0;
     }
 
+    /* --- WEBSITE STATISTICS & ANALYTICS SUITE (BÁO CÁO & THỐNG KÊ) --- */
+    .st-section {
+      background: linear-gradient(180deg, #f8fafc 0%, #ffffff 180px);
+      border-radius: 22px;
+      padding: 24px;
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.04);
+    }
+
+    .st-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      gap: 1rem;
+      padding-bottom: 18px;
+      margin-bottom: 20px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    .st-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #059669;
+      background: #ecfdf5;
+      border: 1px solid #a7f3d0;
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+
+    .st-toolbar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+      background: #ffffff;
+      padding: 7px 9px;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+    }
+
+    .st-control-input {
+      height: 36px;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 9px;
+      background: #f8fafc;
+      color: #1e293b;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 0 10px;
+      outline: none;
+      transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .st-control-input:hover {
+      background: #ffffff;
+      border-color: #cbd5e1;
+    }
+
+    .st-control-input:focus {
+      background: #ffffff;
+      border-color: #10b981;
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.14);
+    }
+
+    .st-btn-reset {
+      height: 36px;
+      padding: 0 12px;
+      border-radius: 9px;
+      border: 1.5px solid #e2e8f0;
+      background: #ffffff;
+      color: #475569;
+      font-size: 12.5px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .st-btn-reset:hover {
+      background: #f8fafc;
+      border-color: #cbd5e1;
+      color: #0f172a;
+      transform: translateY(-1px);
+    }
+
+    .st-btn-export {
+      height: 36px;
+      padding: 0 15px;
+      border-radius: 9px;
+      border: none;
+      background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+      color: #ffffff;
+      font-size: 12.5px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(5, 150, 105, 0.25);
+      transition: all 0.18s ease;
+    }
+
+    .st-btn-export:hover {
+      transform: translateY(-1.5px);
+      box-shadow: 0 8px 18px rgba(5, 150, 105, 0.34);
+    }
+
+    /* 4 Bento KPI Cards */
+    .st-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .st-kpi-card {
+      position: relative;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      padding: 16px 18px;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+      overflow: hidden;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+                  box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+                  border-color 0.22s ease;
+    }
+
+    .st-kpi-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3.5px;
+      background: linear-gradient(90deg, #10b981, #059669);
+    }
+    .st-kpi-card.is-blue::before { background: linear-gradient(90deg, #3b82f6, #1d4ed8); }
+    .st-kpi-card.is-orange::before { background: linear-gradient(90deg, #f97316, #ea580c); }
+    .st-kpi-card.is-slate::before { background: linear-gradient(90deg, #6366f1, #4f46e5); }
+
+    .st-kpi-card:hover {
+      transform: translateY(-4px);
+      border-color: #cbd5e1;
+      box-shadow: 0 14px 28px rgba(15, 23, 42, 0.08);
+    }
+
+    .st-kpi-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .st-kpi-label {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #64748b;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      line-height: 1.35;
+    }
+
+    .st-kpi-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      transition: transform 0.2s ease;
+    }
+    .st-kpi-card:hover .st-kpi-icon { transform: scale(1.07); }
+    .st-kpi-icon.is-emerald { background: #ecfdf5; color: #059669; border: 1px solid #a7f3d0; }
+    .st-kpi-icon.is-blue { background: #eff6ff; color: #2563eb; border: 1px solid #bfdbfe; }
+    .st-kpi-icon.is-orange { background: #fff7ed; color: #ea580c; border: 1px solid #fed7aa; }
+    .st-kpi-icon.is-indigo { background: #eef2ff; color: #4f46e5; border: 1px solid #c7d2fe; }
+
+    .st-kpi-value {
+      font-size: 1.55rem;
+      font-weight: 800;
+      color: #0f172a;
+      line-height: 1.15;
+      font-variant-numeric: tabular-nums;
+      margin-bottom: 6px;
+    }
+
+    .st-kpi-sub {
+      font-size: 12px;
+      color: #64748b;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .st-kpi-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      background: #ecfdf5;
+      color: #059669;
+    }
+    .st-kpi-pill.is-blue { background: #eff6ff; color: #1d4ed8; }
+    .st-kpi-pill.is-orange { background: #fff7ed; color: #c2410c; }
+    .st-kpi-pill.is-red { background: #fef2f2; color: #dc2626; }
+
+    /* Charts & Breakdown Grids */
+    .st-charts-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    .st-details-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+
+    .st-panel {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      padding: 18px 20px;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .st-panel:hover {
+      border-color: #cbd5e1;
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.05);
+    }
+
+    .st-panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid #f1f5f9;
+    }
+
+    .st-panel-title {
+      margin: 0;
+      font-size: 14.5px;
+      font-weight: 800;
+      color: #0f172a;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .st-panel-title-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: #f1f5f9;
+      color: #334155;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .st-panel-sub {
+      font-size: 12px;
+      font-weight: 600;
+      color: #64748b;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+
+    /* Bar Chart Canvas */
+    .st-chart-canvas {
+      min-height: 215px;
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+      padding: 20px 8px 6px;
+      overflow-x: auto;
+      background-image: repeating-linear-gradient(
+        to bottom,
+        transparent 0,
+        transparent 43px,
+        rgba(226, 232, 240, 0.65) 43px,
+        rgba(226, 232, 240, 0.65) 44px
+      );
+      border-bottom: 1px solid #cbd5e1;
+    }
+
+    .st-bar-col {
+      flex: 1;
+      min-width: 40px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      cursor: default;
+    }
+
+    .st-bar-val {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #059669;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+      transition: transform 0.18s ease, color 0.18s ease;
+    }
+
+    .st-bar-fill {
+      width: 100%;
+      max-width: 34px;
+      background: linear-gradient(180deg, #34d399 0%, #059669 100%);
+      border-radius: 8px 8px 2px 2px;
+      box-shadow: 0 4px 10px rgba(16, 185, 129, 0.22);
+      transform-origin: bottom;
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), filter 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .st-bar-col:hover .st-bar-fill {
+      transform: scaleY(1.04);
+      filter: brightness(1.06);
+      box-shadow: 0 8px 18px rgba(16, 185, 129, 0.34);
+    }
+
+    .st-bar-col:hover .st-bar-val {
+      transform: translateY(-2px);
+      color: #047857;
+    }
+
+    .st-bar-date {
+      font-size: 11px;
+      color: #64748b;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Stacked Ratio Bar + Status Rows */
+    .st-stacked-bar {
+      display: flex;
+      height: 10px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: #f1f5f9;
+      margin-bottom: 14px;
+      gap: 2px;
+    }
+
+    .st-status-row {
+      padding: 7px 8px;
+      border-radius: 10px;
+      transition: background-color 0.16s ease;
+      margin-bottom: 6px;
+    }
+    .st-status-row:hover {
+      background: #f8fafc;
+    }
+    .st-status-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12.5px;
+      margin-bottom: 5px;
+    }
+    .st-status-name {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-weight: 600;
+      color: #334155;
+    }
+    .st-status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .st-progress-track {
+      height: 7px;
+      background: #f1f5f9;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    /* Top Foods Table */
+    .st-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    .st-table th {
+      padding: 10px 12px;
+      background: #f8fafc;
+      border-bottom: 1px solid #e2e8f0;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #64748b;
+      text-align: left;
+      white-space: nowrap;
+    }
+    .st-table td {
+      padding: 11px 12px;
+      border-bottom: 1px solid #f1f5f9;
+      vertical-align: middle;
+      font-variant-numeric: tabular-nums;
+    }
+    .st-table tbody tr {
+      transition: background-color 0.16s ease;
+    }
+    .st-table tbody tr:hover {
+      background: #f0fdf4;
+    }
+
+    .st-rank-badge {
+      display: inline-grid;
+      place-items: center;
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      font-size: 11.5px;
+      font-weight: 800;
+      background: #f1f5f9;
+      color: #475569;
+    }
+    .st-rank-badge.rank-1 { background: #fef3c7; color: #b45309; border: 1px solid #fde68a; }
+    .st-rank-badge.rank-2 { background: #e2e8f0; color: #334155; border: 1px solid #cbd5e1; }
+    .st-rank-badge.rank-3 { background: #ffedd5; color: #c2410c; border: 1px solid #fed7aa; }
+
+    /* Payment Cards & Top Customers */
+    .st-pay-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .st-pay-card {
+      border-radius: 12px;
+      padding: 13px 14px;
+      border: 1px solid #e2e8f0;
+      background: #f8fafc;
+      transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    }
+    .st-pay-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 16px rgba(15, 23, 42, 0.06);
+      border-color: #cbd5e1;
+    }
+    .st-pay-card.is-bank {
+      background: #f0fdf4;
+      border-color: #bbf7d0;
+    }
+    .st-pay-card.is-bank:hover {
+      border-color: #86efac;
+      box-shadow: 0 6px 16px rgba(16, 185, 129, 0.12);
+    }
+
+    .st-cust-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      transition: background-color 0.16s ease;
+    }
+    .st-cust-row:hover {
+      background: #f8fafc;
+    }
+    .st-cust-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .st-cust-avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 800;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    @media (max-width: 1180px) {
+      .st-kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .st-charts-row,
+      .st-details-row {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .st-section {
+        padding: 16px;
+      }
+      .st-kpi-grid,
+      .st-pay-grid {
+        grid-template-columns: 1fr;
+      }
+      .st-toolbar {
+        width: 100%;
+      }
+      .st-control-input {
+        flex: 1 1 130px;
+      }
+    }
+
     /* --- MEMBERSHIP & LOYALTY SECTION (UI POLISH) --- */
     .membership-section .bs-header {
       margin-bottom: 18px;
@@ -7432,6 +7977,1292 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
     dialog {
       border-radius: 18px !important;
       box-shadow: 0 24px 60px rgba(15, 23, 42, 0.18) !important;
+    }
+
+    /* === COMPREHENSIVE ADMIN UI POLISH & ANTI-OVERFLOW (UNPOLISHED SECTIONS ONLY) === */
+    .main {
+      min-width: 0;
+      overflow-x: clip;
+    }
+
+    .topbar,
+    .content {
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    .page-heading {
+      flex-wrap: wrap;
+      gap: 14px 20px;
+    }
+
+    /* 1. Dashboard Overview: Stats, Purpose Card, Sales Analytics */
+    #dashboard-stats .stat-card {
+      padding: 20px 22px;
+      border: 1px solid #e2e8f0;
+      transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
+    }
+
+    #dashboard-stats .stat-card:hover {
+      transform: translateY(-2px);
+      border-color: #fdba74;
+      box-shadow: 0 12px 26px rgba(249, 115, 22, 0.1) !important;
+    }
+
+    #dashboard-stats .stat-value {
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.5px;
+    }
+
+    #section-purpose.purpose-card {
+      min-width: 0;
+      max-width: 100%;
+      flex-wrap: wrap;
+      gap: 14px 20px;
+      padding: 18px 22px;
+      border: 1px solid #fed7aa !important;
+      border-left: 4px solid #f97316 !important;
+      background: linear-gradient(135deg, #ffffff 0%, #fffaf5 100%) !important;
+      transition: transform .18s ease, box-shadow .18s ease;
+    }
+
+    #section-purpose.purpose-card:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 10px 24px rgba(249, 115, 22, 0.08) !important;
+    }
+
+    #sales-analytics.analytics-grid {
+      min-width: 0;
+      max-width: 100%;
+      gap: 20px;
+    }
+
+    #sales-analytics .analytics-card {
+      min-width: 0;
+      max-width: 100%;
+      overflow: hidden;
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      background: #ffffff;
+      box-shadow: 0 4px 20px rgba(15, 23, 42, 0.035);
+      transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
+    }
+
+    #sales-analytics .analytics-card:hover {
+      border-color: #fed7aa;
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.06);
+    }
+
+    #sales-analytics .analytics-heading {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px 16px;
+    }
+
+    #sales-analytics .analytics-heading-main,
+    #sales-analytics .analytics-heading-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    #sales-analytics .chart-summary {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 10px;
+      width: 100%;
+      margin-top: 6px;
+    }
+
+    #sales-analytics .chart-summary-item {
+      min-width: 0;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: #f8fafc;
+      border: 1px solid #edf2f7;
+    }
+
+    #sales-analytics .legend-name {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    @media (max-width: 1180px) {
+      #sales-analytics.analytics-grid {
+        grid-template-columns: minmax(0, 1fr) !important;
+      }
+    }
+
+    /* 2. Shared CRUD Table Panels (Dashboard, Categories, Products, Restaurants, Orders, Users) */
+    .content > .table-panel {
+      min-width: 0;
+      max-width: 100%;
+      overflow: hidden;
+      border: 1px solid #e2e8f0 !important;
+      background: #ffffff;
+    }
+
+    .content > .table-panel .panel-heading {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px 20px;
+      padding: 20px 24px 16px;
+      border-bottom: 1px solid #f1f5f9;
+    }
+
+    .content > .table-panel .panel-heading h2 {
+      font-size: 17px;
+      font-weight: 800;
+      color: #0f172a;
+      margin: 0;
+    }
+
+    .content > .table-panel .panel-heading p {
+      font-size: 12.5px;
+      color: #64748b;
+      margin: 4px 0 0;
+    }
+
+    .content > .table-panel .panel-filters {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      width: auto;
+      max-width: 100%;
+    }
+
+    .content > .table-panel .filter-select {
+      min-width: 170px;
+      max-width: 100%;
+      height: 38px;
+      padding: 0 12px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #334155;
+      background: #f8fafc;
+    }
+
+    .content > .table-panel .table-wrap {
+      width: 100%;
+      max-width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: thin;
+    }
+
+    .content > .table-panel thead th {
+      background: #f8fafc;
+      color: #475569;
+      font-size: 11.5px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      padding: 13px 16px;
+      border-bottom: 1px solid #e2e8f0;
+      white-space: nowrap;
+    }
+
+    .content > .table-panel tbody td {
+      padding: 13px 16px;
+      font-size: 13px;
+      color: #1e293b;
+      border-bottom: 1px solid #f1f5f9;
+      vertical-align: middle;
+      white-space: normal;
+      overflow-wrap: break-word;
+    }
+
+    .content > .table-panel tbody tr {
+      transition: background-color .16s ease;
+    }
+
+    .content > .table-panel tbody tr:hover {
+      background-color: #fffaf5 !important;
+    }
+
+    .product-name-cell {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      min-width: 180px;
+      max-width: 290px;
+    }
+
+    .product-thumb-link {
+      flex-shrink: 0;
+      display: inline-block;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid #e2e8f0;
+      background: #f8fafc;
+      line-height: 0;
+      transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+    }
+
+    .product-thumb-link:hover {
+      transform: scale(1.06);
+      border-color: #f97316;
+      box-shadow: 0 4px 12px rgba(249, 115, 22, 0.22);
+    }
+
+    .product-thumb-link img,
+    .cat-thumb-img {
+      width: 44px;
+      height: 44px;
+      object-fit: cover;
+      display: block;
+      border-radius: 10px;
+      flex-shrink: 0;
+    }
+
+    .cat-thumb-img {
+      border: 1px solid #fed7aa;
+      background: #fff7ed;
+    }
+
+    .product-thumb-placeholder,
+    .user-avatar-chip {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      display: inline-grid;
+      place-items: center;
+      flex-shrink: 0;
+      background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%);
+      color: #ea580c;
+      border: 1px solid #fed7aa;
+      font-weight: 800;
+      font-size: 15px;
+    }
+
+    .user-avatar-chip {
+      border-radius: 999px;
+    }
+
+    .cell-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .cell-title {
+      font-weight: 700;
+      color: #0f172a;
+      line-height: 1.38;
+    }
+
+    .cell-strong {
+      font-weight: 600;
+      color: #334155;
+    }
+
+    .cell-title-clamp,
+    .cell-clamp {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      max-width: 240px;
+      line-height: 1.4;
+    }
+
+    .cell-sub {
+      display: block;
+      font-size: 11.5px;
+      color: #64748b;
+      margin-top: 2px;
+    }
+
+    .cell-money {
+      font-weight: 800;
+      color: #ea580c;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .cell-date {
+      white-space: nowrap;
+      font-size: 12.5px;
+      color: #475569;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .cell-link {
+      color: #2563eb;
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    .cell-link:hover {
+      text-decoration: underline;
+    }
+
+    .category-chip,
+    .count-chip,
+    .role-chip,
+    .order-code-chip,
+    .topping-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .category-chip {
+      background: #f1f5f9;
+      color: #334155;
+      border: 1px solid #e2e8f0;
+    }
+
+    .count-chip {
+      background: #eff6ff;
+      color: #1d4ed8;
+      border: 1px solid #bfdbfe;
+    }
+
+    .role-chip {
+      background: #f8fafc;
+      color: #475569;
+      border: 1px solid #e2e8f0;
+    }
+
+    .order-code-chip {
+      background: #fff7ed;
+      color: #c2410c;
+      border: 1px solid #fed7aa;
+      font-weight: 800;
+    }
+
+    .topping-pill {
+      background: #fff7ed;
+      color: #ea580c;
+      border: 1px solid #fed7aa;
+    }
+
+    .topping-pill.is-empty {
+      background: #f8fafc;
+      color: #94a3b8;
+      border-color: #e2e8f0;
+    }
+
+    .content > .table-panel .status-badge {
+      white-space: nowrap;
+      font-size: 11.5px;
+      font-weight: 750;
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    .content > .table-panel .row-actions {
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .content > .table-panel .action-button {
+      padding: 6px 11px;
+      font-size: 12px;
+      font-weight: 700;
+      border: 1px solid #e2e8f0;
+      background: #ffffff;
+      color: #334155;
+    }
+
+    .content > .table-panel .action-button:hover {
+      background: #fff7ed;
+      border-color: #fdba74;
+      color: #ea580c;
+      box-shadow: 0 3px 10px rgba(249, 115, 22, 0.14);
+    }
+
+    .content > .table-panel .action-button.delete {
+      color: #dc2626;
+      border-color: #fecaca;
+      background: #fff5f5;
+    }
+
+    .content > .table-panel .action-button.delete:hover {
+      background: #dc2626;
+      border-color: #dc2626;
+      color: #ffffff;
+    }
+
+    .content > .table-panel .table-footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px 16px;
+      padding: 14px 22px;
+      background: #fafbfc;
+      border-top: 1px solid #f1f5f9;
+    }
+
+    /* 3. Customer Messages Inbox (#chat-inbox) */
+    #chat-inbox.chat-inbox {
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    #chat-inbox .chat-inbox-panel {
+      min-width: 0;
+      max-width: 100%;
+      border-radius: 16px;
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04);
+    }
+
+    #chat-inbox .chat-thread-heading {
+      flex-wrap: wrap;
+      gap: 10px 14px;
+    }
+
+    #chat-inbox .chat-customer-profile {
+      min-width: 0;
+      flex: 1 1 220px;
+    }
+
+    #chat-inbox .admin-chat-messages {
+      min-width: 0;
+    }
+
+    #chat-inbox .admin-chat-message {
+      min-width: 0;
+      max-width: min(86%, 620px);
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    #chat-inbox .admin-chat-message:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 14px rgba(15, 23, 42, 0.06);
+    }
+
+    #chat-inbox .ai-quick-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      max-width: 100%;
+    }
+
+    #chat-inbox .admin-chat-form {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    #chat-inbox .admin-chat-input-wrapper {
+      min-width: 0;
+      flex: 1 1 220px;
+    }
+
+    @media (max-width: 1080px) {
+      #chat-inbox.chat-inbox {
+        grid-template-columns: minmax(0, 1fr) !important;
+        height: auto !important;
+      }
+
+      #chat-inbox .chat-inbox-panel {
+        min-height: 360px;
+        max-height: 620px;
+      }
+    }
+
+    /* 4. AI Chatbot Console (#ai-bot-section) */
+    #ai-bot-section.ai-bot-panel {
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    #ai-bot-section .ai-bot-container {
+      min-width: 0;
+      max-width: 100%;
+      overflow: hidden;
+      border-radius: 18px;
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 6px 24px rgba(15, 23, 42, 0.045);
+    }
+
+    #ai-bot-section .ai-bot-header {
+      flex-wrap: wrap;
+      gap: 12px 16px;
+    }
+
+    #ai-bot-section .ai-bot-header-left {
+      min-width: 0;
+      flex: 1 1 260px;
+    }
+
+    #ai-bot-section .ai-bot-chat-window {
+      min-width: 0;
+    }
+
+    #ai-bot-section .ai-chat-bubble {
+      max-width: min(88%, 740px);
+      min-width: 0;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+      transition: transform .16s ease, box-shadow .16s ease;
+    }
+
+    #ai-bot-section .ai-chat-bubble:hover {
+      box-shadow: 0 6px 16px rgba(15, 23, 42, 0.06);
+    }
+
+    #ai-bot-section .ai-bot-input-form {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    #ai-bot-section .ai-bot-input-form input {
+      min-width: 0;
+      flex: 1 1 220px;
+    }
+
+    /* 5. Customer Reviews (#reviews-section) */
+    #reviews-section.reviews-panel {
+      min-width: 0;
+      max-width: 100%;
+      padding: 24px;
+      border: 1px solid #e2e8f0;
+      border-radius: 18px;
+      background: #ffffff;
+      box-shadow: 0 4px 20px rgba(15, 23, 42, 0.035);
+    }
+
+    #reviews-section .reviews-panel-heading {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 14px 20px;
+      margin-bottom: 18px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid #f1f5f9;
+    }
+
+    #reviews-section .reviews-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    #reviews-section .reviews-filter-select {
+      max-width: 100%;
+      min-width: 150px;
+    }
+
+    #reviews-section .reviews-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+      gap: 16px;
+      min-width: 0;
+    }
+
+    #reviews-section .review-card {
+      min-width: 0;
+      max-width: 100%;
+      overflow: hidden;
+      padding: 18px 20px;
+      border-radius: 15px;
+      border: 1px solid #e2e8f0;
+      background: #ffffff;
+      transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
+    }
+
+    #reviews-section .review-card:hover {
+      transform: translateY(-2px);
+      border-color: #fdba74;
+      box-shadow: 0 12px 26px rgba(249, 115, 22, 0.09);
+    }
+
+    #reviews-section .review-card-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px 12px;
+      min-width: 0;
+    }
+
+    #reviews-section .review-customer {
+      min-width: 0;
+      flex: 1 1 160px;
+    }
+
+    #reviews-section .review-target {
+      display: inline-block;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      vertical-align: middle;
+    }
+
+    #reviews-section .review-comment {
+      font-size: 13.5px;
+      line-height: 1.58;
+      color: #334155;
+      overflow-wrap: anywhere;
+    }
+
+    /* 6. Banners Management (#banners-section / .bn-*) */
+    .bn-section {
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    .bn-section .bs-header {
+      flex-wrap: wrap;
+      gap: 14px 20px;
+    }
+
+    .bn-header-actions {
+      flex-shrink: 0;
+    }
+
+    .bn-add-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .bn-interval-card {
+      margin-bottom: 1.25rem;
+      padding: 1.15rem 1.35rem;
+      background: linear-gradient(135deg, #fffaf5 0%, #fff7ed 100%);
+      border: 1.5px solid #fed7aa !important;
+      transition: border-color .2s ease, box-shadow .2s ease;
+    }
+
+    .bn-interval-card:hover {
+      border-color: #fb923c !important;
+      box-shadow: 0 10px 24px rgba(249, 115, 22, 0.09) !important;
+    }
+
+    .bn-interval-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+
+    .bn-interval-title {
+      font-weight: 800;
+      color: #9a3412;
+      margin: 0 0 3px;
+      font-size: 15px;
+    }
+
+    .bn-interval-sub {
+      font-size: 12.5px;
+      color: #7c2d12;
+      margin: 0;
+    }
+
+    .bn-interval-controls {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .bn-interval-input {
+      width: 96px !important;
+      font-weight: 800;
+      text-align: center;
+    }
+
+    .bn-interval-unit {
+      font-weight: 700;
+      color: #9a3412;
+      font-size: 13.5px;
+    }
+
+    .bn-preset-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-left: 4px;
+    }
+
+    .banner-interval-preset {
+      padding: 6px 11px !important;
+      font-size: 12px !important;
+      font-weight: 700 !important;
+    }
+
+    .bn-tabs-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 1rem;
+    }
+
+    .banner-tab-btn.primary-button {
+      background: linear-gradient(135deg, #f97316, #ea580c) !important;
+      border-color: #ea580c !important;
+      color: #ffffff !important;
+    }
+
+    .bn-toolbar {
+      display: grid;
+      grid-template-columns: minmax(210px, 1.8fr) repeat(3, minmax(150px, 1fr)) auto;
+      gap: 12px;
+      align-items: end;
+      margin-bottom: 1rem;
+      padding: 14px 16px;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      box-shadow: 0 3px 14px rgba(15, 23, 42, 0.03);
+    }
+
+    .bn-field {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .bn-field label {
+      font-size: 11px;
+      font-weight: 750;
+      color: #64748b;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .bn-field .bs-input {
+      width: 100%;
+      min-width: 0;
+      height: 38px;
+      font-size: 13px;
+    }
+
+    .bn-toolbar-end {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .bn-reset-btn {
+      padding: 0 13px !important;
+      height: 38px;
+      font-size: 12.5px !important;
+      font-weight: 700 !important;
+    }
+
+    .bn-filter-count {
+      font-size: 12.5px;
+      color: #64748b;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .bn-table-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 4px 20px rgba(15, 23, 42, 0.035);
+    }
+
+    .bn-table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .bn-table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+    }
+
+    .bn-table thead tr {
+      background: #f8fafc;
+      border-bottom: 1px solid #e2e8f0;
+      font-size: 11.5px;
+      color: #475569;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .bn-table th {
+      padding: 13px 16px;
+      white-space: nowrap;
+    }
+
+    .bn-row {
+      border-bottom: 1px solid #f1f5f9;
+      transition: background-color .16s ease;
+    }
+
+    .bn-row:hover {
+      background-color: #fffaf5;
+    }
+
+    .bn-row td {
+      padding: 13px 16px;
+      vertical-align: middle;
+    }
+
+    .bn-cell-order {
+      font-weight: 800;
+      color: #334155;
+      white-space: nowrap;
+    }
+
+    .bn-thumb {
+      width: 104px;
+      height: 58px;
+      object-fit: cover;
+      border-radius: 10px;
+      border: 1px solid #e2e8f0;
+      display: block;
+      transition: transform .18s ease, box-shadow .18s ease;
+    }
+
+    .bn-thumb:hover {
+      transform: scale(1.04);
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12);
+    }
+
+    .bn-cell-title {
+      font-weight: 750;
+      color: #0f172a;
+      margin-bottom: 3px;
+      font-size: 13.5px;
+    }
+
+    .bn-cell-sub {
+      font-size: 12px;
+      color: #64748b;
+      margin-bottom: 4px;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      max-width: 280px;
+    }
+
+    .bn-cell-badge {
+      display: inline-block;
+      background: #fff7ed;
+      color: #ea580c;
+      border: 1px solid #fed7aa;
+      font-size: 11px;
+      font-weight: 750;
+      padding: 2px 8px;
+      border-radius: 6px;
+    }
+
+    .bn-cell-schedule {
+      font-size: 12px;
+      color: #475569;
+      white-space: nowrap;
+      line-height: 1.5;
+    }
+
+    .bn-status-pill {
+      display: inline-flex;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 750;
+      padding: 4px 11px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .bn-cell-actions {
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    .bn-action-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: nowrap;
+    }
+
+    .bn-btn-toggle,
+    .bn-btn-edit,
+    .bn-btn-del {
+      padding: 6px 11px !important;
+      font-size: 12px !important;
+      font-weight: 700 !important;
+    }
+
+    .bn-btn-edit {
+      background: #eff6ff !important;
+      color: #2563eb !important;
+      border-color: #bfdbfe !important;
+    }
+
+    .bn-btn-edit:hover {
+      background: #2563eb !important;
+      color: #ffffff !important;
+    }
+
+    .bn-btn-del {
+      background: #fef2f2 !important;
+      color: #dc2626 !important;
+      border-color: #fecaca !important;
+    }
+
+    .bn-btn-del:hover {
+      background: #dc2626 !important;
+      color: #ffffff !important;
+    }
+
+    .bn-empty-cell {
+      text-align: center;
+      padding: 2.5rem;
+      color: #64748b;
+    }
+
+    .bn-empty-grid {
+      grid-column: 1 / -1;
+      text-align: center;
+      padding: 3rem;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      color: #64748b;
+    }
+
+    .bn-cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+      gap: 1.25rem;
+    }
+
+    .bn-grid-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease;
+    }
+
+    .bn-grid-card:hover {
+      transform: translateY(-3px);
+      border-color: #fdba74 !important;
+      box-shadow: 0 14px 30px rgba(249, 115, 22, 0.12) !important;
+    }
+
+    .bn-grid-card.is-inactive {
+      opacity: 0.7;
+    }
+
+    .bn-card-media {
+      position: relative;
+      height: 165px;
+      overflow: hidden;
+      background: #0f172a;
+    }
+
+    .bn-card-media img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform .35s ease;
+    }
+
+    .bn-grid-card:hover .bn-card-media img {
+      transform: scale(1.04);
+    }
+
+    .bn-card-order {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: rgba(15, 23, 42, 0.78);
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: 8px;
+    }
+
+    .bn-card-status {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+    }
+
+    .bn-card-status span {
+      font-size: 11px;
+      font-weight: 750;
+      padding: 3px 9px;
+      border-radius: 8px;
+      display: inline-block;
+    }
+
+    .bn-card-badge {
+      position: absolute;
+      bottom: 10px;
+      left: 10px;
+      background: #ea580c;
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: 6px;
+    }
+
+    .bn-card-body {
+      padding: 16px 18px;
+    }
+
+    .bn-card-title {
+      font-weight: 800;
+      font-size: 15.5px;
+      color: #0f172a;
+      margin: 0 0 4px;
+    }
+
+    .bn-card-sub {
+      font-size: 13px;
+      color: #64748b;
+      margin: 0 0 10px;
+      line-height: 1.45;
+    }
+
+    .bn-card-schedule {
+      font-size: 12px;
+      color: #475569;
+      background: #f8fafc;
+      border: 1px solid #f1f5f9;
+      padding: 7px 10px;
+      border-radius: 8px;
+      margin-bottom: 8px;
+    }
+
+    .bn-card-link {
+      font-size: 12px;
+      color: #64748b;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
+    }
+
+    .bn-card-link span:last-child {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .bn-card-foot {
+      padding: 12px 16px;
+      background: #f8fafc;
+      border-top: 1px solid #f1f5f9;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    @media (max-width: 1120px) {
+      .bn-toolbar {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .bn-field-search,
+      .bn-toolbar-end {
+        grid-column: 1 / -1;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .bn-toolbar {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    /* 7. Footer Settings (#footer-settings-section / .ft-*) */
+    .ft-section {
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    .ft-section .bs-header {
+      flex-wrap: wrap;
+      gap: 14px 20px;
+    }
+
+    .ft-save-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 22px;
+      flex-shrink: 0;
+    }
+
+    .ft-top-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 20px;
+      align-items: start;
+    }
+
+    .ft-panel-card {
+      min-width: 0;
+      padding: 22px 24px;
+      border: 1px solid #e2e8f0 !important;
+      transition: border-color .2s ease, box-shadow .2s ease;
+    }
+
+    .ft-panel-card:hover {
+      border-color: #fed7aa !important;
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.05) !important;
+    }
+
+    .ft-two-col {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .ft-panel-card .bs-field {
+      min-width: 0;
+    }
+
+    .ft-panel-card .bs-input {
+      width: 100%;
+      min-width: 0;
+      font-size: 13.5px;
+    }
+
+    .ft-preview-box {
+      margin-top: 14px;
+      padding: 16px 18px;
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+      border-radius: 14px;
+      color: #f8fafc;
+      font-size: 12.5px;
+      box-shadow: 0 8px 22px rgba(15, 23, 42, 0.14);
+      overflow-wrap: anywhere;
+    }
+
+    .ft-preview-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .ft-preview-head strong {
+      color: #fb923c;
+      font-size: 12.5px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .ft-live-pill {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.18);
+      color: #6ee7b7;
+      letter-spacing: 0.04em;
+    }
+
+    .ft-preview-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+      gap: 14px;
+    }
+
+    .ft-preview-brand {
+      font-weight: 800;
+      font-size: 13.5px;
+      color: #ffffff;
+      margin-bottom: 4px;
+    }
+
+    .ft-preview-desc {
+      color: #cbd5e1;
+      line-height: 1.45;
+      margin-bottom: 7px;
+      font-size: 12px;
+    }
+
+    .ft-preview-hotline {
+      color: #fb923c;
+      font-weight: 800;
+    }
+
+    .ft-preview-col-title {
+      font-weight: 750;
+      color: #e2e8f0;
+      margin-bottom: 5px;
+    }
+
+    .ft-preview-meta {
+      color: #cbd5e1;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    @media (max-width: 1080px) {
+      .ft-top-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    @media (max-width: 640px) {
+      .ft-two-col,
+      .ft-preview-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      #reviews-section.reviews-panel {
+        padding: 16px;
+      }
+
+      .content > .table-panel .panel-heading {
+        padding: 16px;
+      }
     }
   </style>
 </head>
@@ -8152,6 +9983,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
                   <button type="button" class="bs-filter-tab is-active" data-bs-filter="all">Tất cả</button>
                   <button type="button" class="bs-filter-tab" data-bs-filter="selected">Đã chọn (<span id="bs-filter-selected-count"><?= count($bsConfig['product_ids'] ?? [1,2,3,5]) ?></span>)</button>
                 </div>
+                <button type="button" class="bs-action-btn" id="btn-select-daily-top" style="border-color:#10b981; color:#059669; background:#ecfdf5;">📈 Chọn Top ngày bán</button>
                 <button type="button" class="bs-action-btn" id="btn-select-top4">✨ Chọn nhanh 4 món đầu</button>
                 <button type="button" class="bs-action-btn is-secondary" id="btn-clear-bestseller">Bỏ chọn hết</button>
               </div>
@@ -8199,59 +10031,61 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         ?>
 
         <!-- BANNER MANAGEMENT SECTION (QUẢN LÝ BANNER & HERO SLIDER) -->
-        <section class="bestseller-section" id="banners-section" hidden>
-          <div class="bs-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem;">
+        <section class="bestseller-section bn-section" id="banners-section" hidden>
+          <div class="bs-header bn-header">
             <div>
               <h2 class="bs-header-title">
                 <span class="bs-header-icon" style="background: linear-gradient(135deg, #f97316, #ea580c);">🎨</span>
                 <span>Quản Lý Banner &amp; Slider Trang Chủ</span>
               </h2>
+              <p class="bs-header-desc">Cấu hình ảnh bìa trang chủ, lịch bật/tắt tự động và tốc độ chuyển slide theo thời gian thực.</p>
             </div>
-            <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-              <button type="button" class="primary-button" id="btn-add-banner" style="background:#2563eb; border-color:#2563eb; padding:9px 18px; font-size:14px; font-weight:700; border-radius:10px; display:inline-flex; align-items:center; gap:6px;">
+            <div class="bn-header-actions">
+              <button type="button" class="primary-button bn-add-btn" id="btn-add-banner">
                 <span>➕</span> Thêm Banner Mới
               </button>
             </div>
           </div>
 
-          <!-- Tùy chỉnh tốc độ tự chuyển ảnh (nhập số giây bất kỳ) -->
-          <div class="bs-panel-card" style="margin-bottom:1.25rem; background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:1rem 1.25rem;">
-            <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:1rem;">
+          <!-- Tùy chỉnh tốc độ tự chuyển ảnh -->
+          <div class="bs-panel-card bn-interval-card">
+            <div class="bn-interval-row">
               <div>
-                <h4 style="font-weight:700; font-size:0.95rem; margin:0; color:#1e293b;">⚡ Thời Gian Tự Động Chuyển Slide (Giây)</h4>
+                <h4 class="bn-interval-title">⚡ Thời Gian Tự Động Chuyển Slide (Giây)</h4>
+                <p class="bn-interval-sub">Áp dụng tức thì cho slider trang chủ (từ 0.5 đến 60 giây)</p>
               </div>
-              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                <input type="number" id="banner-slide-interval" class="bs-input" min="0.5" max="60" step="0.1" value="1.8" style="width:110px; font-weight:800; padding:8px 12px; border-radius:8px; border:2px solid #cbd5e1; background:#f8fafc; text-align:center;">
-                <span style="font-weight:700; color:#475569; font-size:13.5px;">giây</span>
-                <div style="display:flex; gap:5px; margin-left:6px;">
-                  <button type="button" class="secondary-button banner-interval-preset" data-sec="1" style="padding:5px 10px; font-size:12px; font-weight:700;">1s</button>
-                  <button type="button" class="secondary-button banner-interval-preset" data-sec="1.8" style="padding:5px 10px; font-size:12px; font-weight:700;">1.8s</button>
-                  <button type="button" class="secondary-button banner-interval-preset" data-sec="3" style="padding:5px 10px; font-size:12px; font-weight:700;">3s</button>
-                  <button type="button" class="secondary-button banner-interval-preset" data-sec="5" style="padding:5px 10px; font-size:12px; font-weight:700;">5s</button>
+              <div class="bn-interval-controls">
+                <input type="number" id="banner-slide-interval" class="bs-input bn-interval-input" min="0.5" max="60" step="0.1" value="1.8">
+                <span class="bn-interval-unit">giây</span>
+                <div class="bn-preset-group">
+                  <button type="button" class="secondary-button banner-interval-preset" data-sec="1">1s</button>
+                  <button type="button" class="secondary-button banner-interval-preset" data-sec="1.8">1.8s</button>
+                  <button type="button" class="secondary-button banner-interval-preset" data-sec="3">3s</button>
+                  <button type="button" class="secondary-button banner-interval-preset" data-sec="5">5s</button>
                 </div>
               </div>
             </div>
           </div>
 
           <!-- Tabs Quản Lý Banner -->
-          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:1.25rem; border-bottom:2px solid #e2e8f0; padding-bottom:0.75rem;">
-            <button type="button" class="banner-tab-btn primary-button" data-banner-tab="list" style="background:#ea580c; border-color:#ea580c; padding:8px 16px; font-size:13px; font-weight:700; border-radius:8px;">
+          <div class="bn-tabs-bar">
+            <button type="button" class="banner-tab-btn primary-button" data-banner-tab="list">
               📋 Danh Sách Banner
             </button>
-            <button type="button" class="banner-tab-btn secondary-button" data-banner-tab="grid" style="padding:8px 16px; font-size:13px; font-weight:700; border-radius:8px;">
+            <button type="button" class="banner-tab-btn secondary-button" data-banner-tab="grid">
               🖼️ Giao Diện Thẻ
             </button>
           </div>
 
-          <!-- Thanh Tìm Kiếm & Lọc (dùng chung cho Danh Sách & Giao Diện Thẻ) -->
-          <div id="banner-filter-toolbar" style="background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:1rem; margin-bottom:1.25rem; display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end;">
-            <div style="flex:1; min-width:200px;">
-              <label for="banner-search-input" style="display:block; font-size:12px; font-weight:700; color:#475569; margin-bottom:4px;">Tìm kiếm</label>
-              <input type="text" id="banner-search-input" class="bs-input" placeholder="Tìm tiêu đề, mô tả, nhãn badge, link..." style="width:100%; padding:8px 12px;">
+          <!-- Thanh Tìm Kiếm & Lọc -->
+          <div id="banner-filter-toolbar" class="bn-toolbar">
+            <div class="bn-field bn-field-search">
+              <label for="banner-search-input">Tìm kiếm</label>
+              <input type="text" id="banner-search-input" class="bs-input" placeholder="Tìm tiêu đề, mô tả, nhãn badge, link...">
             </div>
-            <div style="min-width:170px;">
-              <label for="banner-filter-status" style="display:block; font-size:12px; font-weight:700; color:#475569; margin-bottom:4px;">Trạng thái</label>
-              <select id="banner-filter-status" class="bs-input" style="width:100%; padding:8px 12px;">
+            <div class="bn-field">
+              <label for="banner-filter-status">Trạng thái</label>
+              <select id="banner-filter-status" class="bs-input">
                 <option value="all">Tất cả trạng thái</option>
                 <option value="showing">Đang hiển thị</option>
                 <option value="scheduled">Chờ hiển thị (Lên lịch)</option>
@@ -8259,32 +10093,34 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
                 <option value="hidden">Đang tắt / Ẩn</option>
               </select>
             </div>
-            <div style="min-width:150px;">
-              <label for="banner-filter-from" style="display:block; font-size:12px; font-weight:700; color:#475569; margin-bottom:4px;">Từ ngày</label>
-              <input type="date" id="banner-filter-from" class="bs-input" style="width:100%; padding:7px 10px;">
+            <div class="bn-field bn-field-date">
+              <label for="banner-filter-from">Từ ngày</label>
+              <input type="date" id="banner-filter-from" class="bs-input">
             </div>
-            <div style="min-width:150px;">
-              <label for="banner-filter-to" style="display:block; font-size:12px; font-weight:700; color:#475569; margin-bottom:4px;">Đến ngày</label>
-              <input type="date" id="banner-filter-to" class="bs-input" style="width:100%; padding:7px 10px;">
+            <div class="bn-field bn-field-date">
+              <label for="banner-filter-to">Đến ngày</label>
+              <input type="date" id="banner-filter-to" class="bs-input">
             </div>
-            <button type="button" id="btn-reset-banner-filter" class="secondary-button" style="padding:8px 14px; font-size:13px; font-weight:700; border-radius:8px;">
-              Đặt lại
-            </button>
-            <span id="banner-filter-count" style="font-size:12px; font-weight:700; color:#64748b; margin-left:auto; padding-bottom:6px;"></span>
+            <div class="bn-toolbar-end">
+              <button type="button" id="btn-reset-banner-filter" class="secondary-button bn-reset-btn">
+                ↺ Đặt lại
+              </button>
+              <span id="banner-filter-count" class="bn-filter-count"></span>
+            </div>
           </div>
 
           <!-- TAB 1: DANH SÁCH BANNER (BẢNG) -->
-          <div id="banner-tab-list" style="background:#fff; border:1px solid #e2e8f0; border-radius:12px; overflow:hidden;">
-            <div style="overflow-x:auto;">
-              <table style="width:100%; border-collapse:collapse; font-size:13.5px;">
+          <div id="banner-tab-list" class="bn-table-card">
+            <div class="table-wrap bn-table-wrap">
+              <table class="bn-table">
                 <thead>
-                  <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; text-align:left; color:#475569; font-size:12px; text-transform:uppercase;">
-                    <th style="padding:12px 14px;">Thứ tự</th>
-                    <th style="padding:12px 14px;">Hình ảnh</th>
-                    <th style="padding:12px 14px;">Tiêu đề &amp; Mô tả</th>
-                    <th style="padding:12px 14px;">Thời gian hiển thị - ẩn</th>
-                    <th style="padding:12px 14px;">Trạng thái</th>
-                    <th style="padding:12px 14px; text-align:right;">Thao tác</th>
+                  <tr>
+                    <th>Thứ tự</th>
+                    <th>Hình ảnh</th>
+                    <th>Tiêu đề &amp; Mô tả</th>
+                    <th>Thời gian hiển thị - ẩn</th>
+                    <th>Trạng thái</th>
+                    <th style="text-align:right;">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody id="admin-banners-tbody">
@@ -8296,68 +10132,96 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
 
           <!-- TAB 2: GIAO DIỆN THẺ (GRID) -->
           <div id="banner-tab-grid" hidden>
-            <div id="admin-banners-grid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(360px, 1fr)); gap:1.25rem;">
+            <div id="admin-banners-grid" class="bn-cards-grid">
               <!-- JS sẽ nạp danh sách banner dạng thẻ vào đây -->
             </div>
           </div>
         </section>
 
         <!-- WEBSITE STATISTICS SECTION (MÓN ĂN & DOANH THU - CHUYÊN SÂU) -->
-        <section class="bestseller-section" id="stats-section" hidden>
-          <div class="bs-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem;">
+        <section class="st-section" id="stats-section" hidden>
+          <div class="st-header">
             <div>
+              <span class="st-eyebrow">Analytics &amp; Revenue</span>
               <h2 class="bs-header-title">
-                <span class="bs-header-icon" style="background: linear-gradient(135deg, #10b981, #059669);">📊</span>
+                <span class="bs-header-icon" style="background: linear-gradient(135deg, #10b981, #059669);">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+                </span>
                 <span>Báo Cáo &amp; Thống Kê Doanh Thu, Món Ăn</span>
               </h2>
               <p class="bs-header-desc">Phân tích chuyên sâu xu hướng doanh thu theo ngày, tỷ trọng danh mục, top món bán chạy, trạng thái đơn và khách hàng chi tiêu cao.</p>
             </div>
-            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-              <select id="stats-range-filter" class="bs-input" style="padding:8px 12px; font-weight:700;">
+            <div class="st-toolbar">
+              <select id="stats-range-filter" class="st-control-input">
                 <option value="all">Toàn thời gian</option>
                 <option value="today">Hôm nay</option>
                 <option value="7d">7 ngày gần nhất</option>
                 <option value="30d">30 ngày gần nhất</option>
                 <option value="month">Tháng này</option>
               </select>
-              <input type="date" id="stats-date-from" class="bs-input" style="padding:7px 10px;" title="Từ ngày">
-              <input type="date" id="stats-date-to" class="bs-input" style="padding:7px 10px;" title="Đến ngày">
-              <button type="button" id="btn-stats-reset" class="secondary-button" style="padding:8px 12px; font-size:13px; font-weight:700; border-radius:8px;">Đặt lại</button>
-              <button type="button" id="btn-stats-export-csv" class="primary-button" style="background:#059669; border-color:#059669; padding:8px 14px; font-size:13px; font-weight:700; border-radius:8px;">📥 Xuất CSV</button>
+              <input type="date" id="stats-date-from" class="st-control-input" title="Từ ngày">
+              <input type="date" id="stats-date-to" class="st-control-input" title="Đến ngày">
+              <button type="button" id="btn-stats-reset" class="st-btn-reset">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                <span>Đặt lại</span>
+              </button>
+              <button type="button" id="btn-stats-export-csv" class="st-btn-export">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                <span>Xuất CSV</span>
+              </button>
             </div>
           </div>
 
           <!-- KPI Tổng Quan -->
-          <div id="web-stats-kpis" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:1rem; margin-bottom:1.25rem;"></div>
+          <div id="web-stats-kpis" class="st-kpi-grid"></div>
 
           <!-- Biểu đồ Xu Hướng Doanh Thu & Phân Bổ Trạng Thái Đơn -->
-          <div style="display:grid; grid-template-columns:2fr 1fr; gap:1.25rem; margin-bottom:1.25rem;">
-            <div style="background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:1.25rem;">
-              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.85rem;">
-                <h4 style="margin:0; font-size:1rem; font-weight:800; color:#0f172a;">📈 Xu Hướng Doanh Thu Theo Ngày</h4>
-                <span id="stats-chart-subtitle" style="font-size:12px; color:#64748b; font-weight:600;"></span>
+          <div class="st-charts-row">
+            <div class="st-panel">
+              <div class="st-panel-head">
+                <h4 class="st-panel-title">
+                  <span class="st-panel-title-icon" style="background:#ecfdf5; color:#059669;">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
+                  </span>
+                  <span>Xu Hướng Doanh Thu Theo Ngày</span>
+                </h4>
+                <span id="stats-chart-subtitle" class="st-panel-sub"></span>
               </div>
-              <div id="stats-daily-chart" style="min-height:200px; display:flex; align-items:flex-end; gap:8px; padding-top:16px; overflow-x:auto;"></div>
+              <div id="stats-daily-chart" class="st-chart-canvas"></div>
             </div>
-            <div style="background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:1.25rem;">
-              <h4 style="margin:0 0 0.85rem; font-size:1rem; font-weight:800; color:#0f172a;">📦 Tỷ Lệ Trạng Thái Đơn Hàng</h4>
+            <div class="st-panel">
+              <div class="st-panel-head">
+                <h4 class="st-panel-title">
+                  <span class="st-panel-title-icon" style="background:#eff6ff; color:#2563eb;">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+                  </span>
+                  <span>Tỷ Lệ Trạng Thái Đơn Hàng</span>
+                </h4>
+              </div>
               <div id="stats-order-status-breakdown"></div>
             </div>
           </div>
 
           <!-- Bảng Top Món Ăn & Doanh Thu theo Danh Mục / Thanh Toán / Top Khách Hàng -->
-          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(380px, 1fr)); gap:1.25rem;">
-            <div style="background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:1.25rem;">
-              <h4 style="margin:0 0 0.85rem; font-size:1rem; font-weight:800; color:#0f172a;">🍽️ Top Món Ăn Bán Chạy &amp; Doanh Thu</h4>
+          <div class="st-details-row">
+            <div class="st-panel">
+              <div class="st-panel-head">
+                <h4 class="st-panel-title">
+                  <span class="st-panel-title-icon" style="background:#fff7ed; color:#ea580c;">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                  </span>
+                  <span>Top Món Ăn Bán Chạy &amp; Doanh Thu</span>
+                </h4>
+              </div>
               <div style="overflow-x:auto;">
-                <table style="width:100%; border-collapse:collapse; font-size:13px;">
+                <table class="st-table">
                   <thead>
-                    <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; text-align:left; color:#475569;">
-                      <th style="padding:8px 10px;">#</th>
-                      <th style="padding:8px 10px;">Món ăn</th>
-                      <th style="padding:8px 10px; text-align:right;">SL bán</th>
-                      <th style="padding:8px 10px; text-align:right;">Doanh thu</th>
-                      <th style="padding:8px 10px; text-align:right;">Tỷ trọng</th>
+                    <tr>
+                      <th>Hạng</th>
+                      <th>Món ăn</th>
+                      <th style="text-align:right;">SL bán</th>
+                      <th style="text-align:right;">Doanh thu</th>
+                      <th style="text-align:right;">Tỷ trọng</th>
                     </tr>
                   </thead>
                   <tbody id="stats-top-foods-tbody"></tbody>
@@ -8365,17 +10229,38 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
               </div>
             </div>
 
-            <div style="display:flex; flex-direction:column; gap:1.25rem;">
-              <div style="background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:1.25rem;">
-                <h4 style="margin:0 0 0.85rem; font-size:1rem; font-weight:800; color:#0f172a;">📂 Doanh Thu Theo Danh Mục</h4>
+            <div style="display:flex; flex-direction:column; gap:16px;">
+              <div class="st-panel">
+                <div class="st-panel-head">
+                  <h4 class="st-panel-title">
+                    <span class="st-panel-title-icon" style="background:#fff7ed; color:#ea580c;">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+                    </span>
+                    <span>Doanh Thu Theo Danh Mục</span>
+                  </h4>
+                </div>
                 <div id="stats-categories-list"></div>
               </div>
-              <div style="background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:1.25rem;">
-                <h4 style="margin:0 0 0.85rem; font-size:1rem; font-weight:800; color:#0f172a;">💳 Theo Phương Thức Thanh Toán</h4>
+              <div class="st-panel">
+                <div class="st-panel-head">
+                  <h4 class="st-panel-title">
+                    <span class="st-panel-title-icon" style="background:#ecfdf5; color:#059669;">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+                    </span>
+                    <span>Theo Phương Thức Thanh Toán</span>
+                  </h4>
+                </div>
                 <div id="stats-payment-methods"></div>
               </div>
-              <div style="background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:1.25rem;">
-                <h4 style="margin:0 0 0.85rem; font-size:1rem; font-weight:800; color:#0f172a;">🏆 Top Khách Hàng Chi Tiêu</h4>
+              <div class="st-panel">
+                <div class="st-panel-head">
+                  <h4 class="st-panel-title">
+                    <span class="st-panel-title-icon" style="background:#fefce8; color:#ca8a04;">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                    </span>
+                    <span>Top Khách Hàng Chi Tiêu</span>
+                  </h4>
+                </div>
                 <div id="stats-top-customers"></div>
               </div>
             </div>
@@ -8383,7 +10268,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         </section>
 
         <!-- FOOTER SETTINGS SECTION -->
-        <section class="bestseller-section" id="footer-settings-section" hidden>
+        <section class="bestseller-section ft-section" id="footer-settings-section" hidden>
           <div class="bs-header">
             <div>
               <h2 class="bs-header-title">
@@ -8392,14 +10277,14 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
               </h2>
               <p class="bs-header-desc">Chỉnh sửa thông tin liên hệ, hotline, email, giờ hoạt động, địa chỉ và các liên kết hiển thị ở chân trang website.</p>
             </div>
-            <button type="button" class="primary-button" id="btn-save-footer" style="background:#ea580c; border-color:#ea580c; padding:10px 22px; font-size:14px; font-weight:700; border-radius:10px; display:inline-flex; align-items:center; gap:7px; box-shadow:0 6px 16px rgba(234,88,12,.22);">
+            <button type="button" class="primary-button ft-save-btn" id="btn-save-footer">
               <span>💾</span> Lưu Cài Đặt Chân Trang
             </button>
           </div>
 
-          <div class="bs-top-grid">
+          <div class="bs-top-grid ft-top-grid">
             <!-- Cột 1: Thông tin thương hiệu & Liên hệ -->
-            <div class="bs-panel-card">
+            <div class="bs-panel-card ft-panel-card">
               <h3 class="bs-panel-title"><span class="bs-step-num">1</span> Thông tin thương hiệu &amp; Liên hệ</h3>
 
               <div class="bs-field">
@@ -8407,7 +10292,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
                 <textarea id="ft-cfg-brand-desc" class="bs-input" rows="3" style="resize:vertical;"><?= escapeHtml($footerConfig['brand_desc'] ?? '') ?></textarea>
               </div>
 
-              <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
+              <div class="ft-two-col">
                 <div class="bs-field">
                   <label class="bs-label" for="ft-cfg-hotline">Hotline đặt món (24/7)</label>
                   <input type="text" id="ft-cfg-hotline" class="bs-input" value="<?= escapeHtml($footerConfig['hotline'] ?? '1900 8888') ?>">
@@ -8441,7 +10326,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
             </div>
 
             <!-- Cột 2: Liên kết cột 2, cột 3 & Xem trước -->
-            <div class="bs-panel-card">
+            <div class="bs-panel-card ft-panel-card">
               <h3 class="bs-panel-title"><span class="bs-step-num">2</span> Danh sách liên kết &amp; Xem trước</h3>
 
               <div class="bs-field">
@@ -8461,23 +10346,23 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
               </div>
 
               <!-- Mini Footer Live Preview -->
-              <div style="background:#0f172a; border-radius:12px; padding:16px; margin-top:14px; color:#cbd5e1; font-size:12px; border:1px solid #1e293b;">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; border-bottom:1px solid #334155; padding-bottom:8px;">
-                  <strong style="color:#f8fafc; font-size:12.5px; display:flex; align-items:center; gap:6px;">
+              <div class="ft-preview-box">
+                <div class="ft-preview-head">
+                  <strong>
                     <span>👁️</span> Bản xem trước chân trang trực tiếp
                   </strong>
-                  <span style="background:#ea580c; color:#fff; font-size:10px; font-weight:700; padding:2px 6px; border-radius:4px;">LIVE</span>
+                  <span class="ft-live-pill">LIVE</span>
                 </div>
-                <div style="display:grid; grid-template-columns: 1.2fr 1fr; gap:12px; line-height:1.45;">
-                  <div>
-                    <div style="color:#f97316; font-weight:800; font-size:13px; margin-bottom:4px;">FASTFOOD BMT</div>
-                    <div id="prev-ft-desc" style="color:#94a3b8; font-size:11.5px; margin-bottom:6px;"><?= escapeHtml(mb_substr($footerConfig['brand_desc'] ?? '', 0, 70)) ?>...</div>
-                    <div style="color:#38bdf8;">📞 <span id="prev-ft-hotline"><?= escapeHtml($footerConfig['hotline'] ?? '') ?></span></div>
+                <div class="ft-preview-grid">
+                  <div style="min-width:0;">
+                    <div class="ft-preview-brand">FASTFOOD BMT</div>
+                    <div id="prev-ft-desc" class="ft-preview-desc"><?= escapeHtml(mb_substr($footerConfig['brand_desc'] ?? '', 0, 70)) ?>...</div>
+                    <div class="ft-preview-hotline">📞 <span id="prev-ft-hotline"><?= escapeHtml($footerConfig['hotline'] ?? '') ?></span></div>
                   </div>
-                  <div>
-                    <div style="color:#f8fafc; font-weight:700; font-size:12px; margin-bottom:3px;">Tổng Đài Hỗ Trợ</div>
-                    <div style="color:#94a3b8; font-size:11.5px;">⏰ <span id="prev-ft-hours"><?= escapeHtml($footerConfig['working_hours'] ?? '') ?></span></div>
-                    <div style="color:#94a3b8; font-size:11.5px;">📍 <span id="prev-ft-addr"><?= escapeHtml(mb_substr($footerConfig['address'] ?? '', 0, 30)) ?>...</span></div>
+                  <div style="min-width:0;">
+                    <div class="ft-preview-col-title">Tổng Đài Hỗ Trợ</div>
+                    <div class="ft-preview-meta">⏰ <span id="prev-ft-hours"><?= escapeHtml($footerConfig['working_hours'] ?? '') ?></span></div>
+                    <div class="ft-preview-meta">📍 <span id="prev-ft-addr"><?= escapeHtml(mb_substr($footerConfig['address'] ?? '', 0, 45)) ?>...</span></div>
                   </div>
                 </div>
               </div>
@@ -9590,7 +11475,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         },
         products: {
           singular: 'sản phẩm', statusOptions: ['Đang bán', 'Tạm hết'],
-          columns: [{ key: 'name', label: 'Tên sản phẩm' }, { key: 'category', label: 'Danh mục' }, { key: 'restaurant', label: 'Nhà hàng' }, { key: 'address', label: 'Địa chỉ' }, { key: 'image', label: 'URL ảnh' }, { key: 'price', label: 'Giá bán' }, { key: 'toppings', label: 'Toppings' }, { key: 'status', label: 'Trạng thái' }],
+          columns: [{ key: 'name', label: 'Sản phẩm' }, { key: 'category', label: 'Danh mục' }, { key: 'restaurant', label: 'Cửa hàng' }, { key: 'price', label: 'Giá bán' }, { key: 'toppings', label: 'Tùy chọn' }, { key: 'status', label: 'Trạng thái' }],
           fields: [{ key: 'name', label: 'Tên sản phẩm', required: true }, { key: 'category', label: 'Danh mục', required: true }, { key: 'restaurant', label: 'Nhà hàng', required: true }, { key: 'address', label: 'Địa chỉ món ăn', required: true }, { key: 'image', label: 'URL ảnh món ăn', type: 'image' }, { key: 'price', label: 'Giá bán (đ)', type: 'number', min: 0, required: true }, { key: 'status', label: 'Trạng thái', type: 'status' }],
         },
         restaurants: {
@@ -10080,10 +11965,21 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         }
       }
 
+      const ADMIN_SECTION_STORAGE_KEY = 'fastfood_admin_active_section';
+      function persistAdminSection(sectionName) {
+        if (!sectionName) return;
+        try { sessionStorage.setItem(ADMIN_SECTION_STORAGE_KEY, sectionName); } catch {}
+        const nextHash = '#' + sectionName;
+        if (window.location.hash !== nextHash) {
+          try { history.replaceState(null, '', window.location.pathname + window.location.search + nextHash); } catch {}
+        }
+      }
+
       function navigateToOrders(orderCode = '') {
         const button = document.querySelector('.nav-item[data-section="orders"]');
         if (!button) return;
         activeSection = 'orders';
+        persistAdminSection(activeSection);
         currentPage = 1;
         searchTerm = orderCode ? String(orderCode).replace(/^#/, '').trim().toLocaleLowerCase('vi') : '';
         statusFilter = '';
@@ -10837,6 +12733,29 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         filterSelect.value = statusFilter;
       }
 
+      const ADMIN_BASE_URL = <?= json_encode(defined('BASE_URL') ? BASE_URL : '') ?>;
+
+      function resolveAdminMediaUrl(url) {
+        const raw = String(url || '').trim();
+        if (!raw) return '';
+        if (/^(https?:\/\/|data:image\/|blob:)/i.test(raw)) return raw;
+        if (raw.startsWith('/')) {
+          if (ADMIN_BASE_URL && raw.startsWith('/assets/') && !raw.startsWith(ADMIN_BASE_URL + '/')) {
+            return ADMIN_BASE_URL + raw;
+          }
+          return raw;
+        }
+        return (ADMIN_BASE_URL ? ADMIN_BASE_URL + '/' : '../') + raw.replace(/^\.?\//, '');
+      }
+
+      function isSafeAdminMediaUrl(url) {
+        const resolved = resolveAdminMediaUrl(url);
+        return /^https?:\/\/\S+$/i.test(resolved) ||
+          /^\/([^/\s]+\/)?(assets|uploads)\/\S+$/i.test(resolved) ||
+          /^\.\.?\/assets\/\S+$/i.test(resolved) ||
+          /^data:image\/(png|jpeg|webp|gif);base64,/i.test(resolved);
+      }
+
       function renderTable() {
         const section = sections[activeSection];
         const collection = section.collection;
@@ -10856,7 +12775,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
             const cells = columns.map((column) => {
               const value = record[column.key];
               if (column.key === 'status') return `<td><span class="status-badge ${statusClass(value)}">${escapeHtml(value)}</span></td>`;
-              if (column.key === 'date' && record.createdAt) return `<td>${escapeHtml(formatVietnamDateTime(record.createdAt))}</td>`;
+              if (column.key === 'date' && record.createdAt) return `<td><span class="cell-date">${escapeHtml(formatVietnamDateTime(record.createdAt))}</span></td>`;
               if (column.key === 'toppings') {
                 const sList = Array.isArray(record.sizes) ? record.sizes : (record.options?.sizes || []);
                 const tList = Array.isArray(record.toppings) ? record.toppings : (record.options?.toppings || []);
@@ -10865,22 +12784,55 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
                 if (sList.length) parts.push(`📏 ${sList.length} size`);
                 if (tList.length) parts.push(`✨ ${tList.length} topping`);
                 if (aList.length) parts.push(`🌶️ ${aList.length} vị`);
-                const label = parts.length ? parts.join(' • ') : '0 tùy chọn';
-                return `<td><span class="status-badge" style="background:#FFF7ED; color:#EA580C; font-weight:700; font-size:11px;">${escapeHtml(label)}</span></td>`;
+                const label = parts.length ? parts.join(' • ') : 'Mặc định';
+                return `<td><span class="topping-pill${parts.length ? '' : ' is-empty'}">${escapeHtml(label)}</span></td>`;
               }
-              if (column.key === 'price' || column.key === 'total') return `<td>${escapeHtml(money(value))}</td>`;
+              if (column.key === 'price' || column.key === 'total') return `<td><span class="cell-money">${escapeHtml(money(value))}</span></td>`;
               if (column.key === 'image' && value) {
-                const imageUrl = String(value).trim();
-                const safeImageUrl = /^https?:\/\/\S+$/i.test(imageUrl) || /^\/(fastfood\/)?assets\/\S+$/i.test(imageUrl) || /^\/assets\/uploads\/[a-zA-Z0-9._-]+$/i.test(imageUrl);
-                return `<td>${safeImageUrl ? `<a class="product-image-cell" href="${escapeHtml(imageUrl)}" target="_blank" rel="noopener noreferrer"><img src="${escapeHtml(imageUrl)}" alt="" loading="lazy"><span>${escapeHtml(imageUrl)}</span></a>` : escapeHtml(imageUrl)}</td>`;
+                const resolved = resolveAdminMediaUrl(value);
+                return `<td>${isSafeAdminMediaUrl(value) ? `<a class="product-image-cell" href="${escapeHtml(resolved)}" target="_blank" rel="noopener noreferrer"><img src="${escapeHtml(resolved)}" alt="" loading="lazy"></a>` : escapeHtml(value)}</td>`;
+              }
+              if (column.key === 'name') {
+                if (collection === 'products') {
+                  const resolvedImg = resolveAdminMediaUrl(record.image);
+                  const hasValidImg = resolvedImg && isSafeAdminMediaUrl(record.image);
+                  const thumb = hasValidImg
+                    ? `<a class="product-thumb-link" href="${escapeHtml(resolvedImg)}" target="_blank" rel="noopener noreferrer" title="Xem ảnh gốc"><img src="${escapeHtml(resolvedImg)}" alt="${escapeHtml(value)}" loading="lazy"></a>`
+                    : `<span class="product-thumb-placeholder" aria-hidden="true">🍽️</span>`;
+                  return `<td><div class="product-name-cell">${thumb}<div class="cell-stack"><span class="cell-title cell-title-clamp" title="${escapeHtml(value)}">${escapeHtml(value)}</span></div></div></td>`;
+                }
+                if (collection === 'categories') {
+                  const iconUrl = resolveAdminMediaUrl(record.icon);
+                  const iconHtml = iconUrl && isSafeAdminMediaUrl(record.icon)
+                    ? `<img class="cat-thumb-img" src="${escapeHtml(iconUrl)}" alt="${escapeHtml(value)}" loading="lazy">`
+                    : `<span class="product-thumb-placeholder" aria-hidden="true">📂</span>`;
+                  return `<td><div class="product-name-cell">${iconHtml}<span class="cell-title" title="${escapeHtml(value)}">${escapeHtml(value)}</span></div></td>`;
+                }
+                if (collection === 'users') {
+                  const initial = String(value || 'U').trim().charAt(0).toUpperCase() || 'U';
+                  return `<td><div class="product-name-cell"><span class="user-avatar-chip" aria-hidden="true">${escapeHtml(initial)}</span><span class="cell-title" title="${escapeHtml(value)}">${escapeHtml(value)}</span></div></td>`;
+                }
+                return `<td><span class="cell-title cell-clamp" title="${escapeHtml(value)}">${escapeHtml(value)}</span></td>`;
+              }
+              if (column.key === 'category') return `<td><span class="category-chip">${escapeHtml(value)}</span></td>`;
+              if (column.key === 'itemCount') return `<td><span class="count-chip">${escapeHtml(value)} món</span></td>`;
+              if (column.key === 'role') return `<td><span class="role-chip">${escapeHtml(value)}</span></td>`;
+              if (column.key === 'restaurant') {
+                if (collection === 'products' && record.address) {
+                  return `<td><div class="cell-stack"><span class="cell-clamp cell-strong" title="${escapeHtml(value)}">${escapeHtml(value)}</span><span class="cell-sub cell-clamp" title="${escapeHtml(record.address)}">${escapeHtml(record.address)}</span></div></td>`;
+                }
+                return `<td><span class="cell-clamp cell-strong" title="${escapeHtml(value)}">${escapeHtml(value)}</span></td>`;
               }
               if (column.key === 'url' && value) {
                 const url = String(value).trim();
                 const safeUrl = /^https?:\/\/\S+$/i.test(url) || /^(\/(?!\/)|\.{1,2}\/)\S*$/.test(url);
-                return `<td>${safeUrl ? `<a href="${escapeHtml(url)}" ${/^https?:\/\//i.test(url) ? 'target="_blank" rel="noopener noreferrer"' : ''}>${escapeHtml(url)}</a>` : escapeHtml(url)}</td>`;
+                return `<td>${safeUrl ? `<a class="cell-link cell-clamp" href="${escapeHtml(url)}" title="${escapeHtml(url)}" ${/^https?:\/\//i.test(url) ? 'target="_blank" rel="noopener noreferrer"' : ''}>${escapeHtml(url)}</a>` : escapeHtml(url)}</td>`;
               }
-              if (column.key === 'orderNo') return `<td>${escapeHtml(value)}<span class="cell-sub">FASTFOOD</span></td>`;
-              if (column.key === 'name' || column.key === 'customer') return `<td>${escapeHtml(value)}</td>`;
+              if (column.key === 'orderNo') return `<td><span class="order-code-chip">${escapeHtml(value)}</span><span class="cell-sub">FASTFOOD</span></td>`;
+              if (column.key === 'customer') return `<td><span class="cell-title cell-clamp" title="${escapeHtml(value)}">${escapeHtml(value)}</span></td>`;
+              if (column.key === 'description' || column.key === 'address' || column.key === 'email' || column.key === 'paymentLabel') {
+                return `<td><span class="cell-clamp" title="${escapeHtml(value)}">${escapeHtml(value)}</span></td>`;
+              }
               return `<td>${escapeHtml(value)}</td>`;
             }).join('');
             const orderActions = collection === 'orders'
@@ -11269,6 +13221,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         const button = event.target.closest('[data-section]');
         if (!button) return;
         activeSection = button.dataset.section;
+        persistAdminSection(activeSection);
         if (activeSection === 'orders') {
           unreadOrdersBadgeCount = 0;
           updateOrdersNavBadge();
@@ -11592,11 +13545,18 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
       }
 
       const urlParams = new URLSearchParams(window.location.search);
-      const initialSection = urlParams.get('section') || (window.location.hash ? window.location.hash.replace(/^#/, '') : '');
-      if (initialSection && (sections[initialSection] || initialSection === 'messages' || initialSection === 'reviews' || initialSection === 'ai-bot' || initialSection === 'bestseller' || initialSection === 'banners' || initialSection === 'footer-settings' || initialSection === 'membership' || initialSection === 'vouchers')) {
-        const targetBtn = document.querySelector(`.nav-item[data-section="${initialSection}"]`);
+      const navEntry = performance.getEntriesByType?.('navigation')?.[0];
+      const isReloadNav = navEntry ? navEntry.type === 'reload' : false;
+      let savedTab = '';
+      try { savedTab = isReloadNav ? (sessionStorage.getItem(ADMIN_SECTION_STORAGE_KEY) || '') : ''; } catch {}
+      const hashSection = window.location.hash ? window.location.hash.replace(/^#/, '') : '';
+      const initialSection = urlParams.get('section') || hashSection || savedTab;
+      if (initialSection) {
+        const safeSec = (window.CSS && typeof window.CSS.escape === 'function') ? window.CSS.escape(initialSection) : initialSection;
+        const targetBtn = document.querySelector(`.nav-item[data-section="${safeSec}"]`);
         if (targetBtn) {
           activeSection = initialSection;
+          persistAdminSection(activeSection);
           document.querySelectorAll('.nav-item').forEach((item) => {
             item.classList.toggle('active', item === targetBtn);
             if (item === targetBtn) item.setAttribute('aria-current', 'page');
@@ -11604,6 +13564,21 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           });
         }
       }
+      window.addEventListener('hashchange', () => {
+        const nextSection = window.location.hash ? window.location.hash.replace(/^#/, '') : 'dashboard';
+        const safeSec = (window.CSS && typeof window.CSS.escape === 'function') ? window.CSS.escape(nextSection) : nextSection;
+        const targetBtn = document.querySelector(`.nav-item[data-section="${safeSec}"]`);
+        if (targetBtn && nextSection !== activeSection) {
+          activeSection = nextSection;
+          try { sessionStorage.setItem(ADMIN_SECTION_STORAGE_KEY, activeSection); } catch {}
+          document.querySelectorAll('.nav-item').forEach((item) => {
+            item.classList.toggle('active', item === targetBtn);
+            if (item === targetBtn) item.setAttribute('aria-current', 'page');
+            else item.removeAttribute('aria-current');
+          });
+          renderSection();
+        }
+      });
 
       // === Trợ lý AI Co-pilot Chatbot Section Logic ===
       const aiBotMessages = document.getElementById('ai-bot-messages');
@@ -11953,6 +13928,19 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         });
       });
 
+      // "Chọn Top theo 1 ngày bán hàng"
+      const dailyTopProductIds = <?= $dailyTopIdsJson ?? '[]' ?>;
+      document.getElementById('btn-select-daily-top')?.addEventListener('click', () => {
+        const idSet = new Set(dailyTopProductIds.map(Number));
+        document.querySelectorAll('.bs-prod-checkbox').forEach((cb) => {
+          cb.checked = idSet.has(Number(cb.value));
+          cb.closest('.bs-prod-card')?.classList.toggle('is-selected', cb.checked);
+        });
+        renderPreviewProducts();
+        applyProductFilter();
+        showToast('Đã chọn Top món mua nhiều nhất theo 1 ngày bán hàng!');
+      });
+
       // "Chọn nhanh 4 món đầu"
       document.getElementById('btn-select-top4')?.addEventListener('click', () => {
         const allBoxes = Array.from(document.querySelectorAll('.bs-prod-checkbox'));
@@ -12264,40 +14252,43 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         const tbody = document.getElementById('admin-banners-tbody');
         if (tbody) {
           if (filtered.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:2.5rem; color:#64748b;">Không có banner nào khớp với bộ lọc hiện tại.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="6" class="bn-empty-cell">Không có banner nào khớp với bộ lọc hiện tại.</td></tr>';
           } else {
             tbody.innerHTML = filtered.map((b, idx) => {
               const st = getBannerRuntimeStatus(b);
               const meta = getBannerStatusMeta(st);
               const isActive = b.active !== false;
+              const resolvedBannerImg = resolveAdminMediaUrl(b.image || '');
               return `
-                <tr style="border-bottom:1px solid #f1f5f9;">
-                  <td style="padding:12px 14px; font-weight:800; color:#334155;">#${b.order || (idx + 1)}</td>
-                  <td style="padding:12px 14px;">
-                    <img src="${escapeHtml(b.image || '')}" alt="${escapeHtml(b.title || '')}" style="width:96px; height:54px; object-fit:cover; border-radius:8px; border:1px solid #e2e8f0;" onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=300&auto=format&fit=crop&q=80';">
+                <tr class="bn-row">
+                  <td class="bn-cell-order">#${b.order || (idx + 1)}</td>
+                  <td>
+                    <img class="bn-thumb" src="${escapeHtml(resolvedBannerImg)}" alt="${escapeHtml(b.title || '')}" onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=300&auto=format&fit=crop&q=80';">
                   </td>
-                  <td style="padding:12px 14px;">
-                    <div style="font-weight:700; color:#0f172a; margin-bottom:2px;">${escapeHtml(b.title || 'Chưa đặt tiêu đề')}</div>
-                    <div style="font-size:12px; color:#64748b; margin-bottom:4px;">${escapeHtml(b.subtitle || '')}</div>
-                    ${b.badge ? `<span style="display:inline-block; background:#fff7ed; color:#ea580c; border:1px solid #fed7aa; font-size:11px; font-weight:700; padding:1px 7px; border-radius:4px;">${escapeHtml(b.badge)}</span>` : ''}
+                  <td>
+                    <div class="bn-cell-title">${escapeHtml(b.title || 'Chưa đặt tiêu đề')}</div>
+                    <div class="bn-cell-sub">${escapeHtml(b.subtitle || '')}</div>
+                    ${b.badge ? `<span class="bn-cell-badge">${escapeHtml(b.badge)}</span>` : ''}
                   </td>
-                  <td style="padding:12px 14px; font-size:12px; color:#475569;">
+                  <td class="bn-cell-schedule">
                     <div><strong>Hiện:</strong> ${b.startAt ? formatBannerDateTime(b.startAt) : 'Ngay lập tức'}</div>
                     <div><strong>Ẩn:</strong> ${b.endAt ? formatBannerDateTime(b.endAt) : 'Không giới hạn'}</div>
                   </td>
-                  <td style="padding:12px 14px;">
-                    <span style="background:${meta.softBg}; color:${meta.softText}; font-size:12px; font-weight:700; padding:4px 10px; border-radius:999px; white-space:nowrap;">${meta.label}</span>
+                  <td>
+                    <span class="bn-status-pill" style="background:${meta.softBg}; color:${meta.softText};">● ${meta.label}</span>
                   </td>
-                  <td style="padding:12px 14px; text-align:right; white-space:nowrap;">
-                    <button type="button" class="secondary-button" onclick="window.toggleAdminBannerStatus('${b.id}')" style="padding:5px 10px; font-size:12px; font-weight:700; margin-right:4px;">
-                      ${isActive ? 'Tắt' : 'Bật'}
-                    </button>
-                    <button type="button" class="secondary-button" onclick="window.openEditAdminBanner('${b.id}')" style="padding:5px 10px; font-size:12px; font-weight:700; background:#eff6ff; color:#2563eb; border-color:#bfdbfe; margin-right:4px;">
-                      ✏️ Sửa
-                    </button>
-                    <button type="button" class="secondary-button" onclick="window.deleteAdminBanner('${b.id}')" style="padding:5px 10px; font-size:12px; font-weight:700; background:#fef2f2; color:#ef4444; border-color:#fecaca;">
-                      🗑️ Xóa
-                    </button>
+                  <td class="bn-cell-actions">
+                    <div class="bn-action-group">
+                      <button type="button" class="secondary-button bn-btn-toggle" onclick="window.toggleAdminBannerStatus('${b.id}')">
+                        ${isActive ? 'Tắt' : 'Bật'}
+                      </button>
+                      <button type="button" class="secondary-button bn-btn-edit" onclick="window.openEditAdminBanner('${b.id}')">
+                        ✏️ Sửa
+                      </button>
+                      <button type="button" class="secondary-button bn-btn-del" onclick="window.deleteAdminBanner('${b.id}')">
+                        🗑️ Xóa
+                      </button>
+                    </div>
                   </td>
                 </tr>
               `;
@@ -12309,51 +14300,44 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         const container = document.getElementById('admin-banners-grid');
         if (container) {
           if (filtered.length === 0) {
-            container.innerHTML = '<div style="grid-column: 1 / -1; text-align:center; padding:3rem; background:#fff; border-radius:12px; color:#64748b;">Không có banner nào khớp với bộ lọc hiện tại.</div>';
+            container.innerHTML = '<div class="bn-empty-grid">Không có banner nào khớp với bộ lọc hiện tại.</div>';
           } else {
             container.innerHTML = filtered.map((b, idx) => {
               const st = getBannerRuntimeStatus(b);
               const meta = getBannerStatusMeta(st);
               const isActive = b.active !== false;
+              const resolvedBannerImg = resolveAdminMediaUrl(b.image || '');
               return `
-                <div class="bs-panel-card" style="background:#fff; border:1px solid ${st === 'showing' ? '#e2e8f0' : '#cbd5e1'}; border-radius:12px; overflow:hidden; opacity:${isActive ? '1' : '0.68'}; display:flex; flex-direction:column; justify-content:space-between; box-shadow:0 4px 6px -1px rgba(0,0,0,0.05);">
+                <div class="bs-panel-card bn-grid-card${isActive ? '' : ' is-inactive'}">
                   <div>
-                    <div style="position:relative; height:160px; overflow:hidden; background:#0f172a;">
-                      <img src="${escapeHtml(b.image || '')}" alt="${escapeHtml(b.title || '')}" style="width:100%; height:100%; object-fit:cover;" onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=600&auto=format&fit=crop&q=80';">
-                      <div style="position:absolute; top:8px; left:8px; background:rgba(0,0,0,0.75); color:#fff; font-size:11px; font-weight:700; padding:3px 8px; border-radius:6px;">
-                        #${b.order || (idx + 1)}
+                    <div class="bn-card-media">
+                      <img src="${escapeHtml(resolvedBannerImg)}" alt="${escapeHtml(b.title || '')}" onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=600&auto=format&fit=crop&q=80';">
+                      <div class="bn-card-order">#${b.order || (idx + 1)}</div>
+                      <div class="bn-card-status">
+                        <span style="background:${meta.bg}; color:${meta.text};">● ${meta.label}</span>
                       </div>
-                      <div style="position:absolute; top:8px; right:8px;">
-                        <span style="background:${meta.bg}; color:${meta.text}; font-size:11px; font-weight:700; padding:3px 8px; border-radius:6px;">
-                          ● ${meta.label}
-                        </span>
-                      </div>
-                      ${b.badge ? `
-                        <div style="position:absolute; bottom:8px; left:8px; background:#ea580c; color:#fff; font-size:11px; font-weight:800; padding:2px 8px; border-radius:4px;">
-                          ${escapeHtml(b.badge)}
-                        </div>
-                      ` : ''}
+                      ${b.badge ? `<div class="bn-card-badge">${escapeHtml(b.badge)}</div>` : ''}
                     </div>
-                    <div style="padding:1rem;">
-                      <h4 style="font-weight:800; font-size:1.05rem; color:#0f172a; margin-bottom:0.25rem;">${escapeHtml(b.title || 'Chưa đặt tiêu đề')}</h4>
-                      <p style="font-size:0.85rem; color:#64748b; margin-bottom:0.65rem; line-height:1.4;">${escapeHtml(b.subtitle || 'Không có mô tả phụ')}</p>
-                      <div style="font-size:0.78rem; color:#475569; background:#f8fafc; padding:6px 8px; border-radius:6px; margin-bottom:0.5rem;">
+                    <div class="bn-card-body">
+                      <h4 class="bn-card-title">${escapeHtml(b.title || 'Chưa đặt tiêu đề')}</h4>
+                      <p class="bn-card-sub">${escapeHtml(b.subtitle || 'Không có mô tả phụ')}</p>
+                      <div class="bn-card-schedule">
                         🕒 ${b.startAt ? formatBannerDateTime(b.startAt) : 'Ngay lập tức'} → ${b.endAt ? formatBannerDateTime(b.endAt) : 'Không giới hạn'}
                       </div>
-                      <div style="font-size:0.8rem; color:#94a3b8; display:flex; align-items:center; gap:4px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                      <div class="bn-card-link" title="${escapeHtml(b.link || 'foods.php')}">
                         <span>🔗</span> <span>${escapeHtml(b.link || 'foods.php')}</span>
                       </div>
                     </div>
                   </div>
-                  <div style="padding:0.75rem 1rem; background:#f8fafc; border-top:1px solid #f1f5f9; display:flex; justify-content:space-between; align-items:center;">
-                    <button type="button" class="secondary-button" onclick="window.toggleAdminBannerStatus('${b.id}')" style="padding:5px 12px; font-size:12px; font-weight:700;">
+                  <div class="bn-card-foot">
+                    <button type="button" class="secondary-button bn-btn-toggle" onclick="window.toggleAdminBannerStatus('${b.id}')">
                       ${isActive ? 'Tắt hiển thị' : 'Bật hiển thị'}
                     </button>
-                    <div style="display:flex; gap:6px;">
-                      <button type="button" class="secondary-button" onclick="window.openEditAdminBanner('${b.id}')" style="padding:5px 12px; font-size:12px; font-weight:700; background:#eff6ff; color:#2563eb; border-color:#bfdbfe;">
+                    <div class="bn-action-group">
+                      <button type="button" class="secondary-button bn-btn-edit" onclick="window.openEditAdminBanner('${b.id}')">
                         ✏️ Sửa
                       </button>
-                      <button type="button" class="secondary-button" onclick="window.deleteAdminBanner('${b.id}')" style="padding:5px 12px; font-size:12px; font-weight:700; background:#fef2f2; color:#ef4444; border-color:#fecaca;">
+                      <button type="button" class="secondary-button bn-btn-del" onclick="window.deleteAdminBanner('${b.id}')">
                         🗑️ Xóa
                       </button>
                     </div>
@@ -12372,8 +14356,6 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           document.querySelectorAll('.banner-tab-btn').forEach((b) => {
             const isSel = b === btn;
             b.className = `banner-tab-btn ${isSel ? 'primary-button' : 'secondary-button'}`;
-            b.style.background = isSel ? '#ea580c' : '';
-            b.style.borderColor = isSel ? '#ea580c' : '';
           });
           document.getElementById('banner-tab-list').hidden = activeBannerTab !== 'list';
           document.getElementById('banner-tab-grid').hidden = activeBannerTab !== 'grid';
@@ -12671,25 +14653,60 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         const totalFoodsCount = (data.products || []).length;
 
         kpiWrap.innerHTML = `
-          <div style="background:#ecfdf5; border:1px solid #a7f3d0; border-radius:12px; padding:1rem;">
-            <div style="font-size:12px; font-weight:700; color:#047857;">TỔNG DOANH THU (ĐƠN HỢP LỆ)</div>
-            <div style="font-size:1.55rem; font-weight:800; color:#065f46; margin-top:4px;">${money(totalRevenue)}</div>
-            <div style="font-size:12px; color:#047857; margin-top:2px;">${validOrders.length} đơn hợp lệ / ${filteredOrders.length} tổng đơn</div>
+          <div class="st-kpi-card">
+            <div class="st-kpi-top">
+              <div class="st-kpi-label">Tổng Doanh Thu (Hợp Lệ)</div>
+              <div class="st-kpi-icon is-emerald">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+              </div>
+            </div>
+            <div class="st-kpi-value" style="color:#059669;">${money(totalRevenue)}</div>
+            <div class="st-kpi-sub">
+              <span class="st-kpi-pill">${validOrders.length} đơn</span>
+              <span>trên tổng ${filteredOrders.length} đơn</span>
+            </div>
           </div>
-          <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:12px; padding:1rem;">
-            <div style="font-size:12px; font-weight:700; color:#1d4ed8;">TIỀN ĐÃ HOÀN THÀNH GIAO</div>
-            <div style="font-size:1.55rem; font-weight:800; color:#1e40af; margin-top:4px;">${money(completedRevenue)}</div>
-            <div style="font-size:12px; color:#1d4ed8; margin-top:2px;">Tỷ lệ hoàn thành: <strong>${completeRate}%</strong> (${completedOrders.length} đơn)</div>
+
+          <div class="st-kpi-card is-blue">
+            <div class="st-kpi-top">
+              <div class="st-kpi-label">Tiền Đã Hoàn Thành Giao</div>
+              <div class="st-kpi-icon is-blue">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="20 6 9 17 4 12"/></svg>
+              </div>
+            </div>
+            <div class="st-kpi-value" style="color:#1d4ed8;">${money(completedRevenue)}</div>
+            <div class="st-kpi-sub">
+              <span class="st-kpi-pill is-blue">${completeRate}%</span>
+              <span>hoàn thành (${completedOrders.length} đơn)</span>
+            </div>
           </div>
-          <div style="background:#fff7ed; border:1px solid #fed7aa; border-radius:12px; padding:1rem;">
-            <div style="font-size:12px; font-weight:700; color:#c2410c;">TỔNG MÓN ĂN ĐÃ BÁN</div>
-            <div style="font-size:1.55rem; font-weight:800; color:#9a3412; margin-top:4px;">${new Intl.NumberFormat('vi-VN').format(totalItemsSold)} phần</div>
-            <div style="font-size:12px; color:#c2410c; margin-top:2px;">${activeFoodsCount}/${totalFoodsCount} món đang bán trên menu</div>
+
+          <div class="st-kpi-card is-orange">
+            <div class="st-kpi-top">
+              <div class="st-kpi-label">Tổng Món Ăn Đã Bán</div>
+              <div class="st-kpi-icon is-orange">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+              </div>
+            </div>
+            <div class="st-kpi-value" style="color:#ea580c;">${new Intl.NumberFormat('vi-VN').format(totalItemsSold)} phần</div>
+            <div class="st-kpi-sub">
+              <span class="st-kpi-pill is-orange">${activeFoodsCount}/${totalFoodsCount} món</span>
+              <span>đang mở bán</span>
+            </div>
           </div>
-          <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:12px; padding:1rem;">
-            <div style="font-size:12px; font-weight:700; color:#475569;">GIÁ TRỊ ĐƠN TRUNG BÌNH (AOV)</div>
-            <div style="font-size:1.55rem; font-weight:800; color:#0f172a; margin-top:4px;">${money(avgOrderVal)}</div>
-            <div style="font-size:12px; color:#dc2626; margin-top:2px;">Tỷ lệ hủy đơn: <strong>${cancelRate}%</strong> (${cancelledOrders.length} đơn)</div>
+
+          <div class="st-kpi-card is-slate">
+            <div class="st-kpi-top">
+              <div class="st-kpi-label">Giá Trị Đơn Trung Bình</div>
+              <div class="st-kpi-icon is-indigo">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+              </div>
+            </div>
+            <div class="st-kpi-value">${money(avgOrderVal)}</div>
+            <div class="st-kpi-sub">
+              <span class="st-kpi-pill is-red">Hủy ${cancelRate}%</span>
+              <span>(${cancelledOrders.length} đơn hủy)</span>
+            </div>
           </div>
         `;
 
@@ -12697,19 +14714,19 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         if (dailyChartWrap) {
           const daysArr = [...dailyRevMap.values()].sort((a, b) => a.date.localeCompare(b.date)).slice(-14);
           const subEl = document.getElementById('stats-chart-subtitle');
-          if (subEl) subEl.textContent = daysArr.length ? `${daysArr.length} ngày có phát sinh đơn` : '';
+          if (subEl) subEl.textContent = daysArr.length ? `${daysArr.length} ngày có phát sinh đơn` : 'Chưa có đơn';
           if (!daysArr.length) {
             dailyChartWrap.innerHTML = '<p style="color:#64748b; font-size:13px; margin:auto;">Chưa có dữ liệu doanh thu theo ngày trong khoảng lọc.</p>';
           } else {
             const maxDayRev = Math.max(...daysArr.map((d) => d.revenue), 1);
             dailyChartWrap.innerHTML = daysArr.map((d) => {
-              const h = Math.max(10, Math.round((d.revenue / maxDayRev) * 145));
+              const h = Math.max(12, Math.round((d.revenue / maxDayRev) * 150));
               const shortDate = d.date.slice(5).split('-').reverse().join('/');
               return `
-                <div title="${d.date}: ${money(d.revenue)} (${d.count} đơn)" style="flex:1; min-width:36px; display:flex; flex-direction:column; align-items:center; gap:6px;">
-                  <span style="font-size:10.5px; font-weight:700; color:#059669; white-space:nowrap;">${d.revenue >= 1000000 ? (d.revenue / 1000000).toFixed(1) + 'M' : Math.round(d.revenue / 1000) + 'k'}</span>
-                  <div style="width:100%; max-width:34px; height:${h}px; background:linear-gradient(180deg, #10b981, #059669); border-radius:6px 6px 2px 2px;"></div>
-                  <span style="font-size:11px; color:#64748b; font-weight:600;">${shortDate}</span>
+                <div class="st-bar-col" title="${d.date}: ${money(d.revenue)} (${d.count} đơn)">
+                  <span class="st-bar-val">${d.revenue >= 1000000 ? (d.revenue / 1000000).toFixed(1) + 'M' : Math.round(d.revenue / 1000) + 'k'}</span>
+                  <div class="st-bar-fill" style="height:${h}px;"></div>
+                  <span class="st-bar-date">${shortDate}</span>
                 </div>
               `;
             }).join('');
@@ -12734,16 +14751,22 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
             else stBuckets[0].count++;
           });
           const tot = Math.max(filteredOrders.length, 1);
-          statusBreakWrap.innerHTML = stBuckets.map((b) => {
+          const stackedHtml = filteredOrders.length
+            ? `<div class="st-stacked-bar">${stBuckets.filter(b => b.count > 0).map(b => `<div style="width:${(b.count / tot) * 100}%; background:${b.color};" title="${b.label}: ${b.count}"></div>`).join('')}</div>`
+            : '';
+          statusBreakWrap.innerHTML = stackedHtml + stBuckets.map((b) => {
             const pct = Math.round((b.count / tot) * 100);
             return `
-              <div style="margin-bottom:0.65rem;">
-                <div style="display:flex; justify-content:space-between; font-size:12.5px; margin-bottom:3px;">
-                  <span style="font-weight:600; color:#334155;">${b.label}</span>
-                  <strong style="color:#0f172a;">${b.count} (${pct}%)</strong>
+              <div class="st-status-row">
+                <div class="st-status-meta">
+                  <span class="st-status-name">
+                    <span class="st-status-dot" style="background:${b.color};"></span>
+                    ${b.label}
+                  </span>
+                  <strong style="color:#0f172a; font-variant-numeric:tabular-nums;">${b.count} <span style="color:#64748b; font-weight:600;">(${pct}%)</span></strong>
                 </div>
-                <div style="height:7px; background:#f1f5f9; border-radius:999px; overflow:hidden;">
-                  <div style="width:${pct}%; height:100%; background:${b.color}; border-radius:999px;"></div>
+                <div class="st-progress-track">
+                  <div style="width:${pct}%; height:100%; background:${b.color}; border-radius:999px; transition:width 0.3s ease;"></div>
                 </div>
               </div>
             `;
@@ -12757,20 +14780,26 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           topFoodsTbody.innerHTML = topFoods.length
             ? topFoods.map((f, i) => {
               const share = Math.round((f.revenue / totalFoodRev) * 100);
+              const rankCls = i === 0 ? 'rank-1' : (i === 1 ? 'rank-2' : (i === 2 ? 'rank-3' : ''));
               return `
-                <tr style="border-bottom:1px solid #f1f5f9;">
-                  <td style="padding:8px 10px; font-weight:800; color:#ea580c;">#${i + 1}</td>
-                  <td style="padding:8px 10px;">
+                <tr>
+                  <td><span class="st-rank-badge ${rankCls}">${i + 1}</span></td>
+                  <td>
                     <div style="font-weight:700; color:#0f172a;">${escapeHtml(f.name)}</div>
-                    <div style="font-size:11.5px; color:#64748b;">${escapeHtml(f.category)}</div>
+                    <div style="font-size:11.5px; color:#64748b; margin-top:2px;">${escapeHtml(f.category)}</div>
                   </td>
-                  <td style="padding:8px 10px; text-align:right; font-weight:700;">${f.qty}</td>
-                  <td style="padding:8px 10px; text-align:right; font-weight:800; color:#059669;">${money(f.revenue)}</td>
-                  <td style="padding:8px 10px; text-align:right; font-weight:700; color:#475569;">${share}%</td>
+                  <td style="text-align:right; font-weight:700; color:#334155;">${f.qty}</td>
+                  <td style="text-align:right; font-weight:800; color:#059669;">${money(f.revenue)}</td>
+                  <td style="text-align:right; min-width:86px;">
+                    <div style="font-weight:700; color:#475569; font-size:12px;">${share}%</div>
+                    <div class="st-progress-track" style="height:4px; margin-top:4px;">
+                      <div style="width:${share}%; height:100%; background:#10b981; border-radius:999px;"></div>
+                    </div>
+                  </td>
                 </tr>
               `;
             }).join('')
-            : '<tr><td colspan="5" style="text-align:center; padding:1.5rem; color:#64748b;">Chưa có dữ liệu món ăn trong khoảng thời gian này.</td></tr>';
+            : '<tr><td colspan="5" style="text-align:center; padding:1.75rem; color:#64748b;">Chưa có dữ liệu món ăn trong khoảng thời gian này.</td></tr>';
         }
 
         const catArr = [...catStatsMap.values()].sort((a, b) => b.revenue - a.revenue);
@@ -12780,13 +14809,13 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
             ? catArr.map((c) => {
               const w = Math.max(4, Math.round((c.revenue / maxCatRev) * 100));
               return `
-                <div style="margin-bottom:0.75rem;">
-                  <div style="display:flex; justify-content:space-between; font-size:13px; margin-bottom:4px;">
-                    <strong>${escapeHtml(c.name)} <span style="color:#64748b; font-weight:500;">(${c.qty} phần)</span></strong>
-                    <strong style="color:#0f172a;">${money(c.revenue)}</strong>
+                <div class="st-status-row">
+                  <div class="st-status-meta">
+                    <span style="font-weight:700; color:#1e293b;">${escapeHtml(c.name)} <span style="color:#64748b; font-weight:500;">(${c.qty} phần)</span></span>
+                    <strong style="color:#0f172a; font-variant-numeric:tabular-nums;">${money(c.revenue)}</strong>
                   </div>
-                  <div style="height:8px; background:#f1f5f9; border-radius:999px; overflow:hidden;">
-                    <div style="width:${w}%; height:100%; background:linear-gradient(90deg, #f97316, #ea580c); border-radius:999px;"></div>
+                  <div class="st-progress-track" style="height:8px;">
+                    <div style="width:${w}%; height:100%; background:linear-gradient(90deg, #fb923c, #ea580c); border-radius:999px;"></div>
                   </div>
                 </div>
               `;
@@ -12806,16 +14835,25 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
               codCount++;
             }
           });
+          const payTotal = Math.max(codTotal + bankTotal, 1);
+          const codPct = Math.round((codTotal / payTotal) * 100);
+          const bankPct = Math.round((bankTotal / payTotal) * 100);
           payWrap.innerHTML = `
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.75rem;">
-              <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:0.85rem;">
-                <div style="font-size:12px; font-weight:700; color:#475569;">💵 TIỀN MẶT (COD)</div>
-                <div style="font-size:1.15rem; font-weight:800; color:#0f172a; margin-top:4px;">${money(codTotal)}</div>
+            <div class="st-pay-grid">
+              <div class="st-pay-card">
+                <div style="display:flex; justify-content:space-between; align-items:center; font-size:11.5px; font-weight:700; color:#475569;">
+                  <span>TIỀN MẶT (COD)</span>
+                  <span style="color:#64748b;">${codPct}%</span>
+                </div>
+                <div style="font-size:1.18rem; font-weight:800; color:#0f172a; margin:5px 0 3px; font-variant-numeric:tabular-nums;">${money(codTotal)}</div>
                 <div style="font-size:12px; color:#64748b;">${codCount} đơn hàng</div>
               </div>
-              <div style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:10px; padding:0.85rem;">
-                <div style="font-size:12px; font-weight:700; color:#15803d;">🏦 CHUYỂN KHOẢN / QR</div>
-                <div style="font-size:1.15rem; font-weight:800; color:#166534; margin-top:4px;">${money(bankTotal)}</div>
+              <div class="st-pay-card is-bank">
+                <div style="display:flex; justify-content:space-between; align-items:center; font-size:11.5px; font-weight:700; color:#15803d;">
+                  <span>CHUYỂN KHOẢN / QR</span>
+                  <span>${bankPct}%</span>
+                </div>
+                <div style="font-size:1.18rem; font-weight:800; color:#166534; margin:5px 0 3px; font-variant-numeric:tabular-nums;">${money(bankTotal)}</div>
                 <div style="font-size:12px; color:#15803d;">${bankCount} đơn hàng</div>
               </div>
             </div>
@@ -12825,12 +14863,21 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         if (topCustWrap) {
           const topCusts = [...custStatsMap.values()].sort((a, b) => b.spent - a.spent).slice(0, 5);
           topCustWrap.innerHTML = topCusts.length
-            ? topCusts.map((c, idx) => `
-              <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 0; border-bottom:1px dashed #f1f5f9; font-size:13px;">
-                <div><strong>${idx + 1}. ${escapeHtml(c.name)}</strong> <span style="color:#64748b;">(${c.orders} đơn)</span></div>
-                <strong style="color:#059669;">${money(c.spent)}</strong>
-              </div>
-            `).join('')
+            ? topCusts.map((c, idx) => {
+              const ini = (c.name || 'K').trim().charAt(0).toUpperCase();
+              return `
+                <div class="st-cust-row">
+                  <div class="st-cust-left">
+                    <div class="st-cust-avatar">${escapeHtml(ini)}</div>
+                    <div style="min-width:0;">
+                      <div style="font-weight:700; color:#0f172a; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${idx + 1}. ${escapeHtml(c.name)}</div>
+                      <div style="font-size:11.5px; color:#64748b;">${c.orders} đơn hàng</div>
+                    </div>
+                  </div>
+                  <strong style="color:#059669; font-size:13px; font-variant-numeric:tabular-nums; white-space:nowrap;">${money(c.spent)}</strong>
+                </div>
+              `;
+            }).join('')
             : '<p style="color:#64748b; font-size:13px; margin:0;">Chưa có dữ liệu khách hàng.</p>';
         }
       }

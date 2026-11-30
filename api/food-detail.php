@@ -46,19 +46,28 @@ if ($wcRow && !empty($wcRow['content'])) {
 // Fallback topping theo danh mục nếu chưa có topping
 if (empty($toppings)) {
     $catSlug = strtolower($p['category_slug'] ?? '');
+    $pNameLow = mb_strtolower($p['name'] ?? '', 'UTF-8');
     if (strpos($catSlug, 'burger') !== false || strpos($catSlug, 'ga-ran') !== false) {
         $toppings = [
             ['name' => 'Thêm phô mai lát Cheddar', 'price' => 10000],
             ['name' => 'Thịt ba chỉ xông khói (Bacon)', 'price' => 15000],
             ['name' => 'Trứng ốp la lòng đào', 'price' => 8000],
         ];
-    } elseif (strpos($catSlug, 'tra-sua') !== false || strpos($catSlug, 'do-uong') !== false || strpos($catSlug, 'ca-phe') !== false) {
-        $toppings = [
-            ['name' => 'Trân châu đường đen dẻo', 'price' => 6000],
-            ['name' => 'Thạch nha đam thanh mát', 'price' => 5000],
-            ['name' => 'Kem cheese béo mặn thơm ngậy', 'price' => 10000],
-            ['name' => 'Pudding trứng béo mịn', 'price' => 7000],
-        ];
+    } elseif (strpos($catSlug, 'tra-sua') !== false || strpos($catSlug, 'do-uong') !== false || strpos($catSlug, 'ca-phe') !== false || strpos($catSlug, 'cafe') !== false) {
+        if (strpos($pNameLow, 'cà phê') !== false || strpos($pNameLow, 'americano') !== false || strpos($pNameLow, 'latte') !== false) {
+            $toppings = [
+                ['name' => 'Thêm lớp kem muối béo mặn', 'price' => 8000],
+                ['name' => 'Thêm 1 shot Espresso đậm vị', 'price' => 10000],
+                ['name' => 'Thạch cà phê giòn thơm', 'price' => 6000],
+            ];
+        } else {
+            $toppings = [
+                ['name' => 'Trân châu đường đen dẻo', 'price' => 6000],
+                ['name' => 'Thạch nha đam thanh mát', 'price' => 5000],
+                ['name' => 'Kem cheese béo mặn thơm ngậy', 'price' => 10000],
+                ['name' => 'Pudding trứng béo mịn', 'price' => 7000],
+            ];
+        }
     } elseif (strpos($catSlug, 'pizza') !== false || strpos($catSlug, 'my-y') !== false) {
         $toppings = [
             ['name' => 'Gấp đôi phô mai Mozzarella', 'price' => 15000],

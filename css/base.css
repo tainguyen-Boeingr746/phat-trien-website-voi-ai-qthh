@@ -2,6 +2,12 @@
    FASTFOOD BASE & UTILITIES
    =================================================================== */
 
+/* Prevent stray horizontal scroll while preserving position: sticky */
+html, body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
 /* Container */
 .container {
   width: 100%;

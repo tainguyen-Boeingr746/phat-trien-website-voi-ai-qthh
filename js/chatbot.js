@@ -832,9 +832,9 @@
     buildLocalOfflineReply(userText) {
       const data = window.FASTFOOD_DATA;
       let products = Array.isArray(data?.products) && data.products.length > 0 ? data.products : [
-        { id: '126', name: 'Burger Gà Teriyaki Kiểu Nhật Rong Biển', price: 49000, oldPrice: 59000, isBestSeller: true, image: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=600&auto=format&fit=crop&q=80', restaurantName: 'FASTFOOD Buôn Ma Thuột' },
+        { id: '126', name: 'Burger Gà Teriyaki Kiểu Nhật Rong Biển', price: 49000, oldPrice: 59000, isBestSeller: true, image: 'https://images.unsplash.com/photo-1606755962773-d324e0a13086?w=600&auto=format&fit=crop&q=80', restaurantName: 'FASTFOOD Buôn Ma Thuột' },
         { id: '138', name: 'Bánh Mì Cuộn Gà Giòn Sốt Caesar Phô Mai', price: 49000, oldPrice: 49000, isBestSeller: true, image: 'https://images.unsplash.com/photo-1626700051175-6818013e1d4f?w=600&auto=format&fit=crop&q=80', restaurantName: 'FASTFOOD Buôn Ma Thuột' },
-        { id: '43', name: 'Trà Sữa Oolong Nướng Trân Châu Hoàng Kim (Size L)', price: 50000, oldPrice: 50000, isBestSeller: true, image: 'https://images.unsplash.com/photo-1572490122747-3968b75cc699?w=600&auto=format&fit=crop&q=80', restaurantName: 'FASTFOOD Buôn Ma Thuột' },
+        { id: '43', name: 'Trà Sữa Oolong Nướng Trân Châu Hoàng Kim (Size L)', price: 50000, oldPrice: 50000, isBestSeller: true, image: '/assets/images/foods/tra-sua-oolong.jpg', restaurantName: 'FASTFOOD Buôn Ma Thuột' },
         { id: '254', name: 'Bắp Xào Bơ Tép Khô Mỡ Hành Thơm Lừng', price: 25000, oldPrice: 25000, isBestSeller: true, image: '/assets/images/foods/bap-xao.jpg', restaurantName: 'FASTFOOD Buôn Ma Thuột' }
       ];
       const norm = String(userText || '')

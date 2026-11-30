@@ -37,21 +37,28 @@ if (!empty($_SESSION['user_favorites']) && is_array($_SESSION['user_favorites'])
   <!-- CSS Design System -->
   <link rel="stylesheet" href="<?= getAssetUrl('css/variables.css') ?>">
   <link rel="stylesheet" href="<?= getAssetUrl('css/reset.css') ?>">
-  <link rel="stylesheet" href="<?= getAssetUrl('css/base.css') ?>">
-  <link rel="stylesheet" href="<?= getAssetUrl('css/components.css') ?>?v=<?= @filemtime(__DIR__ . '/../css/components.css') ?: '20261126' ?>">
-  <link rel="stylesheet" href="<?= getAssetUrl('css/responsive.css') ?>">
-  <link rel="stylesheet" href="<?= getAssetUrl('css/chatbot.css') ?>?v=<?= @filemtime(__DIR__ . '/../css/chatbot.css') ?: '20261126' ?>">
+  <link rel="stylesheet" href="<?= getAssetUrl('css/base.css') ?>?v=<?= @filemtime(__DIR__ . '/../css/base.css') ?: '20261128' ?>">
+  <link rel="stylesheet" href="<?= getAssetUrl('css/components.css') ?>?v=<?= @filemtime(__DIR__ . '/../css/components.css') ?: '20261128' ?>">
+  <link rel="stylesheet" href="<?= getAssetUrl('css/chatbot.css') ?>?v=<?= @filemtime(__DIR__ . '/../css/chatbot.css') ?: '20261128' ?>">
   <?php if (!empty($extraCss)): ?>
     <?php foreach ((array)$extraCss as $css): ?>
-      <link rel="stylesheet" href="<?= getAssetUrl($css) ?>">
+      <?php
+        $cssClean = strtok($css, '?');
+        $cssHref = getAssetUrl($css);
+        if (strpos($css, '?') === false) {
+            $cssHref .= '?v=' . (@filemtime(__DIR__ . '/../' . ltrim($cssClean, '/')) ?: '20261128');
+        }
+      ?>
+      <link rel="stylesheet" href="<?= $cssHref ?>">
     <?php endforeach; ?>
   <?php endif; ?>
+  <!-- Responsive overrides loaded LAST so page stylesheets never override mobile/tablet breakpoints -->
+  <link rel="stylesheet" href="<?= getAssetUrl('css/responsive.css') ?>?v=<?= @filemtime(__DIR__ . '/../css/responsive.css') ?: '20261128' ?>">
 </head>
 <body>
 
   <?php
-  $currentScript = basename($_SERVER['SCRIPT_NAME'] ?? '');
-  $isAuthScreen = in_array($currentScript, ['login.php', 'register.php']) || !empty($hideHeader);
+  $isAuthScreen = !empty($hideHeader);
   ?>
 
   <?php if (!$isAuthScreen): ?>

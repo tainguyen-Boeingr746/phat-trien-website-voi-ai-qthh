@@ -287,7 +287,7 @@ switch ($action) {
                         'title' => 'Cơm Tấm Sườn Bì Chả',
                         'subtitle' => 'Cơm Tấm Sài Gòn Xưa • Chuẩn vị truyền thống',
                         'badge' => '🍚 FREESHIP 0Đ ĐƠN TỪ 50K',
-                        'image' => 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=1600&auto=format&fit=crop&q=85',
+                        'image' => 'assets/images/foods/com-tam-suon-bi-cha.jpg',
                         'link' => 'foods.php?search=Cơm',
                         'order' => 3,
                         'active' => true
@@ -297,7 +297,7 @@ switch ($action) {
                         'title' => 'Trà Sữa Trân Châu Hoàng Gia',
                         'subtitle' => 'GongCha Tea • Trân châu đường đen dẻo dai',
                         'badge' => '🧋 GIẢM 30K GIỜ VÀNG',
-                        'image' => 'https://images.unsplash.com/photo-1541658016709-82535e94bc69?w=1600&auto=format&fit=crop&q=85',
+                        'image' => 'assets/images/foods/tra-sua-duong-den.jpg',
                         'link' => 'foods.php?search=Trà sữa',
                         'order' => 4,
                         'active' => true

@@ -321,16 +321,7 @@ const UIComponents = {
   toggleMobileMenu() {
     const nav = document.querySelector('.nav-menu');
     if (nav) {
-      nav.style.display = nav.style.display === 'flex' ? 'none' : 'flex';
-      nav.style.flexDirection = 'column';
-      nav.style.position = 'absolute';
-      nav.style.top = 'var(--header-height)';
-      nav.style.left = '0';
-      nav.style.right = '0';
-      nav.style.background = '#FFFFFF';
-      nav.style.padding = '1.5rem';
-      nav.style.borderBottom = '2px solid var(--primary-color)';
-      nav.style.boxShadow = 'var(--shadow-lg)';
+      nav.classList.toggle('is-mobile-open');
     }
   },
 

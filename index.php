@@ -30,36 +30,14 @@ if (!$bsConfig) {
     }
 }
 
-$bestSellers = [];
-if (!empty($bsConfig['product_ids']) && is_array($bsConfig['product_ids'])) {
-    $ids = array_filter(array_map('intval', $bsConfig['product_ids']), function($id) { return $id > 0; });
-    if (!empty($ids)) {
-        $inClause = implode(',', $ids);
-        $bestSellers = $db->query("SELECT p.*, r.name AS restaurant_name, c.name AS category_name 
-                                   FROM products p 
-                                   LEFT JOIN restaurants r ON p.restaurant_id = r.id 
-                                   LEFT JOIN categories c ON p.category_id = c.id 
-                                   WHERE p.id IN ($inClause) AND p.is_available = 1 
-                                   ORDER BY FIELD(p.id, $inClause)")->fetchAll();
-    }
-}
-if (count($bestSellers) < 5) {
-    $neededBs = 5 - count($bestSellers);
-    $existingBsIds = array_column($bestSellers, 'id');
-    $placeholdersBs = !empty($existingBsIds) ? 'AND p.id NOT IN (' . implode(',', array_map('intval', $existingBsIds)) . ')' : '';
-    $moreBs = $db->query("SELECT p.*, r.name AS restaurant_name, c.name AS category_name 
-                          FROM products p 
-                          LEFT JOIN restaurants r ON p.restaurant_id = r.id 
-                          LEFT JOIN categories c ON p.category_id = c.id 
-                          WHERE p.is_available = 1 $placeholdersBs 
-                          ORDER BY p.is_featured DESC, p.id ASC LIMIT $neededBs")->fetchAll();
-    $bestSellers = array_merge($bestSellers, $moreBs);
-}
-// Đảm bảo lấy ít nhất 5 món cho Best Sellers
-$bestSellers = array_slice($bestSellers, 0, 5);
+// Xếp hạng Best Sellers tự động theo số lượng mua nhiều nhất trong 1 ngày bán hàng (từ cao đến thấp)
+$dailyBsResult = getDailyBestSellers($db, $bsConfig['product_ids'] ?? [1, 2, 3, 5, 6], 5);
+$bestSellers = $dailyBsResult['products'];
+$bsSalesDate = $dailyBsResult['sales_date'];
+$bsSalesIsToday = !empty($dailyBsResult['is_today']);
 
 // 3. Lấy danh sách 24 món ăn trong Menu (Khoảng 20-25 món, đúng tên & đúng hình ảnh chuẩn vị)
-$menuCats = ['Burger & Gà Rán', 'Cơm & Món Việt', 'Pizza & Mỳ Ý', 'Sushi & Món Nhật', 'Trà Sữa & Đồ Uống', 'Ăn Vặt & Bánh'];
+$menuCats = ['Burger & Gà Rán', 'Cơm & Món Việt', 'Pizza & Mỳ Ý', 'Sushi & Món Nhật', 'Trà Sữa & Đồ Uống', 'Cà Phê & Trà', 'Salad & Healthy', 'Ăn Vặt & Bánh'];
 $menuProducts = [];
 foreach ($menuCats as $mCat) {
     $items = $db->query("SELECT p.*, r.name AS restaurant_name, c.name AS category_name, c.slug AS category_slug 
@@ -67,7 +45,7 @@ foreach ($menuCats as $mCat) {
                          LEFT JOIN restaurants r ON p.restaurant_id = r.id 
                          LEFT JOIN categories c ON p.category_id = c.id 
                          WHERE c.name = " . $db->quote($mCat) . " AND p.is_available = 1 
-                         ORDER BY p.is_featured DESC, p.id ASC LIMIT 4")->fetchAll();
+                         ORDER BY p.is_featured DESC, p.id ASC LIMIT 3")->fetchAll();
     $menuProducts = array_merge($menuProducts, $items);
 }
 if (count($menuProducts) < 24) {
@@ -136,7 +114,7 @@ if (empty($banners)) {
             'title' => 'Cơm Tấm Sườn Bì Chả',
             'subtitle' => 'Cơm Tấm Sài Gòn Xưa • Chuẩn vị truyền thống',
             'badge' => '🍚 FREESHIP 0Đ ĐƠN TỪ 50K',
-            'image' => 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=1600&auto=format&fit=crop&q=85',
+            'image' => 'assets/images/foods/com-tam-suon-bi-cha.jpg',
             'fallback_image' => 'assets/images/foods/com-tam-dac-biet.jpg',
             'link' => 'foods.php?search=Cơm'
         ],
@@ -145,7 +123,7 @@ if (empty($banners)) {
             'title' => 'Trà Sữa Trân Châu Hoàng Gia',
             'subtitle' => 'GongCha Tea • Trân châu đường đen dẻo dai',
             'badge' => '🧋 GIẢM 30K GIỜ VÀNG',
-            'image' => 'https://images.unsplash.com/photo-1541658016709-82535e94bc69?w=1600&auto=format&fit=crop&q=85',
+            'image' => 'assets/images/foods/tra-sua-duong-den.jpg',
             'fallback_image' => 'assets/images/foods/brown-sugar-boba.jpg',
             'link' => 'foods.php?search=Trà sữa'
         ]
@@ -230,55 +208,52 @@ require_once ROOT_PATH . '/includes/header.php';
   </section>
 
   <!-- 2. MÓN ĂN BÁN CHẠY NHẤT (BẢNG CAM GIỜ VÀNG BEST SELLERS DUY NHẤT) -->
-  <section id="best-sellers" class="bestseller-orange-board" style="
-      background: linear-gradient(135deg, #f97316 0%, #ea580c 50%, #c2410c 100%);
-      background-image: radial-gradient(circle at 10% 20%, rgba(255,255,255,0.15) 0%, transparent 40%), radial-gradient(circle at 90% 80%, rgba(255,255,255,0.18) 0%, transparent 45%), linear-gradient(135deg, #f97316 0%, #ea580c 50%, #c2410c 100%);
-      border-radius: 24px;
-      padding: 2.2rem 2rem 2.5rem;
-      margin-bottom: 4rem;
-      box-shadow: 0 16px 40px rgba(234, 88, 12, 0.28);
-      position: relative;
-      color: #ffffff;
-  ">
-    <div class="section-title-wrap" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1.25rem; margin-bottom:1.75rem;">
-      <div>
-        <div style="display:flex; align-items:center; gap:0.65rem; margin-bottom:0.4rem; flex-wrap:wrap;">
-          <h2 class="section-title" id="bs-display-title" style="margin:0; color:#ffffff; font-size:1.85rem; font-weight:900; text-shadow:0 2px 8px rgba(0,0,0,0.15);">
+  <section id="best-sellers" class="bestseller-orange-board">
+    <div class="bs-board-header">
+      <div class="bs-board-heading">
+        <div class="bs-board-title-row">
+          <h2 class="bs-board-title" id="bs-display-title">
             <?= escapeHtml($bsConfig['title']) ?>
           </h2>
           <?php if (!empty($bsConfig['badge'])): ?>
-            <span id="bs-display-badge" style="background:rgba(255,255,255,0.25); border:1.5px solid rgba(255,255,255,0.45); color:#ffffff; font-size:0.75rem; font-weight:800; padding:0.35rem 0.75rem; border-radius:9999px; text-transform:uppercase; letter-spacing:0.5px; backdrop-filter:blur(6px); display:inline-flex; align-items:center; gap:4px; box-shadow:0 2px 8px rgba(0,0,0,0.1);">
+            <span class="bs-board-pill" id="bs-display-badge">
               <?= escapeHtml($bsConfig['badge']) ?>
             </span>
           <?php endif; ?>
+          <?php if (!empty($bsSalesDate)): ?>
+            <span class="bs-board-pill is-rank-date">
+              <?= $bsSalesIsToday ? '📈 Top bán chạy hôm nay' : '📈 Top bán chạy ngày ' . date('d/m/Y', strtotime($bsSalesDate)) ?>
+            </span>
+          <?php endif; ?>
         </div>
-        <p class="section-subtitle" id="bs-display-subtitle" style="margin:0; color:rgba(255,255,255,0.92); font-size:0.92rem; font-weight:500;">
+        <p class="bs-board-subtitle" id="bs-display-subtitle">
           <?= escapeHtml($bsConfig['subtitle']) ?>
         </p>
       </div>
 
-      <div style="display:flex; align-items:center; gap:0.85rem; flex-wrap:wrap;">
+      <div class="bs-board-controls">
         <?php if (!empty($bsConfig['timer_enabled'])): ?>
-          <!-- Đồng hồ đếm ngược Giờ Vàng Best Seller trên bảng cam (1 tiếng) -->
-          <div class="bestseller-timer-box" style="display:flex; align-items:center; gap:0.65rem; background:rgba(0,0,0,0.22); backdrop-filter:blur(8px); border:1px solid rgba(255,255,255,0.3); padding:0.55rem 1.15rem; border-radius:14px; box-shadow:0 4px 15px rgba(0,0,0,0.12);">
-            <span style="font-size:0.88rem; font-weight:700; color:#ffffff; display:flex; align-items:center; gap:5px;">
+          <!-- Đồng hồ đếm ngược Giờ Vàng Best Seller trên bảng cam -->
+          <div class="bestseller-timer-box">
+            <span class="bs-timer-label">
               <span>⏳</span> Ưu đãi kết thúc:
             </span>
-            <div class="bestseller-countdown" data-end="<?= escapeHtml($bsConfig['end_time'] ?? '') ?>" style="display:flex; align-items:center; gap:5px; font-weight:900; color:#fff; font-size:0.95rem;">
-              <span class="bs-timer-unit bs-hours" style="background:#ffffff; color:#ea580c; font-weight:900; padding:3px 8px; border-radius:7px; min-width:30px; text-align:center; box-shadow:0 2px 6px rgba(0,0,0,0.15);">01</span> :
-              <span class="bs-timer-unit bs-minutes" style="background:#ffffff; color:#ea580c; font-weight:900; padding:3px 8px; border-radius:7px; min-width:30px; text-align:center; box-shadow:0 2px 6px rgba(0,0,0,0.15);">00</span> :
-              <span class="bs-timer-unit bs-seconds" style="background:#ffffff; color:#ea580c; font-weight:900; padding:3px 8px; border-radius:7px; min-width:30px; text-align:center; box-shadow:0 2px 6px rgba(0,0,0,0.15);">00</span>
+            <div class="bestseller-countdown" data-end="<?= escapeHtml($bsConfig['end_time'] ?? '') ?>">
+              <span class="bs-timer-unit bs-hours">00</span> :
+              <span class="bs-timer-unit bs-minutes">00</span> :
+              <span class="bs-timer-unit bs-seconds">00</span>
             </div>
           </div>
         <?php endif; ?>
 
-        <a href="<?= getUrl('foods.php?sort=popular') ?>" class="section-link" style="background:#ffffff; color:#ea580c; font-weight:800; font-size:0.88rem; padding:0.6rem 1.35rem; border-radius:9999px; text-decoration:none; display:inline-flex; align-items:center; gap:6px; box-shadow:0 4px 15px rgba(0,0,0,0.15); transition:all .2s;" onmouseover="this.style.background='#fff7ed'; this.style.transform='translateY(-2px)'" onmouseout="this.style.background='#ffffff'; this.style.transform='none'">
-          Xem thực đơn ➔
+        <a href="<?= getUrl('foods.php?sort=popular') ?>" class="bs-cta-btn">
+          <span>Xem thực đơn</span>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
         </a>
       </div>
     </div>
 
-    <div class="grid flash-deals-products" id="best-sellers-container" style="display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:0.95rem;">
+    <div class="grid flash-deals-products" id="best-sellers-container">
       <?php foreach ($bestSellers as $p): ?>
         <?= renderProductCard($p) ?>
       <?php endforeach; ?>
@@ -327,6 +302,12 @@ require_once ROOT_PATH . '/includes/header.php';
       <button type="button" class="menu-tab-btn" data-cat="Trà Sữa & Đồ Uống" onclick="filterMenuCat('Trà Sữa & Đồ Uống', this)">
         🧋 Trà Sữa & Đồ Uống
       </button>
+      <button type="button" class="menu-tab-btn" data-cat="Cà Phê & Trà" onclick="filterMenuCat('Cà Phê & Trà', this)">
+        ☕ Cà Phê & Trà
+      </button>
+      <button type="button" class="menu-tab-btn" data-cat="Salad & Healthy" onclick="filterMenuCat('Salad & Healthy', this)">
+        🥗 Salad & Healthy
+      </button>
       <button type="button" class="menu-tab-btn" data-cat="Ăn Vặt & Bánh" onclick="filterMenuCat('Ăn Vặt & Bánh', this)">
         🥐 Ăn Vặt & Bánh
       </button>
@@ -349,42 +330,36 @@ require_once ROOT_PATH . '/includes/header.php';
 
   <script>
     // =====================================================================
-    // 1. ĐỒNG HỒ ĐẾM NGƯỢC GIỜ VÀNG BEST SELLER (1 TIẾNG - 01:00:00)
+    // 1. ĐỒNG HỒ ĐẾM NGƯỢC GIỜ VÀNG BEST SELLER (ĐỒNG BỘ THEO CẤU HÌNH ADMIN)
     // =====================================================================
     (function() {
-      const STORAGE_KEY = 'fastfood_flash_sale_end_v1';
-      const ONE_HOUR_MS = 60 * 60 * 1000; // 1 tiếng = 3600 giây
-
-      let endTime = parseInt(localStorage.getItem(STORAGE_KEY), 10);
-      const now = Date.now();
-
-      // Nếu chưa có mốc hoặc đã hết thời gian, khởi tạo 1 tiếng mới
-      if (!endTime || isNaN(endTime) || endTime <= now || (endTime - now > ONE_HOUR_MS + 60000)) {
-        endTime = now + ONE_HOUR_MS;
-        localStorage.setItem(STORAGE_KEY, String(endTime));
+      function parseEndTimeMs(raw) {
+        if (!raw) return NaN;
+        let normalized = String(raw).trim().replace('T', ' ').replace(/-/g, '/');
+        if (/^\d{4}\/\d{2}\/\d{2}\s+\d{2}:\d{2}$/.test(normalized)) {
+          normalized += ':00';
+        }
+        return new Date(normalized).getTime();
       }
 
       function updateRealtimeTimer() {
-        const current = Date.now();
-        let diff = Math.floor((endTime - current) / 1000);
+        const now = Date.now();
 
-        if (diff <= 0) {
-          // Khi hết 1 tiếng, tự động reset thêm 1 tiếng để luôn có ưu đãi giờ vàng
-          endTime = Date.now() + ONE_HOUR_MS;
-          localStorage.setItem(STORAGE_KEY, String(endTime));
-          diff = 3600;
-        }
-
-        const hours = Math.floor(diff / 3600);
-        const minutes = Math.floor((diff % 3600) / 60);
-        const seconds = diff % 60;
-
-        const strH = String(hours).padStart(2, '0');
-        const strM = String(minutes).padStart(2, '0');
-        const strS = String(seconds).padStart(2, '0');
-
-        // Cập nhật các ô số đếm ngược Best Seller
         document.querySelectorAll('.bestseller-countdown').forEach((box) => {
+          const rawEnd = box.getAttribute('data-end') || '';
+          const targetMs = parseEndTimeMs(rawEnd);
+          const diff = Number.isFinite(targetMs)
+            ? Math.max(0, Math.floor((targetMs - now) / 1000))
+            : 0;
+
+          const hours = Math.floor(diff / 3600);
+          const minutes = Math.floor((diff % 3600) / 60);
+          const seconds = diff % 60;
+
+          const strH = String(hours).padStart(2, '0');
+          const strM = String(minutes).padStart(2, '0');
+          const strS = String(seconds).padStart(2, '0');
+
           const bH = box.querySelector('.bs-hours');
           const bM = box.querySelector('.bs-minutes');
           const bS = box.querySelector('.bs-seconds');
