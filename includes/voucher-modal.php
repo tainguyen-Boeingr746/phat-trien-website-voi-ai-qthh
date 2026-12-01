@@ -708,7 +708,7 @@
     <div class="voucher-modal-header">
       <div>
         <h3 id="voucher-modal-title" class="voucher-modal-title">
-          <span>🎟️</span> Chọn Voucher Giảm Giá
+          <?= ffIcon('ticket', 20) ?> Chọn Voucher Giảm Giá
         </h3>
         <p class="voucher-modal-subtitle">Chọn 1 voucher tối ưu hoặc nhập mã ưu đãi của bạn</p>
       </div>
@@ -720,7 +720,7 @@
       <!-- Nhập mã giảm giá thủ công -->
       <div class="voucher-modal-manual-input">
         <div class="voucher-modal-input-wrap">
-          <span class="voucher-modal-input-icon">🎟️</span>
+          <span class="voucher-modal-input-icon"><?= ffIcon('ticket', 16) ?></span>
           <input type="text" id="voucher-manual-code-input" placeholder="Nhập mã ưu đãi (VD: FASTFOOD20...)" maxlength="30" onkeydown="if(event.key==='Enter'){event.preventDefault();VoucherModal.applyManual();}">
         </div>
         <button type="button" id="btn-apply-manual-code" onclick="VoucherModal.applyManual()">Áp Dụng</button>
@@ -729,17 +729,17 @@
       <!-- Tiêu đề danh sách voucher -->
       <div class="voucher-modal-subheader">
         <span class="voucher-modal-subheading">
-          <span>✨</span> Voucher Khả Dụng Trong Ví &amp; Sàn
+          <?= ffIcon('sparkles', 16) ?> Voucher Khả Dụng Trong Ví &amp; Sàn
         </span>
-        <a href="<?= getUrl('vouchers.php') ?>" class="voucher-modal-link-more" onclick="VoucherModal.close()">
-          🎁 Săn thêm voucher →
+        <a href="<?= getUrl('vouchers.php') ?>" class="voucher-modal-link-more" onclick="VoucherModal.close()" style="display:inline-flex; align-items:center; gap:5px;">
+          <?= ffIcon('gift', 14) ?> Săn thêm voucher →
         </a>
       </div>
 
       <!-- Container chứa danh sách thẻ voucher -->
       <div id="voucher-picker-list-container" class="voucher-modal-list">
         <div style="text-align:center; padding:2.5rem 1rem; color:#94a3b8;">
-          <div style="font-size:1.8rem; margin-bottom:0.5rem;">⏳</div>
+          <div style="margin-bottom:0.5rem;"><?= ffIcon('clock', 26) ?></div>
           Đang kiểm tra các voucher hợp lệ cho đơn hàng...
         </div>
       </div>
@@ -796,7 +796,7 @@ window.VoucherModal = (function() {
     if (!container) return;
     container.innerHTML = `
       <div style="text-align:center; padding:2.5rem 1rem; color:#94a3b8;">
-        <div style="font-size:1.8rem; margin-bottom:0.5rem;">⏳</div>
+        <div style="margin-bottom:0.5rem;">${window.ffIcon ? window.ffIcon('clock', 26) : ''}</div>
         Đang tải danh sách voucher phù hợp...
       </div>
     `;
@@ -809,11 +809,11 @@ window.VoucherModal = (function() {
       if (!data.success || !data.data || !Array.isArray(data.data.vouchers) || data.data.vouchers.length === 0) {
         container.innerHTML = `
           <div class="voucher-modal-empty-state">
-            <div class="voucher-empty-icon">🎟️</div>
+            <div class="voucher-empty-icon">${window.ffIcon ? window.ffIcon('ticket', 34) : ''}</div>
             <h4 class="voucher-empty-title">Chưa có voucher phù hợp với giỏ hàng</h4>
             <p class="voucher-empty-desc">Bạn có thể ghé sàn khuyến mãi để thu thập thêm mã hoặc nhập mã ưu đãi thủ công ở trên.</p>
-            <a href="<?= getUrl('vouchers.php') ?>" class="voucher-empty-btn" onclick="VoucherModal.close()">
-              🎁 Khám Phá Sàn Voucher Ngay
+            <a href="<?= getUrl('vouchers.php') ?>" class="voucher-empty-btn" onclick="VoucherModal.close()" style="display:inline-flex; align-items:center; gap:6px;">
+              ${window.ffIcon ? window.ffIcon('gift', 16) : ''} Khám Phá Sàn Voucher Ngay
             </a>
           </div>
         `;
@@ -825,7 +825,7 @@ window.VoucherModal = (function() {
       console.error('Lỗi tải danh sách voucher:', err);
       container.innerHTML = `
         <div style="text-align:center; padding:2rem 1rem; color:#dc2626; background:#fef2f2; border:1px solid #fee2e2; border-radius:12px;">
-          ⚠️ Không thể kết nối để lấy danh sách voucher. Vui lòng thử lại!
+          ${window.ffIcon ? window.ffIcon('alert', 16) : ''} Không thể kết nối để lấy danh sách voucher. Vui lòng thử lại!
         </div>
       `;
     }
@@ -833,24 +833,25 @@ window.VoucherModal = (function() {
 
   function formatTag(v) {
     const vType = v.voucher_type || 'percentage';
-    let icon = '⚡';
+    const ic = (n, sz = 18) => (window.ffIcon ? window.ffIcon(n, sz) : '');
+    let icon = ic('bolt');
     let label = 'GIẢM';
     let val = escapeHtml(v.discount_badge || '');
 
     if (vType === 'fixed') {
-      icon = '💰';
+      icon = ic('coin');
       label = 'GIẢM';
       val = Number(v.discount_value || 0).toLocaleString('vi-VN') + 'đ';
     } else if (vType === 'percentage') {
-      icon = '⚡';
+      icon = ic('bolt');
       label = 'GIẢM';
       val = (v.discount_value || 0) + '%';
     } else if (vType === 'free_shipping') {
-      icon = '🚚';
+      icon = ic('truck');
       label = 'MIỄN PHÍ';
       val = 'FREESHIP';
     } else if (vType === 'bogo') {
-      icon = '🎁';
+      icon = ic('gift');
       label = 'QUÀ TẶNG';
       val = 'MUA 1 TẶNG 1';
     }
@@ -896,10 +897,14 @@ window.VoucherModal = (function() {
 
       let warningHtml = '';
       if (!isEligible && v.ineligibility_reason) {
-        warningHtml = `<div class="voucher-picker-warning">⚠️ ${escapeHtml(v.ineligibility_reason)}</div>`;
+        warningHtml = `<div class="voucher-picker-warning">${window.ffIcon ? window.ffIcon('alert', 13) : ''} ${escapeHtml(v.ineligibility_reason)}</div>`;
       }
 
       const tagInfo = formatTag(v);
+      const vLockIc = window.ffIcon ? window.ffIcon('lock', 12) : '';
+      const vTickIc = window.ffIcon ? window.ffIcon('ticket', 12) : '';
+      const vCrownIc = window.ffIcon ? window.ffIcon('crown', 12) : '';
+      const vDishIc = window.ffIcon ? window.ffIcon('utensils', 12) : '';
 
       html += `
         <div class="${cardClass}">
@@ -913,10 +918,10 @@ window.VoucherModal = (function() {
           <!-- Middle details -->
           <div class="voucher-picker-info">
             <div class="voucher-picker-top-row">
-              <span class="voucher-picker-code" style="${v.is_used ? 'user-select:none; color:#94a3b8; background:#f1f5f9; border-color:#cbd5e1;' : ''}">${v.is_used ? '🔒 ' + 'x'.repeat(Math.max(8, String(v.code || '').length)) : '🎟️ ' + escapeHtml(v.code)}</span>
-              ${v.min_member_tier && v.min_member_tier !== 'ALL' ? `<span class="voucher-picker-tier">👑 Hạng ${escapeHtml(v.min_member_tier)}+</span>` : ''}
-              ${v.applicable_scope === 'specific' && v.applicable_label ? `<span style="font-size:0.7rem; font-weight:750; color:#1d4ed8; background:#eff6ff; border:1px solid #bfdbfe; padding:0.15rem 0.45rem; border-radius:6px;">🍽️ ${escapeHtml(v.applicable_label)}</span>` : ''}
-              ${Number(v.user_limit || 1) === 1 ? `<span style="font-size:0.7rem; font-weight:750; color:#9a3412; background:#fff7ed; border:1px solid #fed7aa; padding:0.15rem 0.45rem; border-radius:6px;">🔒 1 lần/tài khoản</span>` : ''}
+              <span class="voucher-picker-code" style="${v.is_used ? 'user-select:none; color:#94a3b8; background:#f1f5f9; border-color:#cbd5e1;' : ''}">${v.is_used ? `${vLockIc} ` + 'x'.repeat(Math.max(8, String(v.code || '').length)) : `${vTickIc} ` + escapeHtml(v.code)}</span>
+              ${v.min_member_tier && v.min_member_tier !== 'ALL' ? `<span class="voucher-picker-tier">${vCrownIc} Hạng ${escapeHtml(v.min_member_tier)}+</span>` : ''}
+              ${v.applicable_scope === 'specific' && v.applicable_label ? `<span style="font-size:0.7rem; font-weight:750; color:#1d4ed8; background:#eff6ff; border:1px solid #bfdbfe; padding:0.15rem 0.45rem; border-radius:6px; display:inline-flex; align-items:center; gap:3px;">${vDishIc} ${escapeHtml(v.applicable_label)}</span>` : ''}
+              ${Number(v.user_limit || 1) === 1 ? `<span style="font-size:0.7rem; font-weight:750; color:#9a3412; background:#fff7ed; border:1px solid #fed7aa; padding:0.15rem 0.45rem; border-radius:6px; display:inline-flex; align-items:center; gap:3px;">${vLockIc} 1 lần/tài khoản</span>` : ''}
               ${v.max_discount ? `<span style="font-size:0.7rem; font-weight:700; color:#64748b; background:#f8fafc; border:1px solid #e2e8f0; padding:0.15rem 0.45rem; border-radius:6px;">Tối đa ${Number(v.max_discount).toLocaleString('vi-VN')}đ</span>` : ''}
             </div>
             

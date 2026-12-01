@@ -3,6 +3,25 @@
  * Render Header, Footer, Toast, Modal và Tiện ích dùng chung cho toàn bộ các trang
  */
 
+const _ffModalSvg = (name, size = 16) => {
+  if (typeof window.ffIcon === 'function') return window.ffIcon(name, size);
+  const paths = {
+    check: '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>',
+    'x-circle': '<circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/>',
+    alert: '<circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>',
+    sparkles: '<path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/>',
+    bell: '<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>',
+    phone: '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>',
+    mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><polyline points="3 7 12 13 21 7"/>',
+    pin: '<path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/>',
+    store: '<path d="M3 9l2-5h14l2 5"/><path d="M3 9a2.5 2.5 0 0 0 5 0 2.5 2.5 0 0 0 4 0 2.5 2.5 0 0 0 4 0 2.5 2.5 0 0 0 5 0"/><path d="M5 11.5V20h14v-8.5"/>'
+  };
+  const body = paths[name] || paths.sparkles;
+  const s = Math.max(10, Number(size) || 16);
+  return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex-shrink:0;">${body}</svg>`;
+};
+
 const UIComponents = {
   // Format tiền tệ VNĐ (ví dụ: 69.000 đ - dùng non-breaking space để không bị rớt dòng chữ đ)
   formatVND(amount) {
@@ -110,17 +129,17 @@ const UIComponents = {
     toast.className = `toast toast-${type}`;
     toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
 
-    const icons = {
-      success: '✅',
-      error: '❌',
-      warning: '⚠️',
-      info: '🍔',
+    const iconMap = {
+      success: 'check',
+      error: 'x-circle',
+      warning: 'alert',
+      info: 'sparkles',
     };
 
     const icon = document.createElement('span');
     icon.className = 'toast-icon';
     icon.setAttribute('aria-hidden', 'true');
-    icon.textContent = icons[type] || 'ℹ️';
+    icon.innerHTML = _ffModalSvg(iconMap[type] || 'bell', 18);
 
     const text = document.createElement('span');
     text.className = 'toast-message';
@@ -187,16 +206,22 @@ const UIComponents = {
         <div class="header-actions">
           <!-- Cart Link (Ẩn đối với Quản trị viên & Thành viên ban quản trị) -->
           ${!isManager ? `
-          <a href="./cart.html" class="cart-btn-link" title="Xem giỏ hàng">
-            🛒
+          <a href="./cart.html" class="cart-btn-link" title="Xem giỏ hàng" aria-label="Xem giỏ hàng">
+            <svg class="header-action-svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="9" cy="21" r="1"/>
+              <circle cx="20" cy="21" r="1"/>
+              <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
+            </svg>
             <span id="nav-cart-badge" class="cart-counter" style="${totalItems > 0 ? '' : 'display:none;'}">${totalItems}</span>
           </a>
           ` : ''}
 
           <!-- Favorite / Yêu thích Link -->
           ${!isManager ? `
-          <a href="./favorites.html" class="favorite-nav-btn" title="Yêu thích của bạn">
-            ♡
+          <a href="./favorites.html" class="favorite-nav-btn" title="Yêu thích của bạn" aria-label="Yêu thích của bạn">
+            <svg class="header-action-svg nav-heart-svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+            </svg>
             <span id="nav-favorite-badge" class="cart-counter" style="display:none;">0</span>
           </a>
           ` : ''}
@@ -261,13 +286,7 @@ const UIComponents = {
 
       const favBtn = document.querySelector('.favorite-nav-btn');
       if (favBtn) {
-        if (totalLiked > 0) {
-          favBtn.classList.add('is-liked');
-          favBtn.textContent = '♥';
-        } else {
-          favBtn.classList.remove('is-liked');
-          favBtn.textContent = '♡';
-        }
+        favBtn.classList.toggle('is-liked', totalLiked > 0);
       }
     };
 
@@ -390,15 +409,15 @@ const UIComponents = {
           <div>
             <h4 class="footer-col-title">Tổng Đài Hỗ Trợ</h4>
             <div class="footer-contact-item">
-              <span>📞</span>
+              <span>${_ffModalSvg('phone', 15)}</span>
               <strong>Hotline: 1900 8888 (24/7)</strong>
             </div>
             <div class="footer-contact-item">
-              <span>📧</span>
+              <span>${_ffModalSvg('mail', 15)}</span>
               <span>hotro@fastfood.vn</span>
             </div>
             <div class="footer-contact-item">
-              <span>📍</span>
+              <span>${_ffModalSvg('pin', 15)}</span>
               <span>Buôn Ma Thuột, Đắk Lắk</span>
             </div>
             <div style="background:#24262A; padding:0.75rem 1rem; border-radius:var(--radius-md); margin-top:1rem;">
@@ -436,7 +455,7 @@ const UIComponents = {
     // Hiển thị khung chờ tải
     overlay.innerHTML = `
       <div class="modal-card" style="padding: 3rem; text-align: center;">
-        <div style="font-size: 2.5rem; margin-bottom: 0.5rem; animation: spin 1s linear infinite;">⏳</div>
+        <div style="margin-bottom: 0.75rem; color: var(--primary, #ea580c); animation: spin 1s linear infinite; display:inline-flex;">${_ffModalSvg('clock', 36)}</div>
         <p style="font-weight: 700; color: var(--text-main);">Đang tải món ăn & tùy chọn...</p>
       </div>
     `;
@@ -468,7 +487,7 @@ const UIComponents = {
           <!-- Scrollable Modal Body -->
           <div class="modal-body-scroll">
             <div class="modal-restaurant-badge">
-              <span>🏪</span>
+              <span>${_ffModalSvg('store', 14)}</span>
               <span>${this.escapeHtml(product.restaurantName || 'FASTFOOD')}</span>
             </div>
 
@@ -484,7 +503,7 @@ const UIComponents = {
             ${toppings.length ? `
               <div class="modal-toppings-card">
                 <div class="modal-toppings-title">
-                  <span>✨ Tùy chọn thêm (Toppings):</span>
+                  <span style="display:inline-flex;align-items:center;gap:6px;">${_ffModalSvg('sparkles', 15)} Tùy chọn thêm (Toppings):</span>
                   <small>${toppings.length} tùy chọn</small>
                 </div>
                 <div class="modal-toppings-list">
@@ -520,7 +539,7 @@ const UIComponents = {
     } catch (err) {
       overlay.innerHTML = `
         <div class="modal-card" style="padding: 2.5rem; text-align: center;">
-          <div style="font-size: 2.5rem; margin-bottom: 0.5rem;">⚠️</div>
+          <div style="margin-bottom: 0.75rem; color: #ef4444; display:inline-flex;">${_ffModalSvg('alert', 38)}</div>
           <h3 style="margin-bottom: 0.5rem; color: #ef4444;">Không thể mở tùy chọn món</h3>
           <p style="color: var(--text-muted); margin-bottom: 1.5rem;">${this.escapeHtml(err.message)}</p>
           <button class="btn btn-primary" onclick="UIComponents.closeFoodModal()">Đóng</button>

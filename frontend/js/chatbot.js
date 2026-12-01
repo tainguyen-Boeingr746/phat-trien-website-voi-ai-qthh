@@ -8,6 +8,29 @@
 (function (window, document) {
   'use strict';
 
+  const CB_FALLBACK_SVG = {
+    headset: '<path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/>',
+    user: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+    utensils: '<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>',
+    banknote: '<rect width="20" height="12" x="2" y="6" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/>',
+    flame: '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
+    gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/>',
+    package: '<path d="M16.5 9.4 7.55 4.24"/><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.29 7 12 12 20.71 7"/><line x1="12" y1="22" x2="12" y2="12"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/>',
+    bulb: '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>',
+    bolt: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
+    camera: '<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>',
+    calendar: '<rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
+    alert: '<circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>',
+    cart: '<circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>',
+  };
+  function cbIcon(name, size = 14) {
+    if (typeof window.ffIcon === 'function') return window.ffIcon(name, size);
+    const body = CB_FALLBACK_SVG[name] || CB_FALLBACK_SVG.headset;
+    const s = Math.max(10, Number(size) || 14);
+    return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex-shrink:0;">${body}</svg>`;
+  }
+
   const STORAGE_SESSION_KEY = 'fastfood_ai_session_id';
   const DEFAULT_FOOD_IMG = 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=600&auto=format&fit=crop&q=80';
 
@@ -120,15 +143,15 @@
           <header class="ff-chat-header">
             <div class="ff-header-identity">
               <div class="ff-avatar-wrap">
-                <span class="ff-avatar-icon" id="ff-header-avatar">🤖</span>
+                <span class="ff-avatar-icon" id="ff-header-avatar">${cbIcon('headset', 20)}</span>
                 <span class="ff-status-dot online" id="ff-header-status-dot"></span>
               </div>
               <div class="ff-header-info">
                 <div class="ff-header-title-row">
-                  <h3 class="ff-chat-name" id="ff-chat-title">Trợ lý AI FASTFOOD</h3>
+                  <h3 class="ff-chat-name" id="ff-chat-title">Hỗ trợ FASTFOOD</h3>
                   <span class="ff-verified-badge" title="Kênh hỗ trợ chính thức">✓</span>
                 </div>
-                <p class="ff-chat-status" id="ff-chat-status-text"><span class="ff-status-live-pill">AI 24/7</span><span class="ff-status-subtext">Hỗ trợ tức thì</span></p>
+                <p class="ff-chat-status" id="ff-chat-status-text"><span class="ff-status-live-pill">24/7</span><span class="ff-status-subtext">Hỗ trợ tức thì</span></p>
               </div>
             </div>
             <div class="ff-header-actions">
@@ -141,11 +164,11 @@
 
           <div class="ff-chat-tabs-bar" id="ff-chat-tabs-bar" role="tablist">
             <button type="button" class="ff-chat-tab active" id="ff-tab-ai" data-channel="ai" role="tab" aria-selected="true">
-              <span class="ff-tab-emoji">🤖</span>
-              <span class="ff-tab-title">Trợ lý AI 24/7</span>
+              <span class="ff-tab-emoji">${cbIcon('headset', 14)}</span>
+              <span class="ff-tab-title">Tư vấn 24/7</span>
             </button>
             <button type="button" class="ff-chat-tab" id="ff-tab-admin" data-channel="admin" role="tab" aria-selected="false">
-              <span class="ff-tab-emoji">👨‍💼</span>
+              <span class="ff-tab-emoji">${cbIcon('user', 14)}</span>
               <span class="ff-tab-title">Chat với Admin</span>
               <span class="ff-tab-unread-dot" id="ff-tab-admin-dot" style="display: none;"></span>
             </button>
@@ -156,29 +179,29 @@
           <div class="ff-chat-body" id="ff-chat-body-admin" aria-live="polite" style="display: none;">
             <div class="ff-direct-notice">
               <div class="ff-direct-notice-top">
-                <span class="ff-direct-notice-icon">👨‍💼</span>
+                <span class="ff-direct-notice-icon">${cbIcon('user', 20)}</span>
                 <div class="ff-direct-notice-text">
                   <strong>Kết nối trực tiếp với Admin FASTFOOD</strong>
                   <p>Tin nhắn tại đây được gửi thẳng tới Admin cửa hàng để hỗ trợ trực tiếp (không có AI tự động trả lời).</p>
                 </div>
               </div>
               <div class="ff-direct-notice-tags">
-                <span>⚡ Nhắn trực tiếp</span>
-                <span>📷 Gửi ảnh dễ dàng</span>
-                <span>🍔 Nhận thẻ món ăn</span>
+                <span>${cbIcon('bolt', 12)} Nhắn trực tiếp</span>
+                <span>${cbIcon('camera', 12)} Gửi ảnh dễ dàng</span>
+                <span>${cbIcon('utensils', 12)} Nhận thẻ món ăn</span>
               </div>
             </div>
           </div>
 
           <div class="ff-quick-chips-wrap" id="ff-quick-chips-wrap">
-            <div class="ff-quick-chips-label"><span id="ff-quick-chips-label-text">💡 Câu hỏi ví dụ cho Trợ lý AI</span></div>
+            <div class="ff-quick-chips-label"><span id="ff-quick-chips-label-text">${cbIcon('bulb', 14)} Câu hỏi gợi ý</span></div>
             <div class="ff-quick-chips" id="ff-quick-chips" role="list" aria-label="Câu hỏi ví dụ">
-              <button type="button" class="ff-chip-item" role="listitem" data-prompt="Hôm nay ăn gì? Món nào bán chạy nhất?">🍔 Món bán chạy</button>
-              <button type="button" class="ff-chip-item" role="listitem" data-prompt="Món nào dưới 50.000đ?">💰 Món dưới 50K</button>
-              <button type="button" class="ff-chip-item" role="listitem" data-prompt="Có combo nào tiết kiệm không?">🔥 Gợi ý combo</button>
-              <button type="button" class="ff-chip-item" role="listitem" data-prompt="Shop đang có voucher hay mã giảm giá nào không?">🎁 Hỏi voucher</button>
-              <button type="button" class="ff-chip-item" role="listitem" data-prompt="Kiểm tra đơn hàng của tôi">📦 Kiểm tra đơn hàng</button>
-              <button type="button" class="ff-chip-item" role="listitem" data-prompt="Quán mở cửa từ mấy giờ và phí ship bao nhiêu?">⏰ Giờ mở &amp; ship</button>
+              <button type="button" class="ff-chip-item" role="listitem" data-prompt="Hôm nay ăn gì? Món nào bán chạy nhất?">${cbIcon('utensils', 13)} Món bán chạy</button>
+              <button type="button" class="ff-chip-item" role="listitem" data-prompt="Món nào dưới 50.000đ?">${cbIcon('banknote', 13)} Món dưới 50K</button>
+              <button type="button" class="ff-chip-item" role="listitem" data-prompt="Có combo nào tiết kiệm không?">${cbIcon('flame', 13)} Gợi ý combo</button>
+              <button type="button" class="ff-chip-item" role="listitem" data-prompt="Shop đang có voucher hay mã giảm giá nào không?">${cbIcon('gift', 13)} Hỏi voucher</button>
+              <button type="button" class="ff-chip-item" role="listitem" data-prompt="Kiểm tra đơn hàng của tôi">${cbIcon('package', 13)} Kiểm tra đơn hàng</button>
+              <button type="button" class="ff-chip-item" role="listitem" data-prompt="Quán mở cửa từ mấy giờ và phí ship bao nhiêu?">${cbIcon('clock', 13)} Giờ mở &amp; ship</button>
             </div>
           </div>
 
@@ -202,12 +225,12 @@
                   <circle cx="12" cy="13" r="4"></circle>
                 </svg>
               </button>
-              <input type="text" class="ff-chat-input" id="ff-chat-input" name="message" placeholder="Hỏi Trợ lý AI món ngon, giá cả, voucher..." maxlength="1000" />
+              <input type="text" class="ff-chat-input" id="ff-chat-input" name="message" placeholder="Hỏi món ngon, giá cả, voucher..." maxlength="1000" />
               <button type="submit" class="ff-chat-send-btn" id="ff-chat-send-btn" aria-label="Gửi tin nhắn">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
               </button>
             </form>
-            <div class="ff-chat-disclaimer" id="ff-chat-disclaimer"><span>⚡ Trợ lý AI hỗ trợ 24/7 • Cần gặp cửa hàng hãy chuyển tab <strong>Chat với Admin</strong></span></div>
+            <div class="ff-chat-disclaimer" id="ff-chat-disclaimer"><span>${cbIcon('headset', 13)} Hỗ trợ nhanh 24/7 • Cần gặp cửa hàng hãy chuyển tab <strong>Chat với Admin</strong></span></div>
           </footer>
         </section>
 
@@ -310,30 +333,30 @@
         this.elements.adminDot.style.display = 'none';
       }
       if (this.elements.avatar) {
-        this.elements.avatar.textContent = isAi ? '🤖' : '👨‍💼';
+        this.elements.avatar.innerHTML = cbIcon(isAi ? 'headset' : 'user', 20);
       }
       if (this.elements.title) {
-        this.elements.title.textContent = isAi ? 'Trợ lý AI FASTFOOD' : 'Chat với Admin FASTFOOD';
+        this.elements.title.textContent = isAi ? 'Hỗ trợ FASTFOOD' : 'Chat với Admin FASTFOOD';
       }
       if (this.elements.statusText) {
         this.elements.statusText.innerHTML = isAi
-          ? '<span class="ff-status-live-pill">AI 24/7</span><span class="ff-status-subtext">Hỗ trợ tức thì</span>'
+          ? '<span class="ff-status-live-pill">24/7</span><span class="ff-status-subtext">Hỗ trợ tức thì</span>'
           : '<span class="ff-status-live-pill">Trực tiếp</span><span class="ff-status-subtext">Hỗ trợ từ cửa hàng</span>';
       }
       if (this.elements.input) {
         this.elements.input.placeholder = isAi
-          ? 'Hỏi Trợ lý AI món ngon, giá cả, voucher...'
+          ? 'Hỏi món ngon, giá cả, voucher, đơn hàng...'
           : 'Nhắn tin trực tiếp cho Admin FASTFOOD...';
       }
       if (this.elements.quickChipsLabel) {
-        this.elements.quickChipsLabel.textContent = isAi
-          ? '💡 Câu hỏi ví dụ cho Trợ lý AI'
-          : '💡 Câu hỏi gợi ý gửi cho Admin';
+        this.elements.quickChipsLabel.innerHTML = isAi
+          ? `${cbIcon('bulb', 14)} Câu hỏi gợi ý`
+          : `${cbIcon('bulb', 14)} Câu hỏi gợi ý gửi cho Admin`;
       }
       if (this.elements.disclaimer) {
         this.elements.disclaimer.innerHTML = isAi
-          ? '<span>⚡ Trợ lý AI hỗ trợ 24/7 • Cần gặp cửa hàng hãy chuyển tab <strong>Chat với Admin</strong></span>'
-          : '<span>👨‍💼 Chat trực tiếp với Admin • Không có AI tự động trả lời</span>';
+          ? `<span>${cbIcon('headset', 13)} Hỗ trợ nhanh 24/7 • Cần gặp cửa hàng hãy chuyển tab <strong>Chat với Admin</strong></span>`
+          : `<span>${cbIcon('user', 13)} Chat trực tiếp với Admin • Tư vấn viên cửa hàng sẽ phản hồi</span>`;
       }
 
       this.scrollToBottom();
@@ -761,16 +784,16 @@
           this.elements.bodyAdmin.innerHTML = `
             <div class="ff-direct-notice">
               <div class="ff-direct-notice-top">
-                <span class="ff-direct-notice-icon">👨‍💼</span>
+                <span class="ff-direct-notice-icon">${cbIcon('user', 20)}</span>
                 <div class="ff-direct-notice-text">
                   <strong>Kết nối trực tiếp với Admin FASTFOOD</strong>
                   <p>Tin nhắn tại đây được gửi thẳng tới Admin cửa hàng để hỗ trợ trực tiếp (không có AI tự động trả lời).</p>
                 </div>
               </div>
               <div class="ff-direct-notice-tags">
-                <span>⚡ Nhắn trực tiếp</span>
-                <span>📷 Gửi ảnh dễ dàng</span>
-                <span>🍔 Nhận thẻ món ăn</span>
+                <span>${cbIcon('bolt', 12)} Nhắn trực tiếp</span>
+                <span>${cbIcon('camera', 12)} Gửi ảnh dễ dàng</span>
+                <span>${cbIcon('utensils', 12)} Nhận thẻ món ăn</span>
               </div>
             </div>
           `;
@@ -815,12 +838,12 @@
       if (this.elements.bodyAi) {
         this.elements.bodyAi.innerHTML = '';
       }
-      const welcomeText = `Xin chào bạn! Tôi là **Trợ lý AI FASTFOOD** 24/7 💖\n\n`
+      const welcomeText = `Xin chào bạn! Tôi là **Tư vấn viên FASTFOOD 24/7**\n\n`
         + `Mình có thể hỗ trợ bạn ngay lập tức:\n`
-        + `• Gợi ý món ngon, bán chạy hôm nay 🔥\n`
-        + `• Tìm món giá sinh viên, combo tiết kiệm (dưới 50K) 💰\n`
-        + `• Tư vấn voucher & mã giảm giá hiện có 🎁\n`
-        + `• Tra cứu thực đơn & tình trạng đơn hàng 📦\n\n`
+        + `• Gợi ý món ngon, bán chạy hôm nay\n`
+        + `• Tìm món giá sinh viên, combo tiết kiệm (dưới 50K)\n`
+        + `• Tư vấn voucher & mã giảm giá hiện có\n`
+        + `• Tra cứu thực đơn & tình trạng đơn hàng\n\n`
         + `*Cần trao đổi trực tiếp với cửa hàng, hãy chuyển sang tab **"Chat với Admin"** ở trên nhé!*`;
 
       this.renderMessage({
@@ -850,7 +873,7 @@
 
       if (/^(?:xin chao|hello|hi|hey|alo|chao(?: ban| shop| ad| admin)?)\b/.test(norm.trim())) {
         return {
-          reply: 'Dạ FASTFOOD xin chào bạn! Rất vui được hỗ trợ bạn hôm nay 💖\nBạn đang cần tìm món ăn ngon, xem khuyến mãi hay tra cứu đơn hàng nào ạ?',
+          reply: 'Dạ FASTFOOD xin chào bạn! Rất vui được hỗ trợ bạn hôm nay.\nBạn đang cần tìm món ăn ngon, xem khuyến mãi hay tra cứu đơn hàng nào ạ?',
           products: [],
         };
       }
@@ -858,7 +881,7 @@
       if (/\b(combo|set|khuyen mai|uu dai|voucher|ma giam gia)\b/.test(norm)) {
         matched = products.filter(p => /combo|set/i.test(p.name)).slice(0, 4);
         if (matched.length === 0) matched = products.slice(0, 4);
-        reply = '🎁 Dưới đây là các **Combo & Món ưu đãi** nổi bật tại FASTFOOD:\n\n';
+        reply = 'Dưới đây là các **Combo & Món ưu đãi** nổi bật tại FASTFOOD:\n\n';
       } else if (budgetMatch || /\b(duoi 50|gia re|tiet kiem|sinh vien)\b/.test(norm)) {
         let maxPrice = 50000;
         if (budgetMatch) {
@@ -866,18 +889,18 @@
           maxPrice = budgetMatch[2] === 'k' ? val * 1000 : (val < 1000 ? val * 1000 : val);
         }
         matched = products.filter(p => Number(p.price) <= maxPrice).slice(0, 5);
-        reply = `🎉 Gợi ý món ngon giá **dưới ${new Intl.NumberFormat('vi-VN').format(maxPrice)}đ**:\n\n`;
+        reply = `Gợi ý món ngon giá **dưới ${new Intl.NumberFormat('vi-VN').format(maxPrice)}đ**:\n\n`;
       } else if (/\b(hom nay an gi|ban chay|best seller|mon hot|goi y|thuc don|menu)\b/.test(norm)) {
         matched = products.filter(p => p.isBestSeller).slice(0, 5);
-        reply = '🔥 Top món **bán chạy nhất** tại FASTFOOD hôm nay:\n\n';
+        reply = 'Top món **bán chạy nhất** tại FASTFOOD hôm nay:\n\n';
       } else if (/\b(burger|ga ran|canh ga|dui ga|tra sua|tra dao|tra chanh|pizza|com tam|com suon|com ga|com|pho|bun|mi y|spaghetti|lasagna|khoai tay|pho mai|xuc xich|salad|sushi|ca phe|sinh to|sua chua|nuoc ep|nuoc ngot|banh mi|tiramisu|matcha|tau hu)\b/.test(norm)) {
         const kwMatch = norm.match(/\b(burger|ga ran|canh ga|dui ga|tra sua|tra dao|tra chanh|pizza|com tam|com suon|com ga|com|pho|bun|mi y|spaghetti|lasagna|khoai tay|pho mai|xuc xich|salad|sushi|ca phe|sinh to|sua chua|nuoc ep|nuoc ngot|banh mi|tiramisu|matcha|tau hu)\b/);
         matched = products.filter(p => p.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase().includes(kwMatch[1])).slice(0, 4);
         if (matched.length === 0) matched = products.filter(p => p.isBestSeller).slice(0, 4);
-        reply = '🍽️ Một số món ngon phù hợp tại FASTFOOD dành cho bạn:\n\n';
+        reply = 'Một số món ngon phù hợp tại FASTFOOD dành cho bạn:\n\n';
       } else {
         return {
-          reply: 'Xin lỗi, tôi không thể biết hoặc trả lời thông tin này vì nằm ngoài phạm vi món ăn và đơn hàng của **FASTFOOD** 😔\n\nBạn có thể hỏi mình về thực đơn món ăn, món dưới 50K, combo/voucher hoặc chuyển sang tab **"Chat với Admin"** nhé!',
+          reply: 'Xin lỗi, tôi chưa tìm thấy thông tin này vì nằm ngoài phạm vi món ăn và đơn hàng của **FASTFOOD**.\n\nBạn có thể hỏi mình về thực đơn món ăn, món dưới 50K, combo/voucher hoặc chuyển sang tab **"Chat với Admin"** nhé!',
           products: [],
         };
       }
@@ -1194,7 +1217,7 @@
 
             const dateDivider = document.createElement('div');
             dateDivider.className = 'ff-chat-date-divider';
-            dateDivider.innerHTML = `<span>📅 ${dateLabel}</span>`;
+            dateDivider.innerHTML = `<span style="display:inline-flex;align-items:center;gap:5px;">${cbIcon('calendar', 12)} ${dateLabel}</span>`;
             targetBody.appendChild(dateDivider);
           }
         }
@@ -1225,11 +1248,11 @@
       let senderLabelHtml = '';
       if (!isUser) {
         avatarHtml = isAdmin
-          ? `<div class="ff-msg-avatar" title="Admin FASTFOOD">👨‍💼</div>`
-          : `<div class="ff-msg-avatar" title="Trợ lý AI FASTFOOD">🤖</div>`;
+          ? `<div class="ff-msg-avatar" title="Admin FASTFOOD">${cbIcon('user', 16)}</div>`
+          : `<div class="ff-msg-avatar" title="Hỗ trợ FASTFOOD">${cbIcon('headset', 16)}</div>`;
         senderLabelHtml = isAdmin
-          ? `<div class="ff-sender-tag is-admin">👨‍💼 ${this.escapeHtml(msgData.metadata?.adminName || 'Admin FASTFOOD')}</div>`
-          : `<div class="ff-sender-tag">🤖 Trợ lý AI FASTFOOD</div>`;
+          ? `<div class="ff-sender-tag is-admin" style="display:inline-flex;align-items:center;gap:4px;">${cbIcon('user', 12)} ${this.escapeHtml(msgData.metadata?.adminName || 'Admin FASTFOOD')}</div>`
+          : `<div class="ff-sender-tag" style="display:inline-flex;align-items:center;gap:4px;">${cbIcon('headset', 12)} Tư vấn viên FASTFOOD</div>`;
       }
 
       // Hiển thị khối ảnh nếu có
@@ -1243,7 +1266,7 @@
                  loading="lazy"
                  onerror="this.style.display='none'; if (this.nextElementSibling) this.nextElementSibling.style.display='flex';" />
             <div class="ff-msg-image-error" style="display: none;">
-              <span>⚠️ Không thể tải hình ảnh</span>
+              <span style="display:inline-flex;align-items:center;gap:5px;">${cbIcon('alert', 14)} Không thể tải hình ảnh</span>
             </div>
           </div>
         `;
@@ -1327,13 +1350,13 @@
       let canOrder = true;
 
       if (status === 'out_of_stock') {
-        statusBadge = '<span class="ff-card-status out-of-stock">🟠 Tạm hết</span>';
+        statusBadge = '<span class="ff-card-status out-of-stock"><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#f59e0b;margin-right:4px;"></span>Tạm hết</span>';
         canOrder = false;
       } else if (status === 'unavailable_today') {
-        statusBadge = '<span class="ff-card-status unavailable">🔴 Hôm nay không bán</span>';
+        statusBadge = '<span class="ff-card-status unavailable"><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#ef4444;margin-right:4px;"></span>Hôm nay không bán</span>';
         canOrder = false;
       } else {
-        statusBadge = '<span class="ff-card-status in-stock">🟢 Còn hàng</span>';
+        statusBadge = '<span class="ff-card-status in-stock"><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#10b981;margin-right:4px;"></span>Còn hàng</span>';
         canOrder = true;
       }
 
@@ -1344,8 +1367,9 @@
              data-id="${this.escapeHtml(p.id)}"
              data-name="${this.escapeHtml(p.name)}"
              data-price="${curPrice}"
-             data-image="${this.escapeHtml(imgSrc)}">
-             🛒 Đặt món
+             data-image="${this.escapeHtml(imgSrc)}"
+             style="display:inline-flex;align-items:center;justify-content:center;gap:5px;">
+             ${cbIcon('cart', 13)} Đặt món
            </button>`
         : `<button type="button" class="ff-btn-single-order disabled" disabled>
              ${status === 'unavailable_today' ? 'Hôm nay không bán' : 'Tạm hết món'}

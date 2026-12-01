@@ -112,13 +112,13 @@ require_once ROOT_PATH . '/includes/header.php';
   <!-- Floating Background Badges -->
   <div class="auth-bg-decor auth-bg-decor-1">
     <div class="auth-floating-badge">
-      <span class="badge-icon">🔐</span>
+      <span class="badge-icon" style="display:inline-flex;"><?= ffIcon('lock', 15) ?></span>
       <span>Bảo mật 2 lớp OTP</span>
     </div>
   </div>
   <div class="auth-bg-decor auth-bg-decor-2">
     <div class="auth-floating-badge">
-      <span class="badge-icon">⚡</span>
+      <span class="badge-icon" style="display:inline-flex;"><?= ffIcon('bolt', 15) ?></span>
       <span>Khôi phục tức thì</span>
     </div>
   </div>
@@ -217,18 +217,18 @@ require_once ROOT_PATH . '/includes/header.php';
       <!-- Demo Notification Card -->
       <?php if ($demoOtpInfo): ?>
         <div class="fp-demo-box">
-          <div class="fp-demo-badge">✨ MÔ PHỎNG MÃ OTP (MÔI TRƯỜNG DEV/DEMO)</div>
+          <div class="fp-demo-badge" style="display:inline-flex;align-items:center;gap:5px;"><?= ffIcon('sparkles', 14) ?> MÔ PHỎNG MÃ OTP (MÔI TRƯỜNG DEV/DEMO)</div>
           <div class="fp-demo-body">
             <div>Mã OTP xác thực của bạn là: <strong class="fp-demo-code" id="demo-otp-val"><?= escapeHtml($demoOtpInfo['otp']) ?></strong></div>
             <div style="font-size:0.8rem; color:#64748b; margin-top:2px;">(Hiệu lực trong vòng 15 phút)</div>
           </div>
           <div style="display:flex; gap:8px; margin-top:8px;">
-            <button type="button" class="fp-demo-btn" onclick="autofillOtp('<?= escapeHtml($demoOtpInfo['otp']) ?>')">
-              ⚡ Điền nhanh mã này
+            <button type="button" class="fp-demo-btn" onclick="autofillOtp('<?= escapeHtml($demoOtpInfo['otp']) ?>')" style="display:inline-flex;align-items:center;gap:5px;">
+              <?= ffIcon('bolt', 13) ?><span>Điền nhanh mã này</span>
             </button>
             <?php if (!empty($demoOtpInfo['token'])): ?>
-              <a href="<?= getUrl('forgot-password.php?step=reset&token=' . urlencode($demoOtpInfo['token'])) ?>" class="fp-demo-btn" style="text-decoration:none;">
-                ⏩ Vào thẳng đổi mật khẩu
+              <a href="<?= getUrl('forgot-password.php?step=reset&token=' . urlencode($demoOtpInfo['token'])) ?>" class="fp-demo-btn" style="text-decoration:none;display:inline-flex;align-items:center;gap:5px;">
+                <?= ffIcon('key', 13) ?><span>Vào thẳng đổi mật khẩu</span>
               </a>
             <?php endif; ?>
           </div>
@@ -255,8 +255,8 @@ require_once ROOT_PATH . '/includes/header.php';
           <form action="<?= getUrl('forgot-password.php') ?>" method="POST" style="display:inline;" id="fp-resend-form">
             <input type="hidden" name="action" value="request_otp">
             <input type="hidden" name="email" value="<?= escapeHtml($email) ?>">
-            <button type="submit" class="fp-resend-link" id="btn-resend-otp">
-              🔄 Gửi lại mã OTP
+            <button type="submit" class="fp-resend-link" id="btn-resend-otp" style="display:inline-flex;align-items:center;gap:4px;">
+              <?= ffIcon('refresh', 13) ?><span>Gửi lại mã OTP</span>
             </button>
           </form>
         </div>
@@ -341,8 +341,8 @@ require_once ROOT_PATH . '/includes/header.php';
          ===================================================================== -->
     <?php elseif ($step === 'success'): ?>
       <div class="fp-success-card">
-        <div class="fp-success-icon-wrap">
-          <span style="font-size:2.8rem;">🎉</span>
+        <div class="fp-success-icon-wrap" style="color:#16a34a;">
+          <?= ffIcon('check', 40) ?>
         </div>
         <h2 style="font-size:1.45rem; font-weight:850; color:#1e293b; margin:1rem 0 0.5rem;">
           Đổi Mật Khẩu Thành Công!

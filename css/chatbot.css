@@ -437,8 +437,10 @@
 }
 
 .ff-tab-emoji {
-  font-size: 15px;
-  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 0;
 }
 
 .ff-tab-unread-dot {
@@ -479,6 +481,7 @@
   border-radius: 11px;
   background: linear-gradient(135deg, #fff7ed, #ffedd5);
   border: 1px solid #fdba74;
+  color: #ea580c;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1010,6 +1013,9 @@
 
 .ff-chip-item {
   flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   padding: 5px 10px;
   background: #fff7ed;
   border: 1px solid #fed7aa;

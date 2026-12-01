@@ -57,8 +57,8 @@ require_once ROOT_PATH . '/includes/header.php';
   <!-- 1. HERO BANNER -->
   <section class="voucher-hero">
     <div class="voucher-hero-content">
-      <div class="voucher-hero-badge">
-        <span>🎉</span> FASTFOOD VOUCHER SHOP &amp; KHUYẾN MÃI
+      <div class="voucher-hero-badge" style="display:inline-flex; align-items:center; gap:6px;">
+        <?= ffIcon('sparkles', 15) ?> FASTFOOD VOUCHER SHOP &amp; KHUYẾN MÃI
       </div>
       <h1 class="voucher-hero-title">Săn Voucher Khủng - Thưởng Thức Món Ngon</h1>
       <p class="voucher-hero-desc">
@@ -67,17 +67,17 @@ require_once ROOT_PATH . '/includes/header.php';
 
       <div class="voucher-quick-stats-bar">
         <div class="voucher-stat-chip">
-          <span>🎟️</span>
+          <?= ffIcon('ticket', 18) ?>
           <div>Ví của bạn: <strong><span id="stat-wallet-count"><?= $walletCount ?></span> mã</strong> khả dụng</div>
         </div>
         <?php if ($userId > 0): ?>
           <div class="voucher-stat-chip">
-            <span>🪙</span>
+            <?= ffIcon('coin', 18) ?>
             <div>Điểm tích lũy: <strong><span id="stat-user-points"><?= number_format($userPoints) ?></span> pts</strong> (Hạng <strong id="stat-user-tier"><?= escapeHtml($userTier) ?></strong>)</div>
           </div>
         <?php else: ?>
           <div class="voucher-stat-chip">
-            <span>👤</span>
+            <?= ffIcon('user', 18) ?>
             <a href="<?= getUrl('login.php') ?>" style="color:#ffffff; font-weight:750; text-decoration:underline;">Đăng nhập để nhận thêm ưu đãi →</a>
           </div>
         <?php endif; ?>
@@ -89,18 +89,18 @@ require_once ROOT_PATH . '/includes/header.php';
   <?php if (!empty($birthdayStatus['is_birthday_today'])): ?>
     <div style="margin: 1.5rem 0; background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%); border: 2px solid #ea580c; border-radius: 16px; padding: 1.25rem 1.5rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; box-shadow: 0 4px 15px rgba(234,88,12,0.12);">
       <div style="display: flex; align-items: center; gap: 1rem;">
-        <div style="font-size: 2.75rem; line-height: 1;">🎂</div>
+        <div style="width:52px; height:52px; border-radius:14px; background:#fff; border:1px solid #fed7aa; color:#ea580c; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;"><?= ffIcon('cake', 26) ?></div>
         <div>
           <strong style="color: #9a3412; font-size: 1.15rem; display: block;">
-            Chúc Mừng Sinh Nhật <?= escapeHtml($currentUser['full_name']) ?>! 🎉
+            Chúc Mừng Sinh Nhật <?= escapeHtml($currentUser['full_name']) ?>!
           </strong>
           <p style="margin: 0.25rem 0 0; font-size: 0.88rem; color: #c2410c;">
             FASTFOOD thân gửi tặng bạn món quà sinh nhật đặc biệt theo hạng <strong><?= $userTier ?></strong> (Đã được chuyển vào Ví Voucher, HSD 7 ngày). Chúc bạn có một ngày sinh nhật thật ấm áp và ngon miệng!
           </p>
         </div>
       </div>
-      <button type="button" class="btn btn-primary" onclick="document.querySelector('.voucher-tab-btn[data-target=\'tab-wallet\']').click()" style="white-space:nowrap; padding:0.6rem 1.25rem; font-weight:750;">
-        Xem Quà Sinh Nhật 🎁
+      <button type="button" class="btn btn-primary" onclick="document.querySelector('.voucher-tab-btn[data-target=\'tab-wallet\']').click()" style="white-space:nowrap; padding:0.6rem 1.25rem; font-weight:750; display:inline-flex; align-items:center; gap:6px;">
+        <?= ffIcon('gift', 16) ?> Xem Quà Sinh Nhật
       </button>
     </div>
   <?php endif; ?>
@@ -210,17 +210,17 @@ require_once ROOT_PATH . '/includes/header.php';
                     </span>
                     <?php if ($reqTier !== 'ALL'): ?>
                       <span class="ticket-tier-badge">
-                        👑 Hạng <?= $reqTier ?>+
+                        <?= ffIcon('crown', 12) ?> Hạng <?= $reqTier ?>+
                       </span>
                     <?php endif; ?>
                     <?php if ($perUserLimit === 1): ?>
                       <span class="ticket-tier-badge" style="background:#f8fafc; color:#475569; border-color:#cbd5e1;">
-                        🔒 1 lần/tài khoản
+                        <?= ffIcon('lock', 12) ?> 1 lần/tài khoản
                       </span>
                     <?php endif; ?>
                     <?php if (($cp['applicable_scope'] ?? 'all') === 'specific' && !empty($cp['applicable_label'])): ?>
                       <span class="ticket-tier-badge" style="background:#eff6ff; color:#1d4ed8; border-color:#bfdbfe;">
-                        🍽️ <?= escapeHtml($cp['applicable_label']) ?>
+                        <?= ffIcon('utensils', 12) ?> <?= escapeHtml($cp['applicable_label']) ?>
                       </span>
                     <?php endif; ?>
                   </div>
@@ -238,14 +238,14 @@ require_once ROOT_PATH . '/includes/header.php';
 
               <div class="ticket-meta-info">
                 <div class="ticket-condition">
-                  <span>📌</span>
+                  <?= ffIcon('tag', 13) ?>
                   <span><?= $minOrder > 0 ? 'Đơn tối thiểu ' . number_format($minOrder, 0, ',', '.') . 'đ' : 'Áp dụng cho mọi đơn hàng' ?>
                   <?php if (!empty($cp['max_discount_amount']) && (float)$cp['max_discount_amount'] > 0): ?>
                     (Tối đa <?= number_format($cp['max_discount_amount'], 0, ',', '.') ?>đ)
                   <?php endif; ?></span>
                 </div>
                 <div class="ticket-expiry">
-                  <span>⏳</span>
+                  <?= ffIcon('clock', 13) ?>
                   <span>HSD: <?= $endDate ?></span>
                 </div>
 
@@ -265,11 +265,11 @@ require_once ROOT_PATH . '/includes/header.php';
                   <div class="ticket-code-row">
                     <?php if ($isHiddenCode): ?>
                       <span class="ticket-code-pill is-masked" aria-label="Mã voucher đã bị ẩn" title="Mã đã sử dụng không thể sao chép">
-                        🔒 <?= escapeHtml($displayCode) ?>
+                        <?= ffIcon('lock', 13) ?> <?= escapeHtml($displayCode) ?>
                       </span>
                     <?php else: ?>
                       <span class="ticket-code-pill" title="Mã voucher">
-                        🎟️ <?= escapeHtml($displayCode) ?>
+                        <?= ffIcon('ticket', 13) ?> <?= escapeHtml($displayCode) ?>
                       </span>
                     <?php endif; ?>
                   </div>
@@ -284,12 +284,12 @@ require_once ROOT_PATH . '/includes/header.php';
                 <?php else: ?>
                   <button type="button" class="ticket-btn-action ticket-btn-copy js-copy-voucher-code" 
                           data-code="<?= escapeHtml($cp['code']) ?>" title="Sao chép mã">
-                    📋 Sao chép
+                    <?= ffIcon('copy', 13) ?> Sao chép
                   </button>
 
                   <?php if (!$userId): ?>
                     <a href="<?= getUrl('login.php') ?>" class="ticket-btn-action ticket-btn-claim">
-                      🎁 Lưu mã
+                      <?= ffIcon('gift', 13) ?> Lưu mã
                     </a>
                   <?php elseif (!$tierEligible): ?>
                     <button type="button" class="ticket-btn-action ticket-btn-locked-tier" title="Cần đạt hạng <?= $reqTier ?> để lưu voucher này" disabled>
@@ -306,7 +306,7 @@ require_once ROOT_PATH . '/includes/header.php';
                   <?php else: ?>
                     <button type="button" class="ticket-btn-action ticket-btn-claim js-claim-voucher-btn" 
                             data-voucher-id="<?= (int)$cp['id'] ?>" data-code="<?= escapeHtml($cp['code']) ?>">
-                      🎁 Lưu mã
+                      <?= ffIcon('gift', 13) ?> Lưu mã
                     </button>
                   <?php endif; ?>
                 <?php endif; ?>
@@ -316,7 +316,7 @@ require_once ROOT_PATH . '/includes/header.php';
         <?php endforeach; ?>
       <?php else: ?>
         <div style="grid-column: 1 / -1; text-align:center; padding:3.5rem 2rem; background:#fff; border-radius:20px; border:1px dashed #fed7aa;">
-          <div style="font-size:3.5rem; margin-bottom:1rem;">🎟️</div>
+          <div style="width:68px; height:68px; border-radius:18px; background:#fff7ed; color:#ea580c; display:inline-flex; align-items:center; justify-content:center; margin-bottom:1rem;"><?= ffIcon('ticket', 32) ?></div>
           <h3 style="font-size:1.3rem; font-weight:800; color:#1e293b;">Hiện tại chưa có mã giảm giá công khai nào</h3>
           <p style="color:var(--text-muted);">Hãy quay lại sau để săn các mã ưu đãi độc quyền từ FASTFOOD nhé!</p>
         </div>
@@ -328,7 +328,7 @@ require_once ROOT_PATH . '/includes/header.php';
   <div id="tab-wallet" class="voucher-tab-pane" style="display:none;" role="tabpanel">
     <?php if (!$userId): ?>
       <div style="text-align:center; padding:3.5rem 1.5rem; background:#fff; border-radius:18px; border:1px solid #fed7aa; box-shadow:0 4px 15px rgba(0,0,0,0.03);">
-        <div style="font-size:3.5rem; margin-bottom:1rem;">🔐</div>
+        <div style="width:68px; height:68px; border-radius:18px; background:#fff7ed; color:#ea580c; display:inline-flex; align-items:center; justify-content:center; margin-bottom:1rem;"><?= ffIcon('lock', 30) ?></div>
         <h3 style="font-size:1.4rem; font-weight:800; color:#1e293b; margin-bottom:0.5rem;">Đăng Nhập Để Xem Ví Voucher</h3>
         <p style="color:var(--text-muted); max-width:480px; margin:0 auto 1.5rem;">
           Đăng nhập vào tài khoản FASTFOOD để quản lý các voucher đã lưu, mã quà tặng sinh nhật và voucher đổi từ điểm thưởng của bạn.
@@ -394,20 +394,20 @@ require_once ROOT_PATH . '/includes/header.php';
                   <div>
                     <div style="display:flex; align-items:center; gap:0.35rem; margin-bottom:0.35rem; flex-wrap:wrap;">
                       <?php if ($isBirthday): ?>
-                        <span style="font-size:0.68rem; font-weight:800; background:#fef3c7; color:#b45309; border:1px solid #fde68a; padding:0.14rem 0.45rem; border-radius:6px;">
-                          🎂 Quà Sinh Nhật
+                        <span style="font-size:0.68rem; font-weight:800; background:#fef3c7; color:#b45309; border:1px solid #fde68a; padding:0.14rem 0.45rem; border-radius:6px; display:inline-flex; align-items:center; gap:3px;">
+                          <?= ffIcon('cake', 12) ?> Quà Sinh Nhật
                         </span>
                       <?php endif; ?>
                       <?php if ($isTierUpgrade): ?>
                         <span class="ticket-tier-badge">
-                          👑 Quà Thăng Hạng
+                          <?= ffIcon('crown', 12) ?> Quà Thăng Hạng
                         </span>
                         <span class="ticket-tier-badge" style="background:#f8fafc; color:#475569; border-color:#cbd5e1;">
-                          🔒 1 lần/tài khoản
+                          <?= ffIcon('lock', 12) ?> 1 lần/tài khoản
                         </span>
                       <?php elseif (($cp['source'] ?? '') === 'loyalty'): ?>
-                        <span style="font-size:0.68rem; font-weight:800; background:#fff7ed; color:#ea580c; border:1px solid #fed7aa; padding:0.14rem 0.45rem; border-radius:6px;">
-                          🪙 Đổi Điểm
+                        <span style="font-size:0.68rem; font-weight:800; background:#fff7ed; color:#ea580c; border:1px solid #fed7aa; padding:0.14rem 0.45rem; border-radius:6px; display:inline-flex; align-items:center; gap:3px;">
+                          <?= ffIcon('coin', 12) ?> Đổi Điểm
                         </span>
                       <?php endif; ?>
                       <span class="ticket-type-tag <?= escapeHtml($vType) ?>">
@@ -415,7 +415,7 @@ require_once ROOT_PATH . '/includes/header.php';
                       </span>
                       <?php if (($cp['applicable_scope'] ?? 'all') === 'specific' && !empty($cp['applicable_label'])): ?>
                         <span class="ticket-tier-badge" style="background:#eff6ff; color:#1d4ed8; border-color:#bfdbfe;">
-                          🍽️ <?= escapeHtml($cp['applicable_label']) ?>
+                          <?= ffIcon('utensils', 12) ?> <?= escapeHtml($cp['applicable_label']) ?>
                         </span>
                       <?php endif; ?>
                     </div>
@@ -433,11 +433,11 @@ require_once ROOT_PATH . '/includes/header.php';
 
                 <div class="ticket-meta-info">
                   <div class="ticket-condition">
-                    <span>📌</span>
+                    <?= ffIcon('tag', 13) ?>
                     <span><?= $minOrder > 0 ? 'Đơn tối thiểu ' . number_format($minOrder, 0, ',', '.') . 'đ' : 'Áp dụng cho mọi đơn hàng' ?></span>
                   </div>
                   <div class="ticket-expiry">
-                    <span>⏳</span>
+                    <?= ffIcon('clock', 13) ?>
                     <span>HSD: <?= $endDate ?></span>
                   </div>
 
@@ -445,11 +445,11 @@ require_once ROOT_PATH . '/includes/header.php';
                     <div class="ticket-code-row">
                       <?php if ($isWalletHidden): ?>
                         <span class="ticket-code-pill is-masked" aria-label="Mã voucher đã bị ẩn">
-                          🔒 <?= escapeHtml($walletDisplayCode) ?>
+                          <?= ffIcon('lock', 13) ?> <?= escapeHtml($walletDisplayCode) ?>
                         </span>
                       <?php else: ?>
                         <span class="ticket-code-pill">
-                          🎟️ <?= escapeHtml($walletDisplayCode) ?>
+                          <?= ffIcon('ticket', 13) ?> <?= escapeHtml($walletDisplayCode) ?>
                         </span>
                       <?php endif; ?>
                     </div>
@@ -468,7 +468,7 @@ require_once ROOT_PATH . '/includes/header.php';
                   <?php else: ?>
                     <button type="button" class="ticket-btn-action ticket-btn-copy js-copy-voucher-code" 
                             data-code="<?= escapeHtml($cp['code']) ?>" title="Sao chép mã">
-                      📋 Sao chép
+                      <?= ffIcon('copy', 13) ?> Sao chép
                     </button>
                     <a href="<?= getUrl('cart.php') ?>" class="ticket-btn-action ticket-btn-use">
                       Dùng ngay →
@@ -480,11 +480,11 @@ require_once ROOT_PATH . '/includes/header.php';
           <?php endforeach; ?>
         <?php else: ?>
           <div style="grid-column: 1 / -1; text-align:center; padding:3.5rem 2rem; background:#fff; border-radius:20px; border:1px dashed #fed7aa;">
-            <div style="font-size:3.5rem; margin-bottom:1rem;">📭</div>
+            <div style="width:68px; height:68px; border-radius:18px; background:#fff7ed; color:#ea580c; display:inline-flex; align-items:center; justify-content:center; margin-bottom:1rem;"><?= ffIcon('ticket', 32) ?></div>
             <h3 style="font-size:1.3rem; font-weight:800; color:#1e293b;">Ví voucher của bạn đang trống</h3>
             <p style="color:var(--text-muted); margin-bottom:1.5rem;">Hãy qua tab "Săn Voucher Hot" để lưu các mã ưu đãi hấp dẫn vào ví nhé!</p>
-            <button type="button" class="btn btn-primary" onclick="document.querySelector('.voucher-tab-btn[data-target=\'tab-hunt\']').click()" style="padding:0.75rem 1.75rem; font-weight:750; border-radius:12px;">
-              🎁 Khám Phá Sàn Voucher
+            <button type="button" class="btn btn-primary" onclick="document.querySelector('.voucher-tab-btn[data-target=\'tab-hunt\']').click()" style="padding:0.75rem 1.75rem; font-weight:750; border-radius:12px; display:inline-flex; align-items:center; gap:6px;">
+              <?= ffIcon('gift', 16) ?> Khám Phá Sàn Voucher
             </button>
           </div>
         <?php endif; ?>
@@ -496,7 +496,7 @@ require_once ROOT_PATH . '/includes/header.php';
   <div id="tab-loyalty" class="voucher-tab-pane" style="display:none;" role="tabpanel">
     <div class="loyalty-exchange-banner">
       <div class="loyalty-exchange-banner-text">
-        <h3>🪙 Đổi Điểm Thưởng Lấy Mã Giảm Giá</h3>
+        <h3 style="display:flex; align-items:center; gap:8px;"><?= ffIcon('coin', 20) ?> Đổi Điểm Thưởng Lấy Mã Giảm Giá</h3>
         <p>Sử dụng điểm tích lũy từ các đơn hàng đã đặt để đổi thành mã ưu đãi (tự động lưu vào Ví Voucher của bạn).</p>
       </div>
       <div class="loyalty-exchange-balance-chip">
@@ -517,7 +517,7 @@ require_once ROOT_PATH . '/includes/header.php';
         ?>
           <div class="loyalty-package-card <?= $canExchange ? 'is-ready' : '' ?>" data-pkg-id="<?= (int)$pkg['id'] ?>" data-pkg-cost="<?= $cost ?>" data-pkg-name="<?= escapeHtml($pkgName) ?>">
             <div class="loyalty-pkg-header">
-              <span class="loyalty-coin-badge">🪙 Cần <?= number_format($cost) ?> điểm</span>
+              <span class="loyalty-coin-badge"><?= ffIcon('coin', 14) ?> Cần <?= number_format($cost) ?> điểm</span>
               <span class="loyalty-pkg-status-tag <?= $canExchange ? 'ready' : '' ?>">
                 <?= $canExchange ? '✓ Đủ điểm đổi' : 'Ưu đãi đơn hàng' ?>
               </span>
@@ -528,17 +528,17 @@ require_once ROOT_PATH . '/includes/header.php';
 
               <ul class="loyalty-pkg-info-list">
                 <li>
-                  <span>🎁</span>
+                  <span style="display:inline-flex;color:#ea580c;"><?= ffIcon('gift', 14) ?></span>
                   <span><?= escapeHtml($pkg['description'] ?? 'Áp dụng giảm trực tiếp khi thanh toán') ?></span>
                 </li>
                 <?php if ($minOrderPkg > 0): ?>
                   <li>
-                    <span>📌</span>
+                    <span style="display:inline-flex;color:#64748b;"><?= ffIcon('tag', 14) ?></span>
                     <span>Điều kiện: Đơn hàng từ <?= number_format($minOrderPkg, 0, ',', '.') ?>đ</span>
                   </li>
                 <?php endif; ?>
                 <li>
-                  <span>⏳</span>
+                  <span style="display:inline-flex;color:#64748b;"><?= ffIcon('clock', 14) ?></span>
                   <span>Lưu ngay vào Ví Voucher sau khi đổi thành công</span>
                 </li>
               </ul>
@@ -565,8 +565,9 @@ require_once ROOT_PATH . '/includes/header.php';
                 <button type="button" class="loyalty-pkg-btn loyalty-pkg-btn-exchange js-exchange-voucher-btn" 
                         data-pkg-id="<?= (int)$pkg['id'] ?>" 
                         data-cost="<?= $cost ?>"
-                        data-name="<?= escapeHtml($pkgName) ?>">
-                  🪙 Đổi Ngay (-<?= number_format($cost) ?> điểm)
+                        data-name="<?= escapeHtml($pkgName) ?>"
+                        style="display:inline-flex;align-items:center;justify-content:center;gap:6px;">
+                  <?= ffIcon('coin', 15) ?><span>Đổi Ngay (-<?= number_format($cost) ?> điểm)</span>
                 </button>
               <?php else: ?>
                 <button type="button" class="loyalty-pkg-btn loyalty-pkg-btn-disabled" disabled>
@@ -644,8 +645,8 @@ document.addEventListener('DOMContentLoaded', function() {
     activateTab(hash);
   }
 
-  // Helper: Toast thông báo xịn xò
-  function showVoucherToast(msg, icon = '🎉') {
+  // Helper: Toast thông báo
+  function showVoucherToast(msg, iconName = 'check') {
     let container = document.getElementById('voucher-toast-container');
     if (!container) {
       container = document.createElement('div');
@@ -654,7 +655,8 @@ document.addEventListener('DOMContentLoaded', function() {
     }
     const toast = document.createElement('div');
     toast.className = 'voucher-toast';
-    toast.innerHTML = `<span style="font-size:1.25rem;">${icon}</span> <span>${escapeHtml(msg)}</span>`;
+    const icHtml = (typeof window.ffIcon === 'function') ? window.ffIcon(iconName, 18) : '';
+    toast.innerHTML = `<span style="display:inline-flex;align-items:center;">${icHtml}</span> <span>${escapeHtml(msg)}</span>`;
     container.appendChild(toast);
     setTimeout(() => {
       toast.style.opacity = '0';
@@ -732,11 +734,13 @@ document.addEventListener('DOMContentLoaded', function() {
 
   function renderCodeRowHtml(cp, isHidden) {
     const codeText = escapeHtml(cp.display_code || cp.code || '');
+    const lockIc = window.ffIcon ? window.ffIcon('lock', 13) : '';
+    const tickIc = window.ffIcon ? window.ffIcon('ticket', 13) : '';
     return `
       <div class="ticket-code-row">
         ${isHidden
-          ? `<span class="ticket-code-pill is-masked" aria-label="Mã voucher đã bị ẩn" title="Mã đã sử dụng không thể sao chép">🔒 ${codeText}</span>`
-          : `<span class="ticket-code-pill" title="Mã voucher">🎟️ ${codeText}</span>`
+          ? `<span class="ticket-code-pill is-masked" aria-label="Mã voucher đã bị ẩn" title="Mã đã sử dụng không thể sao chép">${lockIc} ${codeText}</span>`
+          : `<span class="ticket-code-pill" title="Mã voucher">${tickIc} ${codeText}</span>`
         }
       </div>
     `;
@@ -784,12 +788,12 @@ document.addEventListener('DOMContentLoaded', function() {
       const copyBtnHtml = `
         <button type="button" class="ticket-btn-action ticket-btn-copy js-copy-voucher-code"
                 data-code="${escapeHtml(displayCode)}" title="Sao chép mã">
-          📋 Sao chép
+          ${window.ffIcon ? window.ffIcon('copy', 13) : ''} Sao chép
         </button>
       `;
       let mainBtnHtml = '';
       if (!IS_LOGGED_IN) {
-        mainBtnHtml = `<a href="${LOGIN_URL}" class="ticket-btn-action ticket-btn-claim">🎁 Lưu mã</a>`;
+        mainBtnHtml = `<a href="${LOGIN_URL}" class="ticket-btn-action ticket-btn-claim">${window.ffIcon ? window.ffIcon('gift', 13) : ''} Lưu mã</a>`;
       } else if (!tierEligible) {
         mainBtnHtml = `<button type="button" class="ticket-btn-action ticket-btn-locked-tier" title="Cần đạt hạng ${escapeHtml(reqTier)} để lưu voucher này" disabled>Cần Hạng ${escapeHtml(reqTier)}</button>`;
       } else if (!isAvailable) {
@@ -797,7 +801,7 @@ document.addEventListener('DOMContentLoaded', function() {
       } else if (isClaimed) {
         mainBtnHtml = `<a href="${CART_URL}" class="ticket-btn-action ticket-btn-use">Dùng ngay →</a>`;
       } else {
-        mainBtnHtml = `<button type="button" class="ticket-btn-action ticket-btn-claim js-claim-voucher-btn" data-voucher-id="${Number(cp.id)}" data-code="${escapeHtml(displayCode)}">🎁 Lưu mã</button>`;
+        mainBtnHtml = `<button type="button" class="ticket-btn-action ticket-btn-claim js-claim-voucher-btn" data-voucher-id="${Number(cp.id)}" data-code="${escapeHtml(displayCode)}">${window.ffIcon ? window.ffIcon('gift', 13) : ''} Lưu mã</button>`;
       }
       actionStripHtml = copyBtnHtml + mainBtnHtml;
     }
@@ -828,17 +832,17 @@ document.addEventListener('DOMContentLoaded', function() {
             <div>
               <div style="display:flex; align-items:center; gap:0.35rem; margin-bottom:0.35rem; flex-wrap:wrap;">
                 <span class="ticket-type-tag ${escapeHtml(vType)}">${escapeHtml(typeBadge)}</span>
-                ${reqTier !== 'ALL' ? `<span class="ticket-tier-badge">👑 Hạng ${escapeHtml(reqTier)}+</span>` : ''}
-                ${perUserLimit === 1 ? '<span class="ticket-tier-badge" style="background:#f8fafc; color:#475569; border-color:#cbd5e1;">🔒 1 lần/tài khoản</span>' : ''}
-                ${cp.applicable_scope === 'specific' && cp.applicable_label ? `<span class="ticket-tier-badge" style="background:#eff6ff; color:#1d4ed8; border-color:#bfdbfe;">🍽️ ${escapeHtml(cp.applicable_label)}</span>` : ''}
+                ${reqTier !== 'ALL' ? `<span class="ticket-tier-badge">${window.ffIcon ? window.ffIcon('crown', 12) : ''} Hạng ${escapeHtml(reqTier)}+</span>` : ''}
+                ${perUserLimit === 1 ? `<span class="ticket-tier-badge" style="background:#f8fafc; color:#475569; border-color:#cbd5e1;">${window.ffIcon ? window.ffIcon('lock', 12) : ''} 1 lần/tài khoản</span>` : ''}
+                ${cp.applicable_scope === 'specific' && cp.applicable_label ? `<span class="ticket-tier-badge" style="background:#eff6ff; color:#1d4ed8; border-color:#bfdbfe;">${window.ffIcon ? window.ffIcon('utensils', 12) : ''} ${escapeHtml(cp.applicable_label)}</span>` : ''}
               </div>
               <h3 class="ticket-title" title="${escapeHtml(title)}">${escapeHtml(title)}</h3>
             </div>
             ${statusPill}
           </div>
           <div class="ticket-meta-info">
-            <div class="ticket-condition"><span>📌</span><span>${condLine}</span></div>
-            <div class="ticket-expiry"><span>⏳</span><span>HSD: ${escapeHtml(endDate)}</span></div>
+            <div class="ticket-condition"><span>${window.ffIcon ? window.ffIcon('tag', 13) : ''}</span><span>${condLine}</span></div>
+            <div class="ticket-expiry"><span>${window.ffIcon ? window.ffIcon('clock', 13) : ''}</span><span>HSD: ${escapeHtml(endDate)}</span></div>
             <div class="ticket-bottom-stack">
               ${quotaHtml}
               ${renderCodeRowHtml(cp, isUsed)}
@@ -876,7 +880,7 @@ document.addEventListener('DOMContentLoaded', function() {
       actionStripHtml = `
         <button type="button" class="ticket-btn-action ticket-btn-copy js-copy-voucher-code"
                 data-code="${escapeHtml(displayCode)}" title="Sao chép mã">
-          📋 Sao chép
+          ${window.ffIcon ? window.ffIcon('copy', 13) : ''} Sao chép
         </button>
         <a href="${CART_URL}" class="ticket-btn-action ticket-btn-use">Dùng ngay →</a>
       `;
@@ -892,18 +896,18 @@ document.addEventListener('DOMContentLoaded', function() {
           <div class="ticket-header-row">
             <div>
               <div style="display:flex; align-items:center; gap:0.35rem; margin-bottom:0.35rem; flex-wrap:wrap;">
-                ${isBirthday ? '<span style="font-size:0.68rem; font-weight:800; background:#fef3c7; color:#b45309; border:1px solid #fde68a; padding:0.14rem 0.45rem; border-radius:6px;">🎂 Quà Sinh Nhật</span>' : ''}
-                ${cp.is_tier_upgrade ? '<span class="ticket-tier-badge">👑 Quà Thăng Hạng</span><span class="ticket-tier-badge" style="background:#f8fafc; color:#475569; border-color:#cbd5e1;">🔒 1 lần/tài khoản</span>' : (cp.source === 'loyalty' ? '<span style="font-size:0.68rem; font-weight:800; background:#fff7ed; color:#ea580c; border:1px solid #fed7aa; padding:0.14rem 0.45rem; border-radius:6px;">🪙 Đổi Điểm</span>' : '')}
+                ${isBirthday ? `<span style="font-size:0.68rem; font-weight:800; background:#fef3c7; color:#b45309; border:1px solid #fde68a; padding:0.14rem 0.45rem; border-radius:6px; display:inline-flex; align-items:center; gap:3px;">${window.ffIcon ? window.ffIcon('cake', 12) : ''} Quà Sinh Nhật</span>` : ''}
+                ${cp.is_tier_upgrade ? `<span class="ticket-tier-badge">${window.ffIcon ? window.ffIcon('crown', 12) : ''} Quà Thăng Hạng</span><span class="ticket-tier-badge" style="background:#f8fafc; color:#475569; border-color:#cbd5e1;">${window.ffIcon ? window.ffIcon('lock', 12) : ''} 1 lần/tài khoản</span>` : (cp.source === 'loyalty' ? `<span style="font-size:0.68rem; font-weight:800; background:#fff7ed; color:#ea580c; border:1px solid #fed7aa; padding:0.14rem 0.45rem; border-radius:6px; display:inline-flex; align-items:center; gap:3px;">${window.ffIcon ? window.ffIcon('coin', 12) : ''} Đổi Điểm</span>` : '')}
                 <span class="ticket-type-tag ${escapeHtml(vType)}">${escapeHtml(typeBadge)}</span>
-                ${cp.applicable_scope === 'specific' && cp.applicable_label ? `<span class="ticket-tier-badge" style="background:#eff6ff; color:#1d4ed8; border-color:#bfdbfe;">🍽️ ${escapeHtml(cp.applicable_label)}</span>` : ''}
+                ${cp.applicable_scope === 'specific' && cp.applicable_label ? `<span class="ticket-tier-badge" style="background:#eff6ff; color:#1d4ed8; border-color:#bfdbfe;">${window.ffIcon ? window.ffIcon('utensils', 12) : ''} ${escapeHtml(cp.applicable_label)}</span>` : ''}
               </div>
               <h3 class="ticket-title" title="${escapeHtml(title)}">${escapeHtml(title)}</h3>
             </div>
             ${statusPill}
           </div>
           <div class="ticket-meta-info">
-            <div class="ticket-condition"><span>📌</span><span>${minOrder > 0 ? 'Đơn tối thiểu ' + formatVnd(minOrder) : 'Áp dụng cho mọi đơn hàng'}</span></div>
-            <div class="ticket-expiry"><span>⏳</span><span>HSD: ${escapeHtml(endDate)}</span></div>
+            <div class="ticket-condition"><span>${window.ffIcon ? window.ffIcon('tag', 13) : ''}</span><span>${minOrder > 0 ? 'Đơn tối thiểu ' + formatVnd(minOrder) : 'Áp dụng cho mọi đơn hàng'}</span></div>
+            <div class="ticket-expiry"><span>${window.ffIcon ? window.ffIcon('clock', 13) : ''}</span><span>HSD: ${escapeHtml(endDate)}</span></div>
             <div class="ticket-bottom-stack">${renderCodeRowHtml(cp, isHidden)}</div>
           </div>
           <div class="ticket-actions-strip">${actionStripHtml}</div>
@@ -952,7 +956,7 @@ document.addEventListener('DOMContentLoaded', function() {
       const footerEl = card.querySelector('.loyalty-pkg-footer');
       if (footerEl) {
         if (canExchange) {
-          footerEl.innerHTML = `<button type="button" class="loyalty-pkg-btn loyalty-pkg-btn-exchange js-exchange-voucher-btn" data-pkg-id="${pkgId}" data-cost="${cost}" data-name="${escapeHtml(pkgName)}">🪙 Đổi Ngay (-${cost.toLocaleString('vi-VN')} điểm)</button>`;
+          footerEl.innerHTML = `<button type="button" class="loyalty-pkg-btn loyalty-pkg-btn-exchange js-exchange-voucher-btn" data-pkg-id="${pkgId}" data-cost="${cost}" data-name="${escapeHtml(pkgName)}" style="display:inline-flex;align-items:center;justify-content:center;gap:6px;">${window.ffIcon ? window.ffIcon('coin', 15) : ''}<span>Đổi Ngay (-${cost.toLocaleString('vi-VN')} điểm)</span></button>`;
         } else {
           footerEl.innerHTML = `<button type="button" class="loyalty-pkg-btn loyalty-pkg-btn-disabled" disabled>Cần thêm ${missingPts.toLocaleString('vi-VN')} điểm để đổi</button>`;
         }
@@ -982,7 +986,7 @@ document.addEventListener('DOMContentLoaded', function() {
       if (huntGrid) {
         huntGrid.innerHTML = state.public_vouchers.length
           ? state.public_vouchers.map(renderPublicVoucherCardHtml).join('')
-          : '<div style="grid-column: 1 / -1; text-align:center; padding:3.5rem 2rem; background:#fff; border-radius:20px; border:1px dashed #fed7aa;"><div style="font-size:3.5rem; margin-bottom:1rem;">🎟️</div><h3 style="font-size:1.3rem; font-weight:800; color:#1e293b;">Hiện tại chưa có mã giảm giá công khai nào</h3><p style="color:var(--text-muted);">Hãy quay lại sau để săn các mã ưu đãi độc quyền từ FASTFOOD nhé!</p></div>';
+          : `<div style="grid-column: 1 / -1; text-align:center; padding:3.5rem 2rem; background:#fff; border-radius:20px; border:1px dashed #fed7aa;"><div style="margin-bottom:1rem;color:#ea580c;display:inline-flex;">${window.ffIcon ? window.ffIcon('ticket', 44) : ''}</div><h3 style="font-size:1.3rem; font-weight:800; color:#1e293b;">Hiện tại chưa có mã giảm giá công khai nào</h3><p style="color:var(--text-muted);">Hãy quay lại sau để săn các mã ưu đãi độc quyền từ FASTFOOD nhé!</p></div>`;
         filterHuntCards();
       }
     }
@@ -994,7 +998,7 @@ document.addEventListener('DOMContentLoaded', function() {
       if (walletGrid) {
         walletGrid.innerHTML = state.wallet_vouchers.length
           ? state.wallet_vouchers.map(renderWalletVoucherCardHtml).join('')
-          : '<div style="grid-column: 1 / -1; text-align:center; padding:3.5rem 2rem; background:#fff; border-radius:20px; border:1px dashed #fed7aa;"><div style="font-size:3.5rem; margin-bottom:1rem;">📭</div><h3 style="font-size:1.3rem; font-weight:800; color:#1e293b;">Ví voucher của bạn đang trống</h3><p style="color:var(--text-muted); margin-bottom:1.5rem;">Hãy qua tab "Săn Voucher Hot" để lưu các mã ưu đãi hấp dẫn vào ví nhé!</p><button type="button" class="btn btn-primary" onclick="document.querySelector(\'.voucher-tab-btn[data-target=\\\'tab-hunt\\\']\').click()" style="padding:0.75rem 1.75rem; font-weight:750; border-radius:12px;">🎁 Khám Phá Sàn Voucher</button></div>';
+          : `<div style="grid-column: 1 / -1; text-align:center; padding:3.5rem 2rem; background:#fff; border-radius:20px; border:1px dashed #fed7aa;"><div style="margin-bottom:1rem;color:#94a3b8;display:inline-flex;">${window.ffIcon ? window.ffIcon('inbox', 44) : ''}</div><h3 style="font-size:1.3rem; font-weight:800; color:#1e293b;">Ví voucher của bạn đang trống</h3><p style="color:var(--text-muted); margin-bottom:1.5rem;">Hãy qua tab "Săn Voucher Hot" để lưu các mã ưu đãi hấp dẫn vào ví nhé!</p><button type="button" class="btn btn-primary" onclick="document.querySelector(\'.voucher-tab-btn[data-target=\\\'tab-hunt\\\']\').click()" style="padding:0.75rem 1.75rem; font-weight:750; border-radius:12px; display:inline-flex; align-items:center; gap:6px;">${window.ffIcon ? window.ffIcon('gift', 16) : ''}<span>Khám Phá Sàn Voucher</span></button></div>`;
         filterWalletCards();
       }
     }
@@ -1046,7 +1050,7 @@ document.addEventListener('DOMContentLoaded', function() {
         copyBtn.innerHTML = '✓ Đã chép';
         copyBtn.style.color = '#16a34a';
         copyBtn.style.borderColor = '#16a34a';
-        showVoucherToast(`Đã sao chép mã ${code} vào bộ nhớ tạm!`, '📋');
+        showVoucherToast(`Đã sao chép mã ${code} vào bộ nhớ tạm!`, 'copy');
         setTimeout(() => {
           copyBtn.innerHTML = originalText;
           copyBtn.style.color = '';
@@ -1078,16 +1082,16 @@ document.addEventListener('DOMContentLoaded', function() {
         if (data.success) {
           applyVoucherStateSnapshot(data.data);
           broadcastVoucherSync();
-          showVoucherToast(data.message || `Đã lưu voucher ${code} vào Ví Voucher của bạn!`, '🎉');
+          showVoucherToast(data.message || `Đã lưu voucher ${code} vào Ví Voucher của bạn!`, 'check');
         } else {
-          showVoucherToast(data.message || data.error || 'Không thể lưu voucher.', '⚠️');
+          showVoucherToast(data.message || data.error || 'Không thể lưu voucher.', 'alert');
           claimBtn.disabled = false;
-          claimBtn.innerHTML = '🎁 Lưu mã';
+          claimBtn.innerHTML = `${window.ffIcon ? window.ffIcon('gift', 13) : ''} Lưu mã`;
         }
       } catch (err) {
-        showVoucherToast('Lỗi kết nối máy chủ: ' + err.message, '⚠️');
+        showVoucherToast('Lỗi kết nối máy chủ: ' + err.message, 'alert');
         claimBtn.disabled = false;
-        claimBtn.innerHTML = '🎁 Lưu mã';
+        claimBtn.innerHTML = `${window.ffIcon ? window.ffIcon('gift', 13) : ''} Lưu mã`;
       }
       return;
     }
@@ -1115,16 +1119,16 @@ document.addEventListener('DOMContentLoaded', function() {
         if (data.success) {
           await window.syncVouchersLiveState();
           broadcastVoucherSync();
-          showVoucherToast(`🎉 Đổi thành công mã ${data.data?.coupon_code || ''}! Đã tự động lưu vào Ví Voucher của bạn.`, '🎟️');
+          showVoucherToast(`Đổi thành công mã ${data.data?.coupon_code || ''}! Đã tự động lưu vào Ví Voucher của bạn.`, 'ticket');
         } else {
-          showVoucherToast(data.message || data.error || 'Đổi voucher thất bại.', '⚠️');
+          showVoucherToast(data.message || data.error || 'Đổi voucher thất bại.', 'alert');
           exchBtn.disabled = false;
-          exchBtn.textContent = `🪙 Đổi Ngay (-${Number(cost).toLocaleString('vi-VN')} điểm)`;
+          exchBtn.innerHTML = `${window.ffIcon ? window.ffIcon('coin', 15) : ''}<span>Đổi Ngay (-${Number(cost).toLocaleString('vi-VN')} điểm)</span>`;
         }
       } catch (err) {
-        showVoucherToast('Lỗi kết nối máy chủ: ' + err.message, '⚠️');
+        showVoucherToast('Lỗi kết nối máy chủ: ' + err.message, 'alert');
         exchBtn.disabled = false;
-        exchBtn.textContent = `🪙 Đổi Ngay (-${Number(cost).toLocaleString('vi-VN')} điểm)`;
+        exchBtn.innerHTML = `${window.ffIcon ? window.ffIcon('coin', 15) : ''}<span>Đổi Ngay (-${Number(cost).toLocaleString('vi-VN')} điểm)</span>`;
       }
     }
   });

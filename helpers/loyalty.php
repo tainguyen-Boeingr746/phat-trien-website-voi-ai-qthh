@@ -995,3 +995,44 @@ function adminUpdateMemberLoyalty(int $userId, array $input): array {
         return ['success' => false, 'status' => 500, 'error' => 'Lỗi cập nhật thành viên: ' . $e->getMessage()];
     }
 }
+
+/**
+ * Render vector emblem SVG gọn gàng theo từng hạng thành viên (thay cho emoji mặc định).
+ */
+function renderTierIconSvg(string $tierCode, int $size = 24, bool $monochrome = false): string {
+    $code = strtoupper(trim($tierCode));
+    $s = max(12, $size);
+
+    $palettes = [
+        'BRONZE'  => ['stroke' => '#b45309', 'fill' => '#d97706'],
+        'SILVER'  => ['stroke' => '#475569', 'fill' => '#94a3b8'],
+        'GOLD'    => ['stroke' => '#b45309', 'fill' => '#f59e0b'],
+        'DIAMOND' => ['stroke' => '#0284c7', 'fill' => '#06b6d4'],
+    ];
+    $pal = $palettes[$code] ?? $palettes['BRONZE'];
+    $stroke = $monochrome ? 'currentColor' : $pal['stroke'];
+    $fill = $monochrome ? 'currentColor' : $pal['fill'];
+    $fillOpacity = $monochrome ? '0.16' : '0.14';
+
+    switch ($code) {
+        case 'DIAMOND':
+            $inner = '<polygon points="6 3 18 3 22 9 12 21 2 9" fill="' . $fill . '" fill-opacity="' . $fillOpacity . '" stroke="' . $stroke . '" stroke-width="1.8" stroke-linejoin="round"/>'
+                   . '<path d="M2 9h20M8 3l-2 6 6 12 6-12-2-6" fill="none" stroke="' . $stroke . '" stroke-width="1.5" stroke-linejoin="round"/>';
+            break;
+        case 'GOLD':
+            $inner = '<path d="M3 17l1.5-9 5 4.2L12 5l2.5 7.2 5-4.2L21 17H3z" fill="' . $fill . '" fill-opacity="' . $fillOpacity . '" stroke="' . $stroke . '" stroke-width="1.8" stroke-linejoin="round"/>'
+                   . '<line x1="4" y1="20" x2="20" y2="20" stroke="' . $stroke . '" stroke-width="1.8" stroke-linecap="round"/>';
+            break;
+        case 'SILVER':
+            $inner = '<polygon points="12 2.5 20 7 20 17 12 21.5 4 17 4 7" fill="' . $fill . '" fill-opacity="' . $fillOpacity . '" stroke="' . $stroke . '" stroke-width="1.8" stroke-linejoin="round"/>'
+                   . '<path d="M8.5 13.5L12 10l3.5 3.5M8.5 10L12 6.5 15.5 10" fill="none" stroke="' . $stroke . '" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>';
+            break;
+        case 'BRONZE':
+        default:
+            $inner = '<path d="M12 2.5l7.5 3v6.2c0 4.8-3.2 8.7-7.5 9.8-4.3-1.1-7.5-5-7.5-9.8V5.5L12 2.5z" fill="' . $fill . '" fill-opacity="' . $fillOpacity . '" stroke="' . $stroke . '" stroke-width="1.8" stroke-linejoin="round"/>'
+                   . '<path d="M9 12.2l3-2.7 3 2.7" fill="none" stroke="' . $stroke . '" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>';
+            break;
+    }
+
+    return '<svg width="' . $s . '" height="' . $s . '" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="display:block;flex-shrink:0;">' . $inner . '</svg>';
+}

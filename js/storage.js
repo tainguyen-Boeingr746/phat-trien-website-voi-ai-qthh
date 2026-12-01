@@ -188,6 +188,10 @@ const FavoritesManager = {
       badge.textContent = count;
       badge.style.display = count > 0 ? 'flex' : 'none';
     }
+    const favBtn = document.querySelector('.favorite-nav-btn');
+    if (favBtn) {
+      favBtn.classList.toggle('is-liked', count > 0);
+    }
   },
 
   syncButtons() {
@@ -201,12 +205,10 @@ const FavoritesManager = {
           btn.dataset.id = id;
         }
       }
-      if (id && ids.includes(Number(id))) {
-        btn.classList.add('is-liked');
-        btn.textContent = '♥';
-      } else {
-        btn.classList.remove('is-liked');
-        btn.textContent = '♡';
+      const liked = Boolean(id && ids.includes(Number(id)));
+      btn.classList.toggle('is-liked', liked);
+      if (!btn.querySelector('svg')) {
+        btn.textContent = liked ? '♥' : '♡';
       }
     });
     this.updateBadge();

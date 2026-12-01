@@ -965,6 +965,34 @@
   box-shadow: 0 2px 8px rgba(242, 138, 36, 0.12);
 }
 
+.tab-nav-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  line-height: 0;
+  opacity: 0.85;
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+.profile-tab-btn:hover .tab-nav-icon,
+.profile-tab-btn.active .tab-nav-icon {
+  opacity: 1;
+}
+
+.section-title-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: #fff7ed;
+  border: 1px solid #fed7aa;
+  color: #ea580c;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
 .profile-tab-pane {
   display: none;
 }
@@ -1052,9 +1080,57 @@
 }
 
 .privilege-icon {
-  font-size: 2.4rem;
-  margin-bottom: 0.5rem;
-  line-height: 1;
+  width: 54px;
+  height: 54px;
+  margin: 0 auto 0.75rem;
+  border-radius: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.privilege-card:hover .privilege-icon {
+  transform: translateY(-2px) scale(1.04);
+}
+
+.privilege-icon.tier-emblem-bronze {
+  background: linear-gradient(145deg, #fff7ed 0%, #ffedd5 100%);
+  border-color: #fed7aa;
+  box-shadow: 0 6px 14px rgba(180, 83, 9, 0.1);
+}
+
+.privilege-icon.tier-emblem-silver {
+  background: linear-gradient(145deg, #f8fafc 0%, #f1f5f9 100%);
+  border-color: #cbd5e1;
+  box-shadow: 0 6px 14px rgba(71, 85, 105, 0.1);
+}
+
+.privilege-icon.tier-emblem-gold {
+  background: linear-gradient(145deg, #fefce8 0%, #fef3c7 100%);
+  border-color: #fde68a;
+  box-shadow: 0 6px 14px rgba(217, 119, 6, 0.14);
+}
+
+.privilege-icon.tier-emblem-diamond {
+  background: linear-gradient(145deg, #ecfeff 0%, #e0f2fe 100%);
+  border-color: #a5f3fc;
+  box-shadow: 0 6px 16px rgba(6, 182, 212, 0.16);
+}
+
+.vip-tier-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 0;
+}
+
+.stat-item-val.has-tier-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .privilege-name {

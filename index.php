@@ -16,8 +16,8 @@ $bsConfig = $bsContent ? json_decode($bsContent, true) : null;
 if (!$bsConfig) {
     $bsConfig = [
         'title'         => 'Món Ăn Bán Chạy Nhất (Best Sellers)',
-        'subtitle'      => 'Được khách hàng đặt nhiều nhất trong tuần qua - Ưu đãi giờ vàng giới hạn!',
-        'badge'         => '🔥 GIỜ VÀNG BEST SELLER',
+        'subtitle'      => 'Được khách hàng đặt nhiều nhất trong ngày - Ưu đãi giờ vàng giới hạn!',
+        'badge'         => 'GIỜ VÀNG BEST SELLER',
         'timer_enabled' => 1,
         'end_time'      => date('Y-m-d H:i:s', strtotime('+1 hour')),
         'discount_text' => 'Ưu đãi có hạn',
@@ -95,7 +95,7 @@ if (empty($banners)) {
             'id' => 'banner-1',
             'title' => 'Burger Bò Nướng Phô Mai',
             'subtitle' => 'Burger King Station • Nóng hổi giao 15 phút',
-            'badge' => '🔥 ƯU ĐÃI GIẢM 50%',
+            'badge' => 'ƯU ĐÃI GIẢM 50%',
             'image' => 'https://images.unsplash.com/photo-1550547660-d9450f859349?w=1600&auto=format&fit=crop&q=85',
             'fallback_image' => 'assets/images/foods/bo-xao.jpg',
             'link' => 'foods.php?search=Burger'
@@ -104,7 +104,7 @@ if (empty($banners)) {
             'id' => 'banner-2',
             'title' => 'Pizza Hải Sản Pesto Ý',
             'subtitle' => 'Pizza Hut Italia • Phô mai kéo sợi thơm lừng',
-            'badge' => '🍕 MUA 1 TẶNG 1 HÔM NAY',
+            'badge' => 'MUA 1 TẶNG 1 HÔM NAY',
             'image' => 'https://images.unsplash.com/photo-1513104890138-7c749659a591?w=1600&auto=format&fit=crop&q=85',
             'fallback_image' => 'assets/images/foods/calzone-pizza.jpg',
             'link' => 'foods.php?search=Pizza'
@@ -113,7 +113,7 @@ if (empty($banners)) {
             'id' => 'banner-3',
             'title' => 'Cơm Tấm Sườn Bì Chả',
             'subtitle' => 'Cơm Tấm Sài Gòn Xưa • Chuẩn vị truyền thống',
-            'badge' => '🍚 FREESHIP 0Đ ĐƠN TỪ 50K',
+            'badge' => 'FREESHIP 0Đ ĐƠN TỪ 50K',
             'image' => 'assets/images/foods/com-tam-suon-bi-cha.jpg',
             'fallback_image' => 'assets/images/foods/com-tam-dac-biet.jpg',
             'link' => 'foods.php?search=Cơm'
@@ -122,7 +122,7 @@ if (empty($banners)) {
             'id' => 'banner-4',
             'title' => 'Trà Sữa Trân Châu Hoàng Gia',
             'subtitle' => 'GongCha Tea • Trân châu đường đen dẻo dai',
-            'badge' => '🧋 GIẢM 30K GIỜ VÀNG',
+            'badge' => 'GIẢM 30K GIỜ VÀNG',
             'image' => 'assets/images/foods/tra-sua-duong-den.jpg',
             'fallback_image' => 'assets/images/foods/brown-sugar-boba.jpg',
             'link' => 'foods.php?search=Trà sữa'
@@ -193,7 +193,7 @@ require_once ROOT_PATH . '/includes/header.php';
 
     <div class="hero-grid">
       <div class="hero-copy">
-        <span class="hero-badge-tag">🛵 GIAO HÀNG HỎA TỐC 20 PHÚT</span>
+        <span class="hero-badge-tag" style="display:inline-flex; align-items:center; gap:6px;"><?= ffIcon('truck', 15) ?> GIAO HÀNG HỎA TỐC 20 PHÚT</span>
         <h1 class="hero-title">Thèm Món Gì, <br><span>FASTFOOD</span> Giao Đó!</h1>
         <p class="hero-desc">Khám phá hàng ngàn món ăn nóng hổi từ các thương hiệu hàng đầu với ưu đãi freeship ngập tràn mỗi ngày.</p>
         <div class="hero-tags">
@@ -221,8 +221,9 @@ require_once ROOT_PATH . '/includes/header.php';
             </span>
           <?php endif; ?>
           <?php if (!empty($bsSalesDate)): ?>
-            <span class="bs-board-pill is-rank-date">
-              <?= $bsSalesIsToday ? '📈 Top bán chạy hôm nay' : '📈 Top bán chạy ngày ' . date('d/m/Y', strtotime($bsSalesDate)) ?>
+            <span class="bs-board-pill is-rank-date" style="display:inline-flex; align-items:center; gap:5px;">
+              <?= ffIcon('trending', 14) ?>
+              <span><?= $bsSalesIsToday ? 'Top bán chạy hôm nay' : 'Top bán chạy ngày ' . date('d/m/Y', strtotime($bsSalesDate)) ?></span>
             </span>
           <?php endif; ?>
         </div>
@@ -235,8 +236,8 @@ require_once ROOT_PATH . '/includes/header.php';
         <?php if (!empty($bsConfig['timer_enabled'])): ?>
           <!-- Đồng hồ đếm ngược Giờ Vàng Best Seller trên bảng cam -->
           <div class="bestseller-timer-box">
-            <span class="bs-timer-label">
-              <span>⏳</span> Ưu đãi kết thúc:
+            <span class="bs-timer-label" style="display:inline-flex; align-items:center; gap:5px;">
+              <?= ffIcon('clock', 14) ?> Ưu đãi kết thúc:
             </span>
             <div class="bestseller-countdown" data-end="<?= escapeHtml($bsConfig['end_time'] ?? '') ?>">
               <span class="bs-timer-unit bs-hours">00</span> :
@@ -264,8 +265,8 @@ require_once ROOT_PATH . '/includes/header.php';
   <section id="menu-section" style="margin-bottom: 4rem;">
     <div class="section-title-wrap" style="display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:1.25rem; margin-bottom:1.75rem;">
       <div>
-        <span style="display:inline-block; font-size:0.8rem; font-weight:800; color:var(--primary-color); text-transform:uppercase; letter-spacing:0.8px; margin-bottom:0.35rem; background:var(--primary-light); padding:0.25rem 0.75rem; border-radius:9999px;">
-          🍽️ Thực đơn tuyển chọn
+        <span style="display:inline-flex; align-items:center; gap:6px; font-size:0.8rem; font-weight:800; color:var(--primary-color); text-transform:uppercase; letter-spacing:0.8px; margin-bottom:0.35rem; background:var(--primary-light); padding:0.25rem 0.75rem; border-radius:9999px;">
+          <?= ffIcon('utensils', 14) ?> Thực đơn tuyển chọn
         </span>
         <h2 class="section-title" style="margin:0 0 0.4rem; font-size:1.85rem; font-weight:800;">
           Danh Sách Món Ăn Trong Menu
@@ -288,28 +289,28 @@ require_once ROOT_PATH . '/includes/header.php';
         <span style="font-size:0.75rem; opacity:0.85; background:rgba(0,0,0,0.1); padding:1px 6px; border-radius:9999px;"><?= count($menuProducts) ?></span>
       </button>
       <button type="button" class="menu-tab-btn" data-cat="Burger & Gà Rán" onclick="filterMenuCat('Burger & Gà Rán', this)">
-        🍔 Burger & Gà Rán
+        <?= ffIcon('burger', 16) ?> <span>Burger &amp; Gà Rán</span>
       </button>
       <button type="button" class="menu-tab-btn" data-cat="Cơm & Món Việt" onclick="filterMenuCat('Cơm & Món Việt', this)">
-        🍚 Cơm & Món Việt
+        <?= ffIcon('bowl', 16) ?> <span>Cơm &amp; Món Việt</span>
       </button>
       <button type="button" class="menu-tab-btn" data-cat="Pizza & Mỳ Ý" onclick="filterMenuCat('Pizza & Mỳ Ý', this)">
-        🍕 Pizza & Mỳ Ý
+        <?= ffIcon('pizza', 16) ?> <span>Pizza &amp; Mỳ Ý</span>
       </button>
       <button type="button" class="menu-tab-btn" data-cat="Sushi & Món Nhật" onclick="filterMenuCat('Sushi & Món Nhật', this)">
-        🍣 Sushi & Món Nhật
+        <?= ffIcon('fish', 16) ?> <span>Sushi &amp; Món Nhật</span>
       </button>
       <button type="button" class="menu-tab-btn" data-cat="Trà Sữa & Đồ Uống" onclick="filterMenuCat('Trà Sữa & Đồ Uống', this)">
-        🧋 Trà Sữa & Đồ Uống
+        <?= ffIcon('cup', 16) ?> <span>Trà Sữa &amp; Đồ Uống</span>
       </button>
       <button type="button" class="menu-tab-btn" data-cat="Cà Phê & Trà" onclick="filterMenuCat('Cà Phê & Trà', this)">
-        ☕ Cà Phê & Trà
+        <?= ffIcon('coffee', 16) ?> <span>Cà Phê &amp; Trà</span>
       </button>
       <button type="button" class="menu-tab-btn" data-cat="Salad & Healthy" onclick="filterMenuCat('Salad & Healthy', this)">
-        🥗 Salad & Healthy
+        <?= ffIcon('salad', 16) ?> <span>Salad &amp; Healthy</span>
       </button>
       <button type="button" class="menu-tab-btn" data-cat="Ăn Vặt & Bánh" onclick="filterMenuCat('Ăn Vặt & Bánh', this)">
-        🥐 Ăn Vặt & Bánh
+        <?= ffIcon('bakery', 16) ?> <span>Ăn Vặt &amp; Bánh</span>
       </button>
     </div>
 
@@ -322,7 +323,8 @@ require_once ROOT_PATH . '/includes/header.php';
 
     <div style="text-align:center; margin-top:2.75rem;">
       <a href="<?= getUrl('foods.php') ?>" class="btn btn-primary" style="padding:0.85rem 2.25rem; font-size:1rem; font-weight:800; border-radius:9999px; box-shadow:0 8px 25px rgba(242,138,36,0.35); text-decoration:none; display:inline-flex; align-items:center; gap:8px;">
-        <span>🍽️ Xem toàn bộ thực đơn FASTFOOD (260+ món)</span>
+        <?= ffIcon('utensils', 18) ?>
+        <span>Xem toàn bộ thực đơn FASTFOOD (260+ món)</span>
         <span>➔</span>
       </a>
     </div>
@@ -512,7 +514,7 @@ function toggleFavorite(productId, btn) {
     window.FavoritesManager.toggle(productId, btn);
   } else {
     const isLiked = btn.classList.toggle('is-liked');
-    btn.textContent = isLiked ? '♥' : '♡';
+    if (!btn.querySelector('svg')) btn.textContent = isLiked ? '♥' : '♡';
   }
 }
 

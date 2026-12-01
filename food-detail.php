@@ -1020,10 +1020,10 @@ require_once ROOT_PATH . '/includes/header.php';
               ★ Chưa có đánh giá
             <?php endif; ?>
           </a>
-          <span style="color:var(--text-muted); font-size:0.85rem;">• ⏱️ <?= (int)($product['prep_time_minutes'] ?: 15) ?> phút</span>
+          <span style="color:var(--text-muted); font-size:0.85rem; display:inline-flex; align-items:center; gap:4px;">• <?= ffIcon('clock', 14) ?> <?= (int)($product['prep_time_minutes'] ?: 15) ?> phút</span>
         </div>
-        <p style="color:var(--text-muted); font-size:0.85rem; margin-bottom:0.65rem;">
-          🛵 Giao hàng tận nơi siêu tốc trong 20 phút tại Buôn Ma Thuột
+        <p style="color:var(--text-muted); font-size:0.85rem; margin-bottom:0.65rem; display:inline-flex; align-items:center; gap:6px;">
+          <?= ffIcon('truck', 15) ?> Giao hàng tận nơi siêu tốc trong 20 phút tại Buôn Ma Thuột
         </p>
 
         <h1 style="font-size:2rem; font-weight:800; color:var(--text-main); line-height:1.25; margin-bottom:0.5rem;">
@@ -1047,7 +1047,7 @@ require_once ROOT_PATH . '/includes/header.php';
         <?php if (!empty($sizes)): ?>
           <div class="fd-variant-card">
             <div class="fd-variant-head">
-              <span class="fd-variant-title">📏 1. Chọn kích cỡ / Khẩu phần:</span>
+              <span class="fd-variant-title" style="display:inline-flex; align-items:center; gap:6px;"><?= ffIcon('ruler', 15) ?> 1. Chọn kích cỡ / Khẩu phần:</span>
               <span class="fd-variant-badge required">Bắt buộc</span>
             </div>
             <div class="fd-size-grid">
@@ -1077,7 +1077,7 @@ require_once ROOT_PATH . '/includes/header.php';
         <?php if (!empty($toppings)): ?>
           <div class="fd-variant-card">
             <div class="fd-variant-head">
-              <span class="fd-variant-title">✨ 2. Món ăn kèm / Toppings:</span>
+              <span class="fd-variant-title" style="display:inline-flex; align-items:center; gap:6px;"><?= ffIcon('sparkles', 15) ?> 2. Món ăn kèm / Toppings:</span>
               <span class="fd-variant-badge optional">Tùy chọn (<?= count($toppings) ?> món)</span>
             </div>
             <div class="fd-toppings-list">
@@ -1103,7 +1103,7 @@ require_once ROOT_PATH . '/includes/header.php';
         <?php if (!empty($attributes)): ?>
           <div class="fd-variant-card">
             <div class="fd-variant-head">
-              <span class="fd-variant-title">🌶️ 3. Khẩu vị & Cách chế biến:</span>
+              <span class="fd-variant-title" style="display:inline-flex; align-items:center; gap:6px;"><?= ffIcon('sliders', 15) ?> 3. Khẩu vị &amp; Cách chế biến:</span>
               <span class="fd-variant-badge optional">Tùy chọn</span>
             </div>
             <?php foreach ($attributes as $aIdx => $attr): 
@@ -1131,7 +1131,7 @@ require_once ROOT_PATH . '/includes/header.php';
         <!-- ========================================== -->
         <div class="fd-variant-card">
           <div class="fd-variant-head">
-            <span class="fd-variant-title">📝 Ghi chú cho quán (nếu có):</span>
+            <span class="fd-variant-title" style="display:inline-flex; align-items:center; gap:6px;"><?= ffIcon('note', 15) ?> Ghi chú cho quán (nếu có):</span>
           </div>
           <input type="text" id="fd-order-note" class="fd-note-input" 
                  placeholder="Ví dụ: Để riêng sốt, không hành, làm cay ít...">
@@ -1146,8 +1146,8 @@ require_once ROOT_PATH . '/includes/header.php';
         <!-- Thao tác mua hàng & Số lượng -->
         <div class="fd-cta-bar">
           <?php if ($isManager): ?>
-            <div style="grid-column: 1 / -1; padding:1rem 1.25rem; background:#fff7ed; color:#c2410c; border:1px solid #fed7aa; border-radius:var(--radius-md); font-weight:700; font-size:0.95rem;">
-              👑 <span>Tài khoản Quản trị viên (Admin) chỉ dùng để quản trị hệ thống.</span>
+            <div style="grid-column: 1 / -1; padding:1rem 1.25rem; background:#fff7ed; color:#c2410c; border:1px solid #fed7aa; border-radius:var(--radius-md); font-weight:700; font-size:0.95rem; display:flex; align-items:center; gap:8px;">
+              <?= ffIcon('shield', 18) ?> <span>Tài khoản Quản trị viên (Admin) chỉ dùng để quản trị hệ thống.</span>
             </div>
           <?php else: ?>
             <div class="quantity-control">
@@ -1156,12 +1156,12 @@ require_once ROOT_PATH . '/includes/header.php';
               <button type="button" class="qty-btn" id="btn-qty-plus" onclick="updateQty(1)">+</button>
             </div>
 
-            <button type="button" class="btn btn-outline btn-lg" id="btn-add-to-cart" onclick="handleAddToCart(false)">
-              🛒 Thêm Vào Giỏ Hàng
+            <button type="button" class="btn btn-outline btn-lg" id="btn-add-to-cart" onclick="handleAddToCart(false)" style="display:inline-flex; align-items:center; justify-content:center; gap:7px;">
+              <?= ffIcon('cart', 18) ?> Thêm Vào Giỏ Hàng
             </button>
 
-            <button type="button" class="btn btn-primary btn-lg" id="btn-buy-now" onclick="handleAddToCart(true)">
-              ⚡ Mua Ngay
+            <button type="button" class="btn btn-primary btn-lg" id="btn-buy-now" onclick="handleAddToCart(true)" style="display:inline-flex; align-items:center; justify-content:center; gap:7px;">
+              <?= ffIcon('bolt', 18) ?> Mua Ngay
             </button>
           <?php endif; ?>
         </div>
@@ -1175,7 +1175,7 @@ require_once ROOT_PATH . '/includes/header.php';
   <section id="product-reviews-section" class="pr-section" aria-label="Đánh giá khách hàng">
     <div class="pr-header-top">
       <div>
-        <h2 class="pr-section-title">⭐ Đánh Giá Từ Khách Hàng</h2>
+        <h2 class="pr-section-title" style="display:flex; align-items:center; gap:8px;"><?= ffIcon('star', 20) ?> Đánh Giá Từ Khách Hàng</h2>
         <p class="pr-section-sub">Cảm nhận thực tế từ khách hàng đã thưởng thức <strong><?= escapeHtml($product['name']) ?></strong></p>
       </div>
     </div>
@@ -1216,21 +1216,21 @@ require_once ROOT_PATH . '/includes/header.php';
       <div class="pr-cta-col">
         <?php if ($isStaffOrAdmin): ?>
           <div style="font-size:0.86rem; color:#9a3412; font-weight:700; line-height:1.5;">
-            👑 Bạn đang xem với vai trò Quản trị viên / Nhân viên.<br>
+            <span style="display:inline-flex; align-items:center; gap:5px;"><?= ffIcon('shield', 15) ?> Bạn đang xem với vai trò Quản trị viên / Nhân viên.</span><br>
             <span style="font-weight:500; color:#7c2d12;">Bạn có thể phản hồi hoặc ẩn/hiện đánh giá trực tiếp ở danh sách bên dưới.</span>
           </div>
         <?php elseif (!empty($currentUser['id'])): ?>
           <?php if ($purchaseInfo['purchased']): ?>
             <span class="pr-verified-note">✓ Bạn đã mua món ăn này</span>
           <?php endif; ?>
-          <button type="button" class="btn btn-primary" id="btn-toggle-pr-form" onclick="prToggleForm()" style="width:100%; font-weight:800; border-radius:12px;">
-            <?= $myReview ? '✏️ Chỉnh Sửa Đánh Giá' : '✍️ Viết Đánh Giá Ngay' ?>
+          <button type="button" class="btn btn-primary" id="btn-toggle-pr-form" onclick="prToggleForm()" style="width:100%; font-weight:800; border-radius:12px; display:inline-flex; align-items:center; justify-content:center; gap:6px;">
+            <?= ffIcon('edit', 15) ?> <span><?= $myReview ? 'Chỉnh Sửa Đánh Giá' : 'Viết Đánh Giá Ngay' ?></span>
           </button>
           <span style="font-size:0.78rem; color:#7c2d12;">Chia sẻ trải nghiệm giúp thực khách khác dễ lựa chọn</span>
         <?php else: ?>
           <p style="margin:0; font-size:0.86rem; color:#7c2d12; font-weight:600;">Bạn đã thưởng thức món này?</p>
-          <a href="<?= getUrl('login.php?redirect=' . urlencode(getUrl('food-detail.php?id=' . $productIdInt . '#product-reviews-section'))) ?>" class="btn btn-primary" style="width:100%; font-weight:800; border-radius:12px; text-decoration:none;">
-            🔑 Đăng Nhập Để Đánh Giá
+          <a href="<?= getUrl('login.php?redirect=' . urlencode(getUrl('food-detail.php?id=' . $productIdInt . '#product-reviews-section'))) ?>" class="btn btn-primary" style="width:100%; font-weight:800; border-radius:12px; text-decoration:none; display:inline-flex; align-items:center; justify-content:center; gap:6px;">
+            <?= ffIcon('key', 15) ?> <span>Đăng Nhập Để Đánh Giá</span>
           </a>
         <?php endif; ?>
       </div>
@@ -1262,10 +1262,10 @@ require_once ROOT_PATH . '/includes/header.php';
           </div>
 
           <div class="pr-quick-tags">
-            <button type="button" class="pr-quick-chip" onclick="prAppendQuickTag('Món ăn nóng hổi, rất ngon!')">🔥 Nóng hổi, rất ngon</button>
-            <button type="button" class="pr-quick-chip" onclick="prAppendQuickTag('Giao hàng siêu nhanh, đóng gói cẩn thận.')">🛵 Giao nhanh, gói kỹ</button>
-            <button type="button" class="pr-quick-chip" onclick="prAppendQuickTag('Khẩu phần đầy đặn, vừa miệng.')">🍽️ Đầy đặn, vừa miệng</button>
-            <button type="button" class="pr-quick-chip" onclick="prAppendQuickTag('Giá cả hợp lý, sẽ tiếp tục ủng hộ!')">💯 Đáng tiền, sẽ ủng hộ</button>
+            <button type="button" class="pr-quick-chip" onclick="prAppendQuickTag('Món ăn nóng hổi, rất ngon!')" style="display:inline-flex; align-items:center; gap:5px;"><?= ffIcon('flame', 13) ?> Nóng hổi, rất ngon</button>
+            <button type="button" class="pr-quick-chip" onclick="prAppendQuickTag('Giao hàng siêu nhanh, đóng gói cẩn thận.')" style="display:inline-flex; align-items:center; gap:5px;"><?= ffIcon('truck', 13) ?> Giao nhanh, gói kỹ</button>
+            <button type="button" class="pr-quick-chip" onclick="prAppendQuickTag('Khẩu phần đầy đặn, vừa miệng.')" style="display:inline-flex; align-items:center; gap:5px;"><?= ffIcon('utensils', 13) ?> Đầy đặn, vừa miệng</button>
+            <button type="button" class="pr-quick-chip" onclick="prAppendQuickTag('Giá cả hợp lý, sẽ tiếp tục ủng hộ!')" style="display:inline-flex; align-items:center; gap:5px;"><?= ffIcon('check', 13) ?> Đáng tiền, sẽ ủng hộ</button>
           </div>
 
           <div style="margin-bottom:0.85rem;">
@@ -1282,8 +1282,8 @@ require_once ROOT_PATH . '/includes/header.php';
 
           <div style="display:flex; justify-content:flex-end; gap:0.65rem;">
             <button type="button" class="btn btn-outline btn-sm" onclick="prToggleForm(false)">Hủy bỏ</button>
-            <button type="submit" class="btn btn-primary btn-sm" id="pr-submit-btn">
-              <?= $myReview ? '💾 Lưu Cập Nhật' : '🚀 Gửi Đánh Giá' ?>
+            <button type="submit" class="btn btn-primary btn-sm" id="pr-submit-btn" style="display:inline-flex; align-items:center; gap:6px;">
+              <?= $myReview ? ffIcon('save', 14) . ' Lưu Cập Nhật' : ffIcon('send', 14) . ' Gửi Đánh Giá' ?>
             </button>
           </div>
         </form>
@@ -1588,7 +1588,7 @@ function prRenderList(append = false) {
   if (!append && (!prReviewsData || prReviewsData.length === 0)) {
     container.innerHTML = `
       <div class="pr-empty-state">
-        <div style="font-size:2.3rem; margin-bottom:0.4rem;">💬</div>
+        <div style="margin-bottom:0.5rem;color:#94a3b8;display:inline-flex;">${window.ffIcon ? window.ffIcon('message', 36) : ''}</div>
         <div style="font-weight:700; color:#334155; font-size:1rem; margin-bottom:0.25rem;">
           ${prFilter === 'all' ? 'Chưa có đánh giá nào cho món ăn này' : 'Không tìm thấy đánh giá phù hợp bộ lọc'}
         </div>
@@ -1631,14 +1631,14 @@ function prRenderList(append = false) {
           </div>
         </div>
 
-        ${r.variant_info ? `<div class="pr-variant-chip">🍽️ Đã chọn: ${prEsc(r.variant_info)}</div>` : ''}
+        ${r.variant_info ? `<div class="pr-variant-chip" style="display:inline-flex;align-items:center;gap:5px;">${window.ffIcon ? window.ffIcon('utensils', 13) : ''}<span>Đã chọn: ${prEsc(r.variant_info)}</span></div>` : ''}
 
         <p class="pr-comment-body">${r.comment ? prEsc(r.comment) : '<em style="color:#94a3b8;">Khách hàng đã chấm sao mà không để lại bình luận.</em>'}</p>
 
         ${r.reply_content ? `
           <div class="pr-reply-box">
             <div class="pr-reply-head">
-              <span>🏪 Phản hồi từ FASTFOOD</span>
+              <span style="display:inline-flex;align-items:center;gap:5px;">${window.ffIcon ? window.ffIcon('store', 14) : ''}<span>Phản hồi từ FASTFOOD</span></span>
               ${r.replied_at_formatted ? `<span style="font-weight:500; color:#9a3412;">${prEsc(r.replied_at_formatted)}</span>` : ''}
             </div>
             <p class="pr-reply-text">${prEsc(r.reply_content)}</p>
@@ -1647,20 +1647,20 @@ function prRenderList(append = false) {
 
         <div class="pr-card-actions">
           <button type="button" class="pr-helpful-btn ${r.is_helpful_by_me ? 'active' : ''}" onclick="prToggleHelpful(${r.id}, this)">
-            <span>👍</span>
+            <span style="display:inline-flex;">${window.ffIcon ? window.ffIcon('check', 13) : ''}</span>
             <span>Hữu ích (<span class="pr-helpful-num">${Number(r.helpful_count || 0)}</span>)</span>
           </button>
 
           <div class="pr-owner-actions">
             ${isMine && !PR_IS_ADMIN_OR_STAFF ? `
-              <button type="button" class="pr-mini-btn" onclick="prOpenEditMyReview()">✏️ Sửa</button>
+              <button type="button" class="pr-mini-btn" onclick="prOpenEditMyReview()" style="display:inline-flex;align-items:center;gap:4px;">${window.ffIcon ? window.ffIcon('edit', 12) : ''} Sửa</button>
             ` : ''}
             ${PR_IS_ADMIN_OR_STAFF ? `
-              <button type="button" class="pr-mini-btn" onclick="prToggleReplyBox(${r.id})">💬 Phản hồi</button>
-              <button type="button" class="pr-mini-btn" onclick="prToggleApprove(${r.id})">${r.is_approved === false ? '👁️ Hiện' : '🙈 Ẩn'}</button>
+              <button type="button" class="pr-mini-btn" onclick="prToggleReplyBox(${r.id})" style="display:inline-flex;align-items:center;gap:4px;">${window.ffIcon ? window.ffIcon('message', 12) : ''} Phản hồi</button>
+              <button type="button" class="pr-mini-btn" onclick="prToggleApprove(${r.id})" style="display:inline-flex;align-items:center;gap:4px;">${r.is_approved === false ? `${window.ffIcon ? window.ffIcon('eye', 12) : ''} Hiện` : `${window.ffIcon ? window.ffIcon('eye-off', 12) : ''} Ẩn`}</button>
             ` : ''}
             ${canDelete ? `
-              <button type="button" class="pr-mini-btn danger" onclick="prDeleteReview(${r.id})">🗑️ Xóa</button>
+              <button type="button" class="pr-mini-btn danger" onclick="prDeleteReview(${r.id})" style="display:inline-flex;align-items:center;gap:4px;">${window.ffIcon ? window.ffIcon('trash', 12) : ''} Xóa</button>
             ` : ''}
           </div>
         </div>
@@ -1827,10 +1827,10 @@ async function prHandleSubmit(e) {
       prNotify(json.message || 'Gửi đánh giá thành công!', 'success');
       prToggleForm(false);
       const toggleBtn = document.getElementById('btn-toggle-pr-form');
-      if (toggleBtn) toggleBtn.textContent = '✏️ Chỉnh Sửa Đánh Giá';
+      if (toggleBtn) toggleBtn.innerHTML = `${window.ffIcon ? window.ffIcon('edit', 14) : ''}<span>Chỉnh Sửa Đánh Giá</span>`;
       const head = document.getElementById('pr-form-heading');
       if (head) head.textContent = 'Cập nhật đánh giá của bạn';
-      if (btn) btn.textContent = '💾 Lưu Cập Nhật';
+      if (btn) btn.innerHTML = `${window.ffIcon ? window.ffIcon('save', 14) : ''}<span>Lưu Cập Nhật</span>`;
       prChangeFilter('all');
     } else {
       prNotify(json.message || 'Không thể gửi đánh giá.', 'error');
@@ -1840,8 +1840,10 @@ async function prHandleSubmit(e) {
   } finally {
     if (btn) {
       btn.disabled = false;
-      if (btn.textContent === 'Đang gửi...') {
-        btn.textContent = prMyReview ? '💾 Lưu Cập Nhật' : '🚀 Gửi Đánh Giá';
+      if (btn.textContent.trim() === 'Đang gửi...') {
+        btn.innerHTML = prMyReview
+          ? `${window.ffIcon ? window.ffIcon('save', 14) : ''}<span>Lưu Cập Nhật</span>`
+          : `${window.ffIcon ? window.ffIcon('send', 14) : ''}<span>Gửi Đánh Giá</span>`;
       }
     }
   }
@@ -1859,7 +1861,7 @@ async function prDeleteReview(reviewId) {
     if (json.success) {
       prNotify(json.message || 'Đã xóa đánh giá.', 'success');
       const toggleBtn = document.getElementById('btn-toggle-pr-form');
-      if (toggleBtn && !PR_IS_ADMIN_OR_STAFF) toggleBtn.textContent = '✍️ Viết Đánh Giá Ngay';
+      if (toggleBtn && !PR_IS_ADMIN_OR_STAFF) toggleBtn.innerHTML = `${window.ffIcon ? window.ffIcon('edit', 14) : ''}<span>Viết Đánh Giá Ngay</span>`;
       prFetchReviews(false);
     } else {
       prNotify(json.message || 'Không thể xóa đánh giá.', 'error');

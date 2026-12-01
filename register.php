@@ -140,21 +140,21 @@ require_once ROOT_PATH . '/includes/header.php';
 
       <div class="auth-showcase-features">
         <div class="auth-feature-item">
-          <div class="auth-feature-icon" aria-hidden="true">🎁</div>
+          <div class="auth-feature-icon" aria-hidden="true"><?= ffIcon('gift', 20) ?></div>
           <div>
             <div class="auth-feature-title">Ưu Đãi Thành Viên Mới</div>
             <div class="auth-feature-sub">Săn voucher 50.000đ ngay khi hoàn tất xác nhận thông tin</div>
           </div>
         </div>
         <div class="auth-feature-item">
-          <div class="auth-feature-icon" aria-hidden="true">👑</div>
+          <div class="auth-feature-icon" aria-hidden="true"><?= ffIcon('crown', 20) ?></div>
           <div>
             <div class="auth-feature-title">4 Hạng VIP: Đồng → Kim Cương</div>
             <div class="auth-feature-sub">Tích điểm tự động sau mỗi đơn, quy đổi giảm trực tiếp</div>
           </div>
         </div>
         <div class="auth-feature-item">
-          <div class="auth-feature-icon" aria-hidden="true">⚡</div>
+          <div class="auth-feature-icon" aria-hidden="true"><?= ffIcon('bolt', 20) ?></div>
           <div>
             <div class="auth-feature-title">Đặt Lại Nhanh Trong 1 Chạm</div>
             <div class="auth-feature-sub">Lưu địa chỉ giao hàng &amp; lịch sử món yêu thích tiện lợi</div>
@@ -338,15 +338,15 @@ require_once ROOT_PATH . '/includes/header.php';
       <!-- Cam kết tin cậy -->
       <div class="auth-trust-row">
         <div class="auth-trust-item">
-          <span>🔒</span>
+          <span style="display:inline-flex;"><?= ffIcon('lock', 14) ?></span>
           <span>Bảo mật 100%</span>
         </div>
         <div class="auth-trust-item">
-          <span>⚡</span>
+          <span style="display:inline-flex;"><?= ffIcon('bolt', 14) ?></span>
           <span>Giao trong 20 phút</span>
         </div>
         <div class="auth-trust-item">
-          <span>🍔</span>
+          <span style="display:inline-flex;"><?= ffIcon('utensils', 14) ?></span>
           <span>Món ngon chuẩn vị</span>
         </div>
       </div>

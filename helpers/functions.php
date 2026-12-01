@@ -318,7 +318,7 @@ function renderProductCard($p) {
         <?php if ($hasDiscount): ?>
           <span class="product-tag-discount<?= $showRankBadge ? ' is-right' : '' ?>">-<?= $discountPct ?>%</span>
         <?php endif; ?>
-        <span class="product-tag-time">⏱️ <?= $prepTime ?></span>
+        <span class="product-tag-time"><?= ffIcon('clock', 12) ?> <?= $prepTime ?></span>
       </div>
       <div class="product-info">
         <div class="product-meta-row">
@@ -328,8 +328,8 @@ function renderProductCard($p) {
         <a href="<?= $detailUrl ?>" class="product-title" title="<?= escapeHtml($name) ?>">
           <?= escapeHtml($name) ?>
         </a>
-        <div class="product-restaurant-name" style="color:var(--text-muted); font-size:0.8rem;">
-          <span>🛵</span> FASTFOOD • Giao nhanh 15-20p
+        <div class="product-restaurant-name" style="color:var(--text-muted); font-size:0.8rem; display:inline-flex; align-items:center; gap:5px;">
+          <?= ffIcon('truck', 14) ?> <span>FASTFOOD • Giao nhanh 15-20p</span>
         </div>
         <div class="product-bottom-row">
           <div class="product-price-box">
@@ -339,8 +339,8 @@ function renderProductCard($p) {
             <?php endif; ?>
           </div>
           <div class="product-actions-group">
-            <button type="button" class="favorite-btn" data-id="<?= $id ?>" onclick="toggleFavorite(<?= $id ?>, this)" title="Yêu thích món này">♡</button>
-            <button type="button" class="btn-add-cart" onclick="openFoodModal(<?= $id ?>)" title="Tùy chọn món & Topping">＋</button>
+            <button type="button" class="favorite-btn" data-id="<?= $id ?>" onclick="toggleFavorite(<?= $id ?>, this)" title="Yêu thích món này" aria-label="Yêu thích món này"><?= ffIcon('heart', 15, 'fav-heart-svg') ?></button>
+            <button type="button" class="btn-add-cart" onclick="openFoodModal(<?= $id ?>)" title="Tùy chọn món & Topping" aria-label="Thêm vào giỏ"><?= ffIcon('plus', 16) ?></button>
           </div>
         </div>
       </div>

@@ -27,7 +27,7 @@ $prefillAddress = $pendingUser['address'] ?? '';
     <div id="voucher-form-view">
       <div class="welcome-gift-wrap">
         <div class="welcome-glow-ring"></div>
-        <div class="welcome-gift-circle">🎁</div>
+        <div class="welcome-gift-circle"><?= ffIcon('gift', 32) ?></div>
       </div>
 
       <h2 class="welcome-title" id="welcome-voucher-modal-title">Quà Tặng Bạn Mới - 50.000đ!</h2>
@@ -37,7 +37,7 @@ $prefillAddress = $pendingUser['address'] ?? '';
 
       <!-- Banner thông báo lỗi nếu thiếu thông tin hoặc trùng lặp -->
       <div class="welcome-alert-banner" id="voucher-error-alert" style="display:none;" role="alert">
-        <div class="welcome-alert-icon">⚠️</div>
+        <div class="welcome-alert-icon" style="display:inline-flex;color:#dc2626;"><?= ffIcon('alert', 18) ?></div>
         <div class="welcome-alert-msg" id="voucher-error-msg"></div>
       </div>
 
@@ -59,8 +59,8 @@ $prefillAddress = $pendingUser['address'] ?? '';
         </div>
 
         <div class="welcome-form-group">
-          <label for="voucher-dob" class="welcome-form-label">
-            🎂 Ngày sinh <span class="welcome-req">*</span>
+          <label for="voucher-dob" class="welcome-form-label" style="display:inline-flex;align-items:center;gap:5px;">
+            <?= ffIcon('cake', 14) ?><span>Ngày sinh <span class="welcome-req">*</span></span>
           </label>
           <input type="date" id="voucher-dob" name="date_of_birth" class="welcome-form-input"
                  required min="1920-01-01" max="<?= date('Y-m-d') ?>">
@@ -77,8 +77,8 @@ $prefillAddress = $pendingUser['address'] ?? '';
 
         <div class="welcome-btn-stack">
           <button type="submit" class="welcome-cta-btn" id="voucher-submit-btn">
-            <span id="voucher-submit-text">🎁 Xác Nhận & Nhận Voucher 50.000đ</span>
-            <span id="voucher-submit-spinner" style="display:none;">⏳ Đang kiểm tra...</span>
+            <span id="voucher-submit-text" style="display:inline-flex;align-items:center;gap:6px;"><?= ffIcon('gift', 16) ?><span>Xác Nhận &amp; Nhận Voucher 50.000đ</span></span>
+            <span id="voucher-submit-spinner" style="display:none;align-items:center;gap:6px;"><?= ffIcon('clock', 15) ?><span>Đang kiểm tra...</span></span>
           </button>
 
           <button type="button" class="welcome-later-btn js-skip-voucher-modal" id="voucher-skip-btn">
@@ -92,7 +92,7 @@ $prefillAddress = $pendingUser['address'] ?? '';
     <div id="voucher-success-view" style="display: none;">
       <div class="welcome-gift-wrap">
         <div class="welcome-glow-ring"></div>
-        <div class="welcome-gift-circle">🎉</div>
+        <div class="welcome-gift-circle"><?= ffIcon('check', 32) ?></div>
       </div>
 
       <h2 class="welcome-title">Nhận Voucher Thành Công!</h2>

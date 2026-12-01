@@ -43,6 +43,12 @@ if ($appliedCoupon && $subtotal > 0) {
 }
 $total = max(0, $subtotal + $shippingFee - $discount);
 
+$cartReorderNotice = null;
+if (!empty($_GET['reorder']) && !empty($_SESSION['reorder_prefill'])) {
+    $cartReorderNotice = $_SESSION['reorder_prefill'];
+    unset($_SESSION['reorder_prefill']);
+}
+
 require_once ROOT_PATH . '/includes/header.php';
 ?>
 
@@ -57,6 +63,20 @@ require_once ROOT_PATH . '/includes/header.php';
 </div>
 
 <main class="container" id="cart-page-content">
+  <?php if (!empty($cartReorderNotice['added_count'])): ?>
+    <div style="background:linear-gradient(135deg,#fffaf5,#fff7ed); border:1.5px solid #fed7aa; color:#9a3412; padding:0.95rem 1.2rem; border-radius:12px; margin-bottom:1.25rem;">
+      <div style="font-size:0.92rem; line-height:1.45; display:flex; align-items:center; gap:8px;">
+        <?= ffIcon('refresh', 16) ?>
+        <span><strong>Đã thêm <?= (int)$cartReorderNotice['added_count'] ?> món từ đơn #<?= escapeHtml($cartReorderNotice['order_code'] ?? '') ?> vào giỏ hàng!</strong> Bạn có thể tăng giảm số lượng hoặc chọn thêm món mới bên dưới.</span>
+      </div>
+      <?php if (!empty($cartReorderNotice['skipped_items'])): ?>
+        <div style="font-size:0.82rem; color:#b45309; margin-top:4px; display:flex; align-items:center; gap:6px;">
+          <?= ffIcon('alert', 14) ?> <span>Đã bỏ qua <?= count($cartReorderNotice['skipped_items']) ?> món tạm hết hàng: <?= escapeHtml(implode(', ', $cartReorderNotice['skipped_items'])) ?>.</span>
+        </div>
+      <?php endif; ?>
+    </div>
+  <?php endif; ?>
+
   <?php if (empty($cart)): ?>
     <!-- Empty State -->
     <div class="state-box" style="max-width:600px; margin:2rem auto 4rem; text-align:center;">
@@ -119,23 +139,23 @@ require_once ROOT_PATH . '/includes/header.php';
                 <div>
                   <h4 style="font-size:1rem; font-weight:700; margin:0 0 0.35rem;"><?= escapeHtml($item['name']) ?></h4>
                   <?php if (!empty($item['size']['name'])): ?>
-                    <div style="font-size:0.8rem; color:#2563eb; margin-bottom:0.25rem; font-weight:700;">
-                      📏 Cỡ: <?= escapeHtml($item['size']['name']) ?><?= !empty($item['size']['price']) ? ' (+' . formatVND($item['size']['price']) . ')' : '' ?>
+                    <div style="font-size:0.8rem; color:#2563eb; margin-bottom:0.25rem; font-weight:700; display:flex; align-items:center; gap:5px;">
+                      <?= ffIcon('ruler', 13) ?> <span>Cỡ: <?= escapeHtml($item['size']['name']) ?><?= !empty($item['size']['price']) ? ' (+' . formatVND($item['size']['price']) . ')' : '' ?></span>
                     </div>
                   <?php endif; ?>
                   <?php if (!empty($item['toppings']) && is_array($item['toppings'])): ?>
-                    <div style="font-size:0.8rem; color:#ea580c; margin-bottom:0.25rem; font-weight:600;">
-                      ✨ Topping: <?= implode(', ', array_map(function($t) { return escapeHtml($t['name']) . ' (+' . formatVND($t['price']) . ')'; }, $item['toppings'])) ?>
+                    <div style="font-size:0.8rem; color:#ea580c; margin-bottom:0.25rem; font-weight:600; display:flex; align-items:center; gap:5px;">
+                      <?= ffIcon('sparkles', 13) ?> <span>Topping: <?= implode(', ', array_map(function($t) { return escapeHtml($t['name']) . ' (+' . formatVND($t['price']) . ')'; }, $item['toppings'])) ?></span>
                     </div>
                   <?php endif; ?>
                   <?php if (!empty($item['attributes']) && is_array($item['attributes'])): ?>
-                    <div style="font-size:0.78rem; color:#475569; margin-bottom:0.25rem; font-weight:500;">
-                      🏷️ <?= implode(' • ', array_map(function($a) { return escapeHtml($a['name'] . ': ' . $a['value']); }, $item['attributes'])) ?>
+                    <div style="font-size:0.78rem; color:#475569; margin-bottom:0.25rem; font-weight:500; display:flex; align-items:center; gap:5px;">
+                      <?= ffIcon('tag', 13) ?> <span><?= implode(' • ', array_map(function($a) { return escapeHtml($a['name'] . ': ' . $a['value']); }, $item['attributes'])) ?></span>
                     </div>
                   <?php endif; ?>
                   <?php if (!empty($item['note'])): ?>
-                    <div style="font-size:0.75rem; color:#64748b; font-style:italic; margin-bottom:0.25rem;">
-                      📝 Ghi chú: <?= escapeHtml($item['note']) ?>
+                    <div style="font-size:0.75rem; color:#64748b; font-style:italic; margin-bottom:0.25rem; display:flex; align-items:center; gap:5px;">
+                      <?= ffIcon('note', 13) ?> <span>Ghi chú: <?= escapeHtml($item['note']) ?></span>
                     </div>
                   <?php endif; ?>
                   <span style="color:var(--primary-color); font-weight:700;"><?= formatVND($item['price']) ?></span>
@@ -156,7 +176,7 @@ require_once ROOT_PATH . '/includes/header.php';
               <strong id="item-total-<?= escapeHtml($id) ?>" style="min-width:90px; text-align:right; font-size:1.05rem;"><?= formatVND($itemTotal) ?></strong>
 
               <!-- Remove button -->
-              <button type="button" onclick="removeItem('<?= escapeHtml($id) ?>')" style="background:none; border:none; color:#ef4444; font-size:1.2rem; cursor:pointer;" title="Xóa món">🗑️</button>
+              <button type="button" onclick="removeItem('<?= escapeHtml($id) ?>')" style="background:none; border:none; color:#ef4444; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; padding:6px; border-radius:8px;" title="Xóa món" aria-label="Xóa món"><?= ffIcon('trash', 17) ?></button>
             </div>
           <?php endforeach; ?>
         </div>

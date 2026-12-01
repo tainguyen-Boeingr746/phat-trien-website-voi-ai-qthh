@@ -62,6 +62,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action_cancel'])) {
     exit;
 }
 
+// 1b. Xử lý Đặt lại đơn hàng (thường sau khi khách hàng hủy đơn)
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action_reorder'])) {
+    require_once ROOT_PATH . '/helpers/reorder.php';
+    $reorderTarget = trim((string)($_POST['reorder_target'] ?? 'checkout'));
+    $reRes = reorderOrderIntoSessionCart($db, $orderCode, $currentUser, $isManager, $reorderTarget);
+    if (!empty($reRes['success']) && !empty($reRes['redirect'])) {
+        header('Location: ' . getUrl($reRes['redirect']));
+        exit;
+    }
+    $_SESSION['tracking_flash'] = [
+        'type' => 'error',
+        'msg'  => $reRes['message'] ?? 'Không thể đặt lại đơn hàng lúc này.',
+    ];
+    header('Location: ' . getUrl('order-tracking.php?id=' . urlencode($orderCode)));
+    exit;
+}
+
 $stmt = $db->prepare("SELECT o.*, p.status AS realtime_payment_status 
                       FROM orders o
                       LEFT JOIN realtime_payments p ON o.order_code = p.order_code
@@ -438,6 +455,81 @@ require_once ROOT_PATH . '/includes/header.php';
     box-shadow: 0 8px 18px rgba(220, 38, 38, 0.2);
   }
 
+  /* Cancelled state & Reorder block */
+  .ot-cancelled-box {
+    background: linear-gradient(180deg, #fff5f5 0%, #fef2f2 100%);
+    border: 1.5px solid #fecaca;
+    color: #dc2626;
+    padding: 1.35rem 1.45rem;
+    border-radius: 16px;
+    text-align: center;
+    margin-bottom: 1.25rem;
+  }
+  .ot-cancelled-box h3 {
+    font-size: 1.18rem;
+    font-weight: 800;
+    margin: 0 0 0.4rem;
+    color: #b91c1c;
+  }
+  .ot-cancelled-reason {
+    margin: 0;
+    font-size: 0.94rem;
+    color: #991b1b;
+  }
+  .ot-cancelled-note {
+    font-size: 0.82rem;
+    margin: 0.45rem 0 0;
+    color: #b91c1c;
+  }
+  .ot-reorder-actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 0.7rem;
+    margin-top: 1.1rem;
+    padding-top: 1rem;
+    border-top: 1px dashed #fca5a5;
+  }
+  .ot-btn-reorder,
+  .ot-btn-reorder-cart {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 0.65rem 1.25rem;
+    border-radius: 11px;
+    font-family: inherit;
+    font-size: 0.9rem;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .ot-btn-reorder {
+    border: none;
+    background: linear-gradient(135deg, #f97316, #ea580c);
+    color: #ffffff;
+    box-shadow: 0 6px 16px rgba(234, 88, 12, 0.24);
+  }
+  .ot-btn-reorder:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 22px rgba(234, 88, 12, 0.34);
+    filter: brightness(1.03);
+  }
+  .ot-btn-reorder-cart {
+    border: 1.5px solid #fdba74;
+    background: #ffffff;
+    color: #c2410c;
+  }
+  .ot-btn-reorder-cart:hover {
+    background: #fff7ed;
+    border-color: #ea580c;
+    color: #ea580c;
+    transform: translateY(-2px);
+    box-shadow: 0 6px 14px rgba(234, 88, 12, 0.14);
+  }
+
   /* Food Items List & Summary */
   .ot-section-head {
     display: flex;
@@ -659,7 +751,9 @@ require_once ROOT_PATH . '/includes/header.php';
       width: 100%;
     }
     .ot-btn-edit,
-    .ot-btn-cancel {
+    .ot-btn-cancel,
+    .ot-btn-reorder,
+    .ot-btn-reorder-cart {
       flex: 1;
       justify-content: center;
     }
@@ -681,7 +775,7 @@ require_once ROOT_PATH . '/includes/header.php';
 <main class="container ot-main">
   <?php if ($flashMsg): ?>
     <div class="ot-flash <?= $flashMsg['type'] === 'success' ? 'is-success' : 'is-error' ?>">
-      <span><?= $flashMsg['type'] === 'success' ? '✅' : '⚠️' ?></span>
+      <span><?= $flashMsg['type'] === 'success' ? ffIcon('check', 18) : ffIcon('alert', 18) ?></span>
       <span><?= escapeHtml($flashMsg['msg']) ?></span>
     </div>
   <?php endif; ?>
@@ -701,10 +795,22 @@ require_once ROOT_PATH . '/includes/header.php';
     </div>
 
     <?php if ($status === 'cancelled'): ?>
-      <div style="background:#fef2f2; border:1px solid #fecaca; color:#dc2626; padding:1.35rem; border-radius:14px; text-align:center;">
-        <h3 style="font-size:1.2rem; font-weight:800; margin:0 0 0.35rem;">❌ Đơn hàng đã bị hủy</h3>
-        <p style="margin:0; font-size:0.94rem; color:#991b1b;">Lý do: <strong><?= escapeHtml($order['cancellation_reason'] ?: 'Khách hàng yêu cầu hủy') ?></strong></p>
-        <p style="font-size:0.82rem; margin:0.5rem 0 0; color:#b91c1c;">Lưu ý: Nếu bạn có sử dụng điểm thưởng cho đơn này, điểm đã được tự động hoàn trả.</p>
+      <div class="ot-cancelled-box">
+        <h3 style="display:inline-flex; align-items:center; justify-content:center; gap:7px;"><?= ffIcon('x-circle', 20) ?> Đơn hàng đã bị hủy</h3>
+        <p class="ot-cancelled-reason">Lý do: <strong><?= escapeHtml($order['cancellation_reason'] ?: 'Khách hàng yêu cầu hủy') ?></strong></p>
+        <p class="ot-cancelled-note">Lưu ý: Nếu bạn có sử dụng điểm thưởng cho đơn này, điểm đã được tự động hoàn trả.</p>
+
+        <form method="POST" action="<?= getUrl('order-tracking.php?id=' . urlencode($orderCode)) ?>" class="ot-reorder-actions">
+          <input type="hidden" name="action_reorder" value="1">
+          <button type="submit" name="reorder_target" value="checkout" class="ot-btn-reorder">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+            <span>Đặt lại đơn hàng</span>
+          </button>
+          <button type="submit" name="reorder_target" value="cart" class="ot-btn-reorder-cart">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
+            <span>Thêm vào giỏ &amp; sửa món</span>
+          </button>
+        </form>
       </div>
     <?php else: ?>
       <?php $progressPct = max(0, min(100, ($currentStep - 1) * 33.333)); ?>
@@ -733,14 +839,14 @@ require_once ROOT_PATH . '/includes/header.php';
       <!-- Banner trạng thái Giao hàng thành công -->
       <div id="tracking-delivered-banner" style="background:#ecfdf5; border:1px solid #a7f3d0; border-radius:14px; padding:1rem 1.25rem; margin-bottom:1.25rem; display:<?= $currentStep >= 4 ? 'flex' : 'none' ?>; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.75rem;">
         <div style="display:flex; align-items:center; gap:0.75rem;">
-          <span style="font-size:1.6rem;">🎉</span>
+          <span style="width:40px; height:40px; border-radius:12px; background:#d1fae5; color:#059669; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;"><?= ffIcon('check', 20) ?></span>
           <div>
             <strong style="color:#065f46; font-size:1.05rem; display:block;">Giao hàng thành công</strong>
             <span style="color:#047857; font-size:0.88rem;">Đơn hàng #<?= escapeHtml($orderCode) ?> đã được giao đến bạn. Chúc bạn ngon miệng!</span>
           </div>
         </div>
-        <button type="button" id="btn-open-review-modal" class="btn btn-primary btn-sm" style="white-space:nowrap;">
-          <?= $existingReview ? '⭐ Xem / Sửa đánh giá (' . (int)$existingReview['rating'] . '★)' : '⭐ Đánh giá đơn hàng' ?>
+        <button type="button" id="btn-open-review-modal" class="btn btn-primary btn-sm" style="white-space:nowrap; display:inline-flex; align-items:center; gap:6px;">
+          <?= ffIcon('star', 15) ?> <span><?= $existingReview ? 'Xem / Sửa đánh giá (' . (int)$existingReview['rating'] . '★)' : 'Đánh giá đơn hàng' ?></span>
         </button>
       </div>
     <?php endif; ?>
@@ -888,15 +994,15 @@ require_once ROOT_PATH . '/includes/header.php';
       </div>
 
       <?php if (!empty($order['points_earned']) && (int)$order['points_earned'] > 0): ?>
-        <div style="margin-top:0.85rem; padding:0.75rem 1rem; background:#ecfdf5; border:1px solid #a7f3d0; border-radius:12px; color:#065f46; display:flex; align-items:center; gap:0.6rem; font-size:0.9rem;">
-          <span style="font-size:1.25rem;">🎁</span>
+        <div style="margin-top:0.85rem; padding:0.75rem 1rem; background:#ecfdf5; border:1px solid #a7f3d0; border-radius:12px; color:#065f46; display:flex; align-items:center; gap:0.65rem; font-size:0.9rem;">
+          <span style="display:inline-flex; color:#059669; flex-shrink:0;"><?= ffIcon('gift', 19) ?></span>
           <div>
             Đơn hàng đã tích lũy thành công <strong>+<?= number_format($order['points_earned']) ?> điểm thưởng</strong> vào tài khoản thành viên của bạn!
           </div>
         </div>
       <?php elseif ($status === 'cancelled' && !empty($order['points_used']) && (int)$order['points_used'] > 0): ?>
-        <div style="margin-top:0.85rem; padding:0.75rem 1rem; background:#eff6ff; border:1px solid #bfdbfe; border-radius:12px; color:#1e40af; display:flex; align-items:center; gap:0.6rem; font-size:0.9rem;">
-          <span style="font-size:1.25rem;">🔄</span>
+        <div style="margin-top:0.85rem; padding:0.75rem 1rem; background:#eff6ff; border:1px solid #bfdbfe; border-radius:12px; color:#1e40af; display:flex; align-items:center; gap:0.65rem; font-size:0.9rem;">
+          <span style="display:inline-flex; color:#2563eb; flex-shrink:0;"><?= ffIcon('refresh', 18) ?></span>
           <div>
             Đã hoàn trả <strong><?= number_format($order['points_used']) ?> điểm thưởng</strong> về tài khoản thành viên của bạn.
           </div>
@@ -914,8 +1020,8 @@ require_once ROOT_PATH . '/includes/header.php';
           $estPoints = calculateEarnPoints((float)$order['total_amount'], $uTier);
           if ($estPoints > 0):
         ?>
-          <div style="margin-top:0.85rem; padding:0.75rem 1rem; background:#fffbeb; border:1px solid #fde68a; border-radius:12px; color:#92400e; display:flex; align-items:center; gap:0.6rem; font-size:0.88rem;">
-            <span style="font-size:1.15rem;">✨</span>
+          <div style="margin-top:0.85rem; padding:0.75rem 1rem; background:#fffbeb; border:1px solid #fde68a; border-radius:12px; color:#92400e; display:flex; align-items:center; gap:0.65rem; font-size:0.88rem;">
+            <span style="display:inline-flex; color:#d97706; flex-shrink:0;"><?= ffIcon('sparkles', 18) ?></span>
             <div>
               Dự kiến tích lũy <strong>+<?= number_format($estPoints) ?> điểm</strong> sau khi đơn hàng giao thành công!
             </div>
@@ -963,7 +1069,7 @@ require_once ROOT_PATH . '/includes/header.php';
   <div class="ot-modal-box" style="max-width:460px;">
     <button type="button" id="btn-close-review-modal" aria-label="Đóng" class="ot-modal-close">✕</button>
     <div style="text-align:center; margin-bottom:1.25rem;">
-      <div style="font-size:2.4rem; margin-bottom:0.35rem;">🎉</div>
+      <div style="width:54px; height:54px; border-radius:16px; background:#ecfdf5; color:#059669; display:inline-flex; align-items:center; justify-content:center; margin-bottom:0.55rem;"><?= ffIcon('check', 26) ?></div>
       <h3 style="margin:0 0 0.35rem; font-size:1.25rem; font-weight:800; color:#0f172a;">Giao hàng thành công!</h3>
       <p style="margin:0; color:#64748b; font-size:0.9rem;">Hãy chia sẻ cảm nhận của bạn về đơn hàng <strong>#<?= escapeHtml($orderCode) ?></strong></p>
     </div>
@@ -1146,10 +1252,10 @@ require_once ROOT_PATH . '/includes/header.php';
 
       if (window.UIComponents?.showToast) {
         const statusLabels = {
-          'preparing': '🍳 Bếp đã xác nhận và bắt đầu nấu món ăn!',
-          'delivering': '🛵 Shipper đang trên đường giao hàng đến bạn!',
-          'delivered': '🎉 Đơn hàng đã được giao thành công! Chúc bạn ngon miệng!',
-          'completed': '🎉 Đơn hàng đã được giao thành công! Chúc bạn ngon miệng!'
+          'preparing': 'Bếp đã xác nhận và bắt đầu nấu món ăn!',
+          'delivering': 'Shipper đang trên đường giao hàng đến bạn!',
+          'delivered': 'Đơn hàng đã được giao thành công! Chúc bạn ngon miệng!',
+          'completed': 'Đơn hàng đã được giao thành công! Chúc bạn ngon miệng!'
         };
         window.UIComponents.showToast(statusLabels[clean] || 'Trạng thái đơn hàng vừa được cập nhật!', 'info');
       }
@@ -1266,7 +1372,7 @@ require_once ROOT_PATH . '/includes/header.php';
           window.__orderReviewed = true;
           closeReviewModal();
           const openBtn = document.getElementById('btn-open-review-modal');
-          if (openBtn) openBtn.textContent = `⭐ Xem / Sửa đánh giá (${rating}★)`;
+          if (openBtn) openBtn.innerHTML = `${window.ffIcon ? window.ffIcon('star', 15) : ''}<span>Xem / Sửa đánh giá (${rating}★)</span>`;
           if (channel && json.data?.review) {
             channel.postMessage({ type: 'review:new', data: json.data.review });
           }

@@ -115,17 +115,22 @@ const UIComponents = {
     toast.className = `toast toast-${type}`;
     toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
 
-    const icons = {
-      success: '✅',
-      error: '❌',
-      warning: '⚠️',
-      info: '🍔',
+    const svgIcon = (name, size = 16) => (typeof window.ffIcon === 'function' ? window.ffIcon(name, size) : '');
+    const iconEl = document.createElement('span');
+    iconEl.className = 'toast-icon';
+    iconEl.setAttribute('aria-hidden', 'true');
+    const iconNameMap = {
+      success: 'check',
+      error: 'x-circle',
+      warning: 'alert',
+      info: 'sparkles',
     };
-
-    const icon = document.createElement('span');
-    icon.className = 'toast-icon';
-    icon.setAttribute('aria-hidden', 'true');
-    icon.textContent = icons[type] || 'ℹ️';
+    const svgStr = svgIcon(iconNameMap[type] || 'bell', 18);
+    if (svgStr) {
+      iconEl.innerHTML = svgStr;
+    } else {
+      iconEl.textContent = ({ success: '✓', error: '✕', warning: '!', info: '•' }[type] || '•');
+    }
 
     const text = document.createElement('span');
     text.className = 'toast-message';
@@ -140,7 +145,7 @@ const UIComponents = {
 
     const content = document.createElement('div');
     content.className = 'toast-content';
-    content.append(icon, text);
+    content.append(iconEl, text);
     toast.append(content, closeButton);
 
     container.appendChild(toast);
@@ -192,16 +197,22 @@ const UIComponents = {
         <div class="header-actions">
           <!-- Cart Link (Ẩn đối với Quản trị viên & Thành viên ban quản trị) -->
           ${!isManager ? `
-          <a href="./cart.html" class="cart-btn-link" title="Xem giỏ hàng">
-            🛒
+          <a href="./cart.html" class="cart-btn-link" title="Xem giỏ hàng" aria-label="Xem giỏ hàng">
+            <svg class="header-action-svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="9" cy="21" r="1"/>
+              <circle cx="20" cy="21" r="1"/>
+              <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
+            </svg>
             <span id="nav-cart-badge" class="cart-counter" style="${totalItems > 0 ? '' : 'display:none;'}">${totalItems}</span>
           </a>
           ` : ''}
 
           <!-- Favorite / Yêu thích Link -->
           ${!isManager ? `
-          <a href="./favorites.html" class="favorite-nav-btn" title="Yêu thích của bạn">
-            ♡
+          <a href="./favorites.html" class="favorite-nav-btn" title="Yêu thích của bạn" aria-label="Yêu thích của bạn">
+            <svg class="header-action-svg nav-heart-svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+            </svg>
             <span id="nav-favorite-badge" class="cart-counter" style="display:none;">0</span>
           </a>
           ` : ''}
@@ -266,13 +277,7 @@ const UIComponents = {
 
       const favBtn = document.querySelector('.favorite-nav-btn');
       if (favBtn) {
-        if (totalLiked > 0) {
-          favBtn.classList.add('is-liked');
-          favBtn.textContent = '♥';
-        } else {
-          favBtn.classList.remove('is-liked');
-          favBtn.textContent = '♡';
-        }
+        favBtn.classList.toggle('is-liked', totalLiked > 0);
       }
     };
 
@@ -386,15 +391,15 @@ const UIComponents = {
           <div>
             <h4 class="footer-col-title">Tổng Đài Hỗ Trợ</h4>
             <div class="footer-contact-item">
-              <span>📞</span>
+              <span>${typeof window.ffIcon === 'function' ? window.ffIcon('phone', 15) : '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>'}</span>
               <strong>Hotline: 1900 8888 (24/7)</strong>
             </div>
             <div class="footer-contact-item">
-              <span>📧</span>
+              <span>${typeof window.ffIcon === 'function' ? window.ffIcon('mail', 15) : '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><polyline points="3 7 12 13 21 7"/></svg>'}</span>
               <span>hotro@fastfood.vn</span>
             </div>
             <div class="footer-contact-item">
-              <span>📍</span>
+              <span>${typeof window.ffIcon === 'function' ? window.ffIcon('pin', 15) : '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>'}</span>
               <span>Buôn Ma Thuột, Đắk Lắk</span>
             </div>
             <div style="background:#24262A; padding:0.75rem 1rem; border-radius:var(--radius-md); margin-top:1rem;">
@@ -432,8 +437,8 @@ const UIComponents = {
     // Hiển thị khung chờ tải
     overlay.innerHTML = `
       <div class="modal-card" style="padding: 3rem; text-align: center;">
-        <div style="font-size: 2.5rem; margin-bottom: 0.5rem; animation: spin 1s linear infinite;">⏳</div>
-        <p style="font-weight: 700; color: var(--text-main);">Đang tải món ăn & tùy chọn...</p>
+        <div style="width:52px; height:52px; border-radius:50%; background:var(--primary-light); color:var(--primary-color); display:inline-flex; align-items:center; justify-content:center; margin-bottom:0.75rem;">${typeof window.ffIcon === 'function' ? window.ffIcon('clock', 24) : '...'}</div>
+        <p style="font-weight: 700; color: var(--text-main);">Đang tải món ăn &amp; tùy chọn...</p>
       </div>
     `;
     overlay.classList.add('active');
@@ -464,7 +469,7 @@ const UIComponents = {
           <!-- Scrollable Modal Body -->
           <div class="modal-body-scroll">
             <div class="modal-restaurant-badge">
-              <span>🏪</span>
+              ${typeof window.ffIcon === 'function' ? window.ffIcon('store', 14) : ''}
               <span>${this.escapeHtml(product.restaurantName || 'FASTFOOD')}</span>
             </div>
 
@@ -480,7 +485,7 @@ const UIComponents = {
             ${toppings.length ? `
               <div class="modal-toppings-card">
                 <div class="modal-toppings-title">
-                  <span>✨ Tùy chọn thêm (Toppings):</span>
+                  <span style="display:inline-flex; align-items:center; gap:6px;">${typeof window.ffIcon === 'function' ? window.ffIcon('sparkles', 15) : ''} Tùy chọn thêm (Toppings):</span>
                   <small>${toppings.length} tùy chọn</small>
                 </div>
                 <div class="modal-toppings-list">
@@ -516,7 +521,7 @@ const UIComponents = {
     } catch (err) {
       overlay.innerHTML = `
         <div class="modal-card" style="padding: 2.5rem; text-align: center;">
-          <div style="font-size: 2.5rem; margin-bottom: 0.5rem;">⚠️</div>
+          <div style="width:52px; height:52px; border-radius:50%; background:#fef2f2; color:#dc2626; display:inline-flex; align-items:center; justify-content:center; margin-bottom:0.75rem;">${typeof window.ffIcon === 'function' ? window.ffIcon('alert', 24) : '!'}</div>
           <h3 style="margin-bottom: 0.5rem; color: #ef4444;">Không thể mở tùy chọn món</h3>
           <p style="color: var(--text-muted); margin-bottom: 1.5rem;">${this.escapeHtml(err.message)}</p>
           <button class="btn btn-primary" onclick="UIComponents.closeFoodModal()">Đóng</button>

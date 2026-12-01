@@ -9,6 +9,7 @@
   function initAdminChatInbox({ socket, apiUrl, token }) {
     const inbox = document.getElementById('chat-inbox');
     if (!inbox) return null;
+    const acIcon = (name, size = 14) => (typeof window.ffIcon === 'function' ? window.ffIcon(name, size) : '');
 
     // Chuẩn hoá API URL: nếu apiUrl là 'api.php' hoặc không hợp lệ, fallback về window.BASE_URL + '/api/v1' hoặc '/api/v1'
     let resolvedApiUrl = (apiUrl && apiUrl !== 'api.php') ? apiUrl.replace(/\/+$/, '') : '';
@@ -348,11 +349,17 @@
 
     function showFeedback(message, isError = false) {
       if (!feedback) return;
-      feedback.textContent = message;
+      const clean = String(message || '').trim();
+      if (!clean) {
+        feedback.textContent = '';
+        feedback.classList.remove('error');
+        return;
+      }
+      feedback.innerHTML = `<span style="display:inline-flex;align-items:center;gap:5px;">${acIcon(isError ? 'alert' : 'check', 14)}<span>${escapeHtml(clean)}</span></span>`;
       feedback.classList.toggle('error', isError);
-      if (message && !isError) {
+      if (!isError) {
         setTimeout(() => {
-          if (feedback.textContent === message) feedback.textContent = '';
+          if (feedback.textContent.trim() === clean) feedback.textContent = '';
         }, 5000);
       }
     }
@@ -373,7 +380,7 @@
      */
     function updateAutomationUI() {
       if (assistantStatus) {
-        assistantStatus.innerHTML = '👨‍💼 <strong>Chat trực tiếp với khách hàng</strong>';
+        assistantStatus.innerHTML = `${acIcon('headset', 14)} <strong>Chat trực tiếp với khách hàng</strong>`;
         assistantStatus.className = 'chat-assistant-status-pill direct';
       }
     }
@@ -430,7 +437,7 @@
 
           const dateDiv = document.createElement('div');
           dateDiv.className = 'chat-date-separator';
-          dateDiv.innerHTML = `<span>📅 ${dateLabel}</span>`;
+          dateDiv.innerHTML = `<span style="display:inline-flex;align-items:center;gap:5px;">${acIcon('calendar', 13)} ${dateLabel}</span>`;
           messageList.appendChild(dateDiv);
         }
       }
@@ -456,11 +463,12 @@
 
       const sender = document.createElement('strong');
       sender.className = `admin-msg-sender-badge ${isAdminMsg ? 'badge-admin' : (isAiMsg ? 'badge-ai' : 'badge-customer')}`;
-      sender.textContent = isAdminMsg
-        ? '👨‍💼 Bạn (Admin)'
+      sender.style.cssText = 'display:inline-flex;align-items:center;gap:4px;';
+      sender.innerHTML = isAdminMsg
+        ? `${acIcon('headset', 13)}<span>Bạn (Admin)</span>`
         : isAiMsg
-          ? '💬 Hệ thống'
-          : `👤 ${customerDisplayName}`;
+          ? `${acIcon('message', 13)}<span>Hệ thống</span>`
+          : `${acIcon('user', 13)}<span>${escapeHtml(customerDisplayName)}</span>`;
 
       const timeSpan = document.createElement('span');
       timeSpan.className = 'admin-msg-time';
@@ -528,7 +536,7 @@
         cardEl.innerHTML = `
           <img src="${escapeHtml(productObj.image || '/assets/images/hero-burger.svg')}" alt="${escapeHtml(productObj.name)}" class="admin-product-card-thumb" onerror="this.src='/assets/images/hero-burger.svg'" />
           <div class="admin-product-card-info">
-            <div class="admin-product-card-tag">🍔 Thẻ Món Ăn FASTFOOD</div>
+            <div class="admin-product-card-tag" style="display:inline-flex;align-items:center;gap:4px;">${acIcon('utensils', 12)} Thẻ Món Ăn FASTFOOD</div>
             <h4 class="admin-product-card-title">${escapeHtml(productObj.name)}</h4>
             <div class="admin-product-card-price-row">
               <span class="admin-product-card-price">${priceFmt}</span>
@@ -568,7 +576,7 @@
 
     function getAvatarForName(name) {
       const clean = String(name || '').trim();
-      if (!clean) return '👤';
+      if (!clean) return 'K';
       const firstChar = clean.charAt(0).toUpperCase();
       return firstChar;
     }
@@ -590,7 +598,7 @@
         const empty = document.createElement('div');
         empty.className = 'chat-empty-state';
         empty.innerHTML = `
-          <span class="empty-icon">📭</span>
+          <span class="empty-icon" style="color:#94a3b8;">${acIcon('inbox', 30)}</span>
           <p>${query ? 'Không tìm thấy cuộc trò chuyện phù hợp.' : 'Chưa có tin nhắn nào từ khách hàng.'}</p>
         `;
         conversationList.appendChild(empty);
@@ -622,8 +630,8 @@
 
         const channelBadge = document.createElement('span');
         channelBadge.className = 'conv-channel-badge admin-direct';
-        channelBadge.textContent = '👨‍💼 Chat trực tiếp';
-        channelBadge.style.cssText = 'font-size: 10px; font-weight: 750; padding: 2px 6px; border-radius: 6px; background: #dcfce7; color: #15803d; margin-left: 4px; display: inline-block;';
+        channelBadge.innerHTML = `${acIcon('headset', 11)}<span>Chat trực tiếp</span>`;
+        channelBadge.style.cssText = 'font-size: 10px; font-weight: 750; padding: 2px 6px; border-radius: 6px; background: #dcfce7; color: #15803d; margin-left: 4px; display: inline-flex; align-items: center; gap: 3px;';
         name.appendChild(channelBadge);
 
         const time = document.createElement('span');
@@ -649,7 +657,7 @@
           ? '<span class="prefix-user">Khách: </span>'
           : conversation.lastSender === 'admin'
             ? '<span class="prefix-admin">Bạn: </span>'
-            : '<span class="prefix-ai">💬: </span>';
+            : `<span class="prefix-ai">${acIcon('message', 11)}: </span>`;
         preview.innerHTML = `${prefix}${escapeHtml(conversation.lastMessage || '...')}`;
 
         bottomRow.appendChild(preview);
@@ -716,13 +724,13 @@
         customerAvatar.textContent = getAvatarForName(conversation?.customerName);
       }
       if (customerTypeBadge) {
-        customerTypeBadge.textContent = `👨‍💼 Chat trực tiếp • ${conversation?.userId ? `Thành viên #${conversation.userId}` : 'Khách vãng lai'}`;
+        customerTypeBadge.innerHTML = `<span style="display:inline-flex;align-items:center;gap:4px;">${acIcon('headset', 12)} Chat trực tiếp • ${conversation?.userId ? `Thành viên #${conversation.userId}` : 'Khách vãng lai'}</span>`;
       }
       if (customerMeta) {
         const contactArr = [];
-        if (conversation?.email) contactArr.push(`✉️ ${conversation.email}`);
-        if (conversation?.phone) contactArr.push(`📞 ${conversation.phone}`);
-        customerMeta.textContent = contactArr.length ? contactArr.join(' • ') : 'Đang trực tuyến';
+        if (conversation?.email) contactArr.push(`<span style="display:inline-flex;align-items:center;gap:4px;">${acIcon('mail', 12)} ${escapeHtml(conversation.email)}</span>`);
+        if (conversation?.phone) contactArr.push(`<span style="display:inline-flex;align-items:center;gap:4px;">${acIcon('phone', 12)} ${escapeHtml(conversation.phone)}</span>`);
+        customerMeta.innerHTML = contactArr.length ? contactArr.join(' • ') : 'Đang trực tuyến';
       }
 
       updateAutomationUI(conversation);
@@ -736,7 +744,7 @@
           const emptyThread = document.createElement('div');
           emptyThread.className = 'chat-thread-empty';
           emptyThread.innerHTML = `
-            <span>👋</span>
+            <span style="color:#ea580c;display:inline-flex;">${acIcon('message', 28)}</span>
             <p>Bắt đầu cuộc trò chuyện với <strong>${escapeHtml(conversation?.customerName || 'Khách hàng')}</strong></p>
           `;
           messageList.appendChild(emptyThread);
@@ -813,7 +821,7 @@
         await chatRequest(`/admin/sessions/${encodeURIComponent(selectedSessionId)}`, {
           method: 'DELETE',
         });
-        showFeedback('✅ Đã xóa cuộc trò chuyện thành công!');
+        showFeedback('Đã xóa cuộc trò chuyện thành công!');
         conversations = conversations.filter((c) => String(c.sessionId) !== String(selectedSessionId));
         selectedSessionId = '';
         messageList.replaceChildren();
@@ -842,7 +850,7 @@
         await chatRequest('/admin/conversations/clear', {
           method: 'DELETE',
         });
-        showFeedback('✅ Đã xóa sạch toàn bộ lịch sử tin nhắn!');
+        showFeedback('Đã xóa sạch toàn bộ lịch sử tin nhắn!');
         conversations = [];
         selectedSessionId = '';
         messageList.replaceChildren();
@@ -1004,7 +1012,7 @@
           }));
         } catch (_) {}
 
-        showFeedback('✅ Đã gửi phản hồi trực tiếp cho khách hàng.');
+        showFeedback('Đã gửi phản hồi trực tiếp cho khách hàng.');
       } catch (err) {
         showFeedback(err.message || 'Không thể gửi tin nhắn.', true);
       } finally {
@@ -1080,7 +1088,7 @@
 
     async function loadPickerProducts() {
       if (!pickerProductList) return;
-      pickerProductList.innerHTML = '<div style="text-align:center;padding:24px;color:#64748b;font-size:12px;">⏳ Đang tải kho món ăn...</div>';
+      pickerProductList.innerHTML = `<div style="text-align:center;padding:24px;color:#64748b;font-size:12px;display:flex;align-items:center;justify-content:center;gap:6px;">${acIcon('clock', 14)}<span>Đang tải kho món ăn...</span></div>`;
 
       try {
         const queryParams = new URLSearchParams();
@@ -1120,7 +1128,7 @@
 
         renderPickerList();
       } catch (err) {
-        pickerProductList.innerHTML = `<div style="text-align:center;padding:20px;color:#dc2626;font-size:12px;">⚠️ ${escapeHtml(err.message || 'Không thể tải danh sách món ăn.')}</div>`;
+        pickerProductList.innerHTML = `<div style="text-align:center;padding:20px;color:#dc2626;font-size:12px;display:flex;align-items:center;justify-content:center;gap:6px;">${acIcon('alert', 14)}<span>${escapeHtml(err.message || 'Không thể tải danh sách món ăn.')}</span></div>`;
       }
     }
 
@@ -1131,7 +1139,7 @@
       if (pickerProducts.length === 0) {
         pickerProductList.innerHTML = `
           <div style="text-align:center;padding:36px 16px;color:#94a3b8;font-size:12px;">
-            <span style="font-size:32px;display:block;margin-bottom:8px;">🔍</span>
+            <span style="display:inline-flex;justify-content:center;margin-bottom:8px;color:#94a3b8;">${acIcon('search', 30)}</span>
             <p style="margin:0;font-weight:600;">Không tìm thấy món ăn nào phù hợp</p>
             <p style="margin:4px 0 0;font-size:11px;">Thử đổi từ khóa hoặc bộ lọc trạng thái</p>
           </div>
@@ -1266,7 +1274,7 @@
           }));
         } catch (_) {}
 
-        showFeedback(`✅ Đã gửi thẻ món ăn [${prod.name}] vào cuộc trò chuyện!`);
+        showFeedback(`Đã gửi thẻ món ăn [${prod.name}] vào cuộc trò chuyện!`);
       } catch (err) {
         showFeedback(err.message || 'Không thể gửi thẻ món ăn.', true);
       } finally {

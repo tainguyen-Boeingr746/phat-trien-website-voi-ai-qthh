@@ -272,7 +272,7 @@ require_once ROOT_PATH . '/includes/header.php';
           </div>
         </div>
         <div class="vip-tier-pill vip-tier tier-badge badge-tier" data-tier="<?= $currentTierCode ?>">
-          <span class="vip-tier-icon"><?= escapeHtml($currentTier['badge_icon']) ?></span>
+          <span class="vip-tier-icon"><?= renderTierIconSvg($currentTierCode, 16, true) ?></span>
           <span><?= escapeHtml($currentTier['tier_name']) ?></span>
         </div>
       </div>
@@ -369,7 +369,7 @@ require_once ROOT_PATH . '/includes/header.php';
       <div class="tracker-main-body">
         <div class="tracker-title-row">
           <div class="tracker-heading-group">
-            <div class="tracker-icon-badge" aria-hidden="true">🏅</div>
+            <div class="tracker-icon-badge" aria-hidden="true"><?= renderTierIconSvg($currentTierCode, 20) ?></div>
             <div>
               <h2 class="tracker-title">Tiến Trình Nâng Hạng</h2>
               <p class="tracker-subtitle">Lộ trình tích lũy chi tiêu &amp; mở khóa đặc quyền</p>
@@ -385,7 +385,7 @@ require_once ROOT_PATH . '/includes/header.php';
         <div class="tracker-quick-stats">
           <div class="stat-item">
             <div class="stat-item-label">Hạng Hiện Tại</div>
-            <div class="stat-item-val"><?= escapeHtml($currentTier['badge_icon']) ?> <?= escapeHtml($currentTier['tier_name']) ?></div>
+            <div class="stat-item-val has-tier-icon"><?= renderTierIconSvg($currentTierCode, 18) ?> <span><?= escapeHtml($currentTier['tier_name']) ?></span></div>
           </div>
           <div class="stat-item">
             <div class="stat-item-label">Điểm Tích Lũy</div>
@@ -468,7 +468,7 @@ require_once ROOT_PATH . '/includes/header.php';
         </div>
       <?php else: ?>
         <div class="tracker-max-badge">
-          <div class="tracker-max-icon" aria-hidden="true">💎</div>
+          <div class="tracker-max-icon" aria-hidden="true"><?= renderTierIconSvg('DIAMOND', 22) ?></div>
           <div class="tracker-banner-copy">
             <div class="tracker-max-kicker">ĐẠT HẠNG TỐI ĐA!</div>
             <div class="tracker-max-desc">Bạn đang sở hữu cấp bậc Kim Cương cao cấp nhất cùng trọn vẹn đặc quyền VIP tối thượng!</div>
@@ -485,16 +485,41 @@ require_once ROOT_PATH . '/includes/header.php';
        ========================================================================= -->
   <nav class="profile-tabs-nav" role="tablist">
     <button type="button" class="profile-tab-btn js-profile-tab active" data-target="tab-vouchers" role="tab" aria-selected="true">
-      <span>🎁</span> Đổi Thưởng & Kho Voucher
+      <span class="tab-nav-icon" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/>
+          <path d="M13 5v2M13 17v2M13 11v2"/>
+        </svg>
+      </span>
+      <span>Đổi Thưởng &amp; Kho Voucher</span>
     </button>
     <button type="button" class="profile-tab-btn js-profile-tab" data-target="tab-tiers" role="tab" aria-selected="false">
-      <span>👑</span> Đặc Quyền Cấp Bậc
+      <span class="tab-nav-icon" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 17l1.5-9 5 4.2L12 5l2.5 7.2 5-4.2L21 17H3z"/>
+          <line x1="4" y1="20" x2="20" y2="20"/>
+        </svg>
+      </span>
+      <span>Đặc Quyền Cấp Bậc</span>
     </button>
     <button type="button" class="profile-tab-btn js-profile-tab" data-target="tab-history" role="tab" aria-selected="false">
-      <span>📜</span> Lịch Sử Điểm Thưởng
+      <span class="tab-nav-icon" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
+          <path d="M3 3v5h5"/>
+          <path d="M12 7v5l3 2"/>
+        </svg>
+      </span>
+      <span>Lịch Sử Điểm Thưởng</span>
     </button>
     <button type="button" class="profile-tab-btn js-profile-tab" data-target="tab-profile" role="tab" aria-selected="false">
-      <span>👤</span> Thông Tin Cá Nhân
+      <span class="tab-nav-icon" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+          <circle cx="12" cy="7" r="4"/>
+        </svg>
+      </span>
+      <span>Thông Tin Cá Nhân</span>
     </button>
   </nav>
 
@@ -507,7 +532,14 @@ require_once ROOT_PATH . '/includes/header.php';
     <div class="reward-exchange-wrap">
       <div class="tab-section-header">
         <h2 class="tab-section-title">
-          <span>🪙</span> Sàn Đổi Điểm Thưởng Lấy Voucher
+          <span class="section-title-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="9" cy="9" r="7"/>
+              <path d="M16 9a7 7 0 1 1-7 7"/>
+              <path d="M9 6v6M7 8h4"/>
+            </svg>
+          </span>
+          <span>Sàn Đổi Điểm Thưởng Lấy Voucher</span>
         </h2>
         <p class="tab-section-subtitle">
           Quy đổi điểm thưởng tích lũy thành các mã giảm giá trực tiếp cho các đơn hàng tiếp theo.
@@ -533,7 +565,10 @@ require_once ROOT_PATH . '/includes/header.php';
                     data-points-cost="<?= $pkg['points_cost'] ?>"
                     data-package-name="<?= escapeHtml($pkg['name']) ?>"
                     <?= !$canAfford ? 'disabled' : '' ?>>
-              <span>🎁</span>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/>
+                <path d="M13 5v2M13 17v2"/>
+              </svg>
               <span class="btn-text"><?= $canAfford ? 'Đổi Ngay' : 'Cần thêm ' . number_format($pointsNeeded) . ' điểm' ?></span>
             </button>
           </div>
@@ -545,7 +580,13 @@ require_once ROOT_PATH . '/includes/header.php';
     <div class="my-vouchers-wrap">
       <div class="tab-section-header">
         <h2 class="tab-section-title">
-          <span>🎟️</span> Kho Voucher Của Tôi (<span class="js-voucher-count"><?= $couponCount ?></span>)
+          <span class="section-title-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/>
+              <path d="M13 5v2M13 17v2M13 11v2"/>
+            </svg>
+          </span>
+          <span>Kho Voucher Của Tôi (<span class="js-voucher-count"><?= $couponCount ?></span>)</span>
         </h2>
         <p class="tab-section-subtitle">
           Danh sách mã ưu đãi độc quyền dành riêng cho bạn. Nhấn sao chép và áp dụng tại bước thanh toán.
@@ -577,7 +618,7 @@ require_once ROOT_PATH . '/includes/header.php';
                 <div>
                   <div style="display:flex; align-items:center; gap:0.4rem; margin-bottom:0.25rem;">
                     <?php if ($isBirthday): ?>
-                      <span style="background:#fef3c7; color:#b45309; font-weight:800; font-size:0.7rem; padding:0.15rem 0.45rem; border-radius:4px;">🎂 Sinh Nhật</span>
+                      <span style="background:#fef3c7; color:#b45309; font-weight:800; font-size:0.7rem; padding:0.15rem 0.45rem; border-radius:4px; display:inline-flex; align-items:center; gap:3px;"><?= ffIcon('cake', 12) ?> Sinh Nhật</span>
                     <?php endif; ?>
                     <span style="background:#ffedd5; color:#ea580c; font-weight:750; font-size:0.7rem; padding:0.15rem 0.45rem; border-radius:4px;"><?= $typeBadge ?></span>
                   </div>
@@ -596,7 +637,7 @@ require_once ROOT_PATH . '/includes/header.php';
                   ?>
                   <div class="ticket-code-row">
                     <span class="ticket-code-badge" <?= $isCouponUsed ? 'style="user-select:none; -webkit-user-select:none; background:#f1f5f9; color:#94a3b8; border-color:#cbd5e1;"' : '' ?>>
-                      <?= $isCouponUsed ? '🔒 ' : '' ?><?= escapeHtml($displayCouponCode) ?>
+                      <?= $isCouponUsed ? ffIcon('lock', 12) . ' ' : '' ?><?= escapeHtml($displayCouponCode) ?>
                     </span>
                     <?php if (!$isCouponUsed): ?>
                       <button type="button" class="ticket-copy-btn js-copy-code" data-code="<?= escapeHtml($coupon['code']) ?>" title="Sao chép mã vào clipboard">
@@ -622,7 +663,7 @@ require_once ROOT_PATH . '/includes/header.php';
           <?php endforeach; ?>
         <?php else: ?>
           <div class="empty-vouchers-card js-no-vouchers" style="grid-column: 1 / -1;">
-            <div class="empty-vouchers-icon">🎟️</div>
+            <div class="empty-vouchers-icon" style="display:inline-flex; align-items:center; justify-content:center; width:56px; height:56px; border-radius:16px; background:#fff7ed; color:#ea580c; margin:0 auto 0.75rem;"><?= ffIcon('ticket', 28) ?></div>
             <h3 style="margin: 0 0 0.5rem; color: var(--ff-dark-slate); font-weight: 800;">Bạn chưa có mã voucher nào</h3>
             <p style="margin: 0 0 1.25rem;">Hãy dùng điểm thưởng tích lũy ở phía trên để đổi lấy các ưu đãi giảm giá hấp dẫn ngay hôm nay!</p>
           </div>
@@ -638,7 +679,13 @@ require_once ROOT_PATH . '/includes/header.php';
   <div id="tab-tiers" class="profile-tab-pane js-profile-panel" role="tabpanel">
     <div class="tab-section-header">
       <h2 class="tab-section-title">
-        <span>👑</span> Bảng Đặc Quyền Các Cấp Bậc Thành Viên
+        <span class="section-title-icon" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 17l1.5-9 5 4.2L12 5l2.5 7.2 5-4.2L21 17H3z"/>
+            <line x1="4" y1="20" x2="20" y2="20"/>
+          </svg>
+        </span>
+        <span>Bảng Đặc Quyền Các Cấp Bậc Thành Viên</span>
       </h2>
       <p class="tab-section-subtitle">
         Càng tích lũy chi tiêu nhiều, bạn càng nhận được tỷ lệ nhân điểm thưởng cao và nhiều đặc quyền vượt trội.
@@ -659,7 +706,9 @@ require_once ROOT_PATH . '/includes/header.php';
           <?php endif; ?>
 
           <div class="privilege-card-top">
-            <div class="privilege-icon"><?= escapeHtml($tData['badge_icon']) ?></div>
+            <div class="privilege-icon tier-emblem-<?= escapeHtml(strtolower($tCode)) ?>">
+              <?= renderTierIconSvg($tCode, 28) ?>
+            </div>
             <h3 class="privilege-name"><?= escapeHtml($tData['tier_name']) ?></h3>
             <div class="privilege-spent"><?= $minSpentFmt ?></div>
             <div class="privilege-multiplier-badge">
@@ -686,7 +735,14 @@ require_once ROOT_PATH . '/includes/header.php';
   <div id="tab-history" class="profile-tab-pane js-profile-panel" role="tabpanel">
     <div class="tab-section-header">
       <h2 class="tab-section-title">
-        <span>📜</span> Lịch Sử Tích Lũy & Sử Dụng Điểm Thưởng
+        <span class="section-title-icon" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
+            <path d="M3 3v5h5"/>
+            <path d="M12 7v5l3 2"/>
+          </svg>
+        </span>
+        <span>Lịch Sử Tích Lũy &amp; Sử Dụng Điểm Thưởng</span>
       </h2>
       <p class="tab-section-subtitle">
         Theo dõi minh bạch toàn bộ các giao dịch biến động điểm thưởng gắn liền với đơn hàng và đổi voucher.
@@ -782,7 +838,7 @@ require_once ROOT_PATH . '/includes/header.php';
 
       <?php else: ?>
         <div style="padding: 3rem 1.5rem; text-align: center; color: var(--ff-muted-slate);">
-          <div style="font-size: 2.5rem; margin-bottom: 0.5rem;">📜</div>
+          <div style="width:56px; height:56px; border-radius:16px; background:#f1f5f9; color:#64748b; display:inline-flex; align-items:center; justify-content:center; margin-bottom:0.75rem;"><?= ffIcon('history', 26) ?></div>
           <h3 style="color: var(--ff-dark-slate); font-weight: 700; margin: 0 0 0.5rem;">Chưa có giao dịch điểm nào</h3>
           <p style="margin: 0;">Các biến động tích lũy và đổi điểm của bạn sẽ được ghi nhận chi tiết tại đây.</p>
         </div>
@@ -799,9 +855,9 @@ require_once ROOT_PATH . '/includes/header.php';
 
       <?php if (!empty($birthdayStatus['is_birthday_today'])): ?>
         <div style="margin-bottom:1.25rem; background:linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%); border:1.5px solid #fb923c; border-radius:12px; padding:1rem 1.25rem; display:flex; align-items:center; gap:0.85rem;">
-          <div style="font-size:2rem;">🎂</div>
+          <div style="width:46px; height:46px; border-radius:12px; background:#fff; border:1px solid #fed7aa; color:#ea580c; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;"><?= ffIcon('cake', 22) ?></div>
           <div>
-            <strong style="color:#9a3412; font-size:1rem; display:block;">Chúc Mừng Sinh Nhật <?= escapeHtml($user['full_name']) ?>! 🎉</strong>
+            <strong style="color:#9a3412; font-size:1rem; display:block;">Chúc Mừng Sinh Nhật <?= escapeHtml($user['full_name']) ?>!</strong>
             <p style="margin:0.2rem 0 0; font-size:0.85rem; color:#c2410c;">
               FASTFOOD đã gửi tặng bạn voucher ưu đãi sinh nhật độc quyền trong mục <strong>Ví Voucher</strong>. Hãy thưởng thức tiệc ngon hôm nay nhé!
             </p>
@@ -810,14 +866,14 @@ require_once ROOT_PATH . '/includes/header.php';
       <?php endif; ?>
 
       <?php if ($message): ?>
-        <div class="profile-alert-success alert alert-success">
-          <span>✅</span> <?= escapeHtml($message) ?>
+        <div class="profile-alert-success alert alert-success" style="display:flex; align-items:center; gap:8px;">
+          <?= ffIcon('check', 18) ?> <span><?= escapeHtml($message) ?></span>
         </div>
       <?php endif; ?>
 
       <?php if ($error): ?>
-        <div class="profile-alert-danger alert alert-danger">
-          <span>❌</span> <?= escapeHtml($error) ?>
+        <div class="profile-alert-danger alert alert-danger" style="display:flex; align-items:center; gap:8px;">
+          <?= ffIcon('x-circle', 18) ?> <span><?= escapeHtml($error) ?></span>
         </div>
       <?php endif; ?>
 
@@ -854,8 +910,8 @@ require_once ROOT_PATH . '/includes/header.php';
                 <?= escapeHtml($user['email']) ?>
               </span>
             </div>
-            <div style="margin-top:0.35rem; font-size:0.85rem; color:#475569;">
-              🎂 <strong>Ngày sinh:</strong> 
+            <div style="margin-top:0.35rem; font-size:0.85rem; color:#475569; display:flex; align-items:center; gap:5px;">
+              <?= ffIcon('cake', 15) ?> <strong>Ngày sinh:</strong>
               <?= !empty($user['date_of_birth']) ? date('d/m/Y', strtotime($user['date_of_birth'])) : '<span style="color:#94a3b8; font-style:italic;">Chưa cập nhật ngày sinh</span>' ?>
             </div>
             <div class="profile-avatar-actions">
@@ -902,12 +958,12 @@ require_once ROOT_PATH . '/includes/header.php';
         </div>
 
         <div class="profile-form-group">
-          <label class="profile-form-label" for="profile-dob">🎂 Ngày Sinh (Nhận quà ưu đãi sinh nhật)</label>
+          <label class="profile-form-label" for="profile-dob" style="display:inline-flex; align-items:center; gap:6px;"><?= ffIcon('cake', 15) ?> Ngày Sinh (Nhận quà ưu đãi sinh nhật)</label>
           <input type="date" name="date_of_birth" id="profile-dob" class="profile-form-control" 
                  value="<?= escapeHtml($user['date_of_birth'] ?? '') ?>" 
                  max="<?= date('Y-m-d') ?>" min="1920-01-01">
-          <small style="color: var(--ff-muted-slate); font-size: 0.8rem; margin-top: 4px; display: block;">
-            💡 FASTFOOD sẽ tự động gửi tặng bạn voucher ưu đãi độc quyền lên tới 25% vào đúng ngày sinh nhật mỗi năm!
+          <small style="color: var(--ff-muted-slate); font-size: 0.8rem; margin-top: 4px; display: flex; align-items: center; gap: 5px;">
+            <?= ffIcon('bulb', 13) ?> <span>FASTFOOD sẽ tự động gửi tặng bạn voucher ưu đãi độc quyền lên tới 25% vào đúng ngày sinh nhật mỗi năm!</span>
           </small>
         </div>
 

@@ -126,7 +126,7 @@ $fPolicyLinks  = !empty($footerData['policy_links']) && is_array($footerData['po
 
         <div class="welcome-gift-wrap">
           <div class="welcome-glow-ring"></div>
-          <div class="welcome-gift-circle">🎁</div>
+          <div class="welcome-gift-circle"><?= ffIcon('gift', 32) ?></div>
         </div>
 
         <h2 class="welcome-title">Chào Mừng Bạn Mới!</h2>

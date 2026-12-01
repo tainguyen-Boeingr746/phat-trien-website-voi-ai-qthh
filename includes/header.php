@@ -92,14 +92,20 @@ if (!empty($_SESSION['user_favorites']) && is_array($_SESSION['user_favorites'])
       <div class="header-actions">
         <?php if (!$isManager): ?>
           <!-- Cart Link -->
-          <a href="<?= getUrl('cart.php') ?>" class="cart-btn-link" title="Xem giỏ hàng">
-            🛒
+          <a href="<?= getUrl('cart.php') ?>" class="cart-btn-link" title="Xem giỏ hàng" aria-label="Xem giỏ hàng">
+            <svg class="header-action-svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="9" cy="21" r="1"/>
+              <circle cx="20" cy="21" r="1"/>
+              <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
+            </svg>
             <span id="nav-cart-badge" class="cart-counter" style="<?= $cartCount > 0 ? '' : 'display:none;' ?>"><?= $cartCount ?></span>
           </a>
 
           <!-- Favorite Link -->
-          <a href="<?= getUrl('favorites.php') ?>" class="favorite-nav-btn" title="Yêu thích của bạn">
-            ♡
+          <a href="<?= getUrl('favorites.php') ?>" class="favorite-nav-btn<?= $favCount > 0 ? ' is-liked' : '' ?>" title="Yêu thích của bạn" aria-label="Yêu thích của bạn">
+            <svg class="header-action-svg nav-heart-svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+            </svg>
             <span id="nav-favorite-badge" class="cart-counter" style="<?= $favCount > 0 ? '' : 'display:none;' ?>"><?= $favCount ?></span>
           </a>
         <?php endif; ?>
@@ -121,7 +127,9 @@ if (!empty($_SESSION['user_favorites']) && is_array($_SESSION['user_favorites'])
                   <strong class="user-dropdown-name"><?= escapeHtml($currentUser['full_name']) ?></strong>
                   <span class="user-dropdown-email"><?= escapeHtml($currentUser['email']) ?></span>
                   <span class="user-dropdown-role-badge <?= $isManager ? 'role-badge-admin' : 'role-badge-user' ?>">
-                    <?= $isManager ? (isAdmin() ? '⭐ Quản Trị Viên' : '🛡️ Quản Lý Hệ Thống') : '👤 Khách Hàng' ?>
+                    <?= $isManager
+                        ? (isAdmin() ? ffIcon('star', 13) . ' Quản Trị Viên' : ffIcon('shield', 13) . ' Quản Lý Hệ Thống')
+                        : ffIcon('user', 13) . ' Khách Hàng' ?>
                   </span>
                 </div>
               </div>
@@ -198,6 +206,13 @@ if (!empty($_SESSION['user_favorites']) && is_array($_SESSION['user_favorites'])
   <?php endif; ?>
   <script>
     window.BASE_URL = <?= json_encode(BASE_URL) ?>;
+    window.FF_SVG_PATHS = <?= ffSvgPathsJson() ?>;
+    window.ffIcon = function(name, size = 18, cls = '') {
+      const body = (window.FF_SVG_PATHS && window.FF_SVG_PATHS[name]) || (window.FF_SVG_PATHS && window.FF_SVG_PATHS.sparkles) || '';
+      const s = Math.max(10, Number(size) || 18);
+      const clsAttr = cls ? ` class="${String(cls).replace(/"/g, '&quot;')}"` : '';
+      return `<svg${clsAttr} width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex-shrink:0;">${body}</svg>`;
+    };
     window.getApiUrl = function(path) {
       const base = (window.BASE_URL || '').replace(/\/+$/, '');
       const clean = String(path || '').replace(/^\/+/, '');

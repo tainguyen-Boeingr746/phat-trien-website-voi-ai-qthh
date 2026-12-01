@@ -45,6 +45,17 @@ $currentTierData = $tiers[$userTier] ?? ($tiers['BRONZE'] ?? [
     'badge_color' => '#cd7f32'
 ]);
 
+$reorderPrefill = $_SESSION['reorder_prefill'] ?? null;
+if ($reorderPrefill) {
+    unset($_SESSION['reorder_prefill']);
+}
+$defaultName = $reorderPrefill['name'] ?? ($currentUser['full_name'] ?? '');
+$defaultPhone = $reorderPrefill['phone'] ?? ($currentUser['phone'] ?? '');
+$defaultAddress = $reorderPrefill['address'] ?? '';
+$defaultNotes = $reorderPrefill['notes'] ?? '';
+$prefillPay = strtolower((string)($reorderPrefill['payment_method'] ?? 'cod'));
+$selectedPayUi = strtolower((string)($_POST['paymentMethod'] ?? (in_array($prefillPay, ['banking', 'vietqr', 'momo'], true) ? 'vietqr' : 'cod')));
+
 $error = '';
 $subtotal = 0;
 foreach ($cart as $item) {
@@ -287,6 +298,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $variantParts[] = implode(', ', $aVals);
                     }
                 }
+                if (!empty($item['note'])) {
+                    $variantParts[] = trim((string)$item['note']);
+                }
                 $specText = !empty($variantParts) ? mb_substr(implode(' • ', $variantParts), 0, 250, 'UTF-8') : null;
 
                 $itemStmt->execute([
@@ -401,9 +415,25 @@ require_once ROOT_PATH . '/includes/header.php';
 </div>
 
 <main class="container">
+  <?php if (!empty($reorderPrefill['added_count'])): ?>
+    <div style="background:linear-gradient(135deg,#fffaf5,#fff7ed); border:1.5px solid #fed7aa; color:#9a3412; padding:0.95rem 1.2rem; border-radius:12px; margin-bottom:1.25rem; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.75rem;">
+      <div style="font-size:0.92rem; line-height:1.45;">
+        <span style="display:inline-flex; align-items:center; gap:6px;"><?= ffIcon('refresh', 16) ?> <strong>Đã khôi phục <?= (int)$reorderPrefill['added_count'] ?> món từ đơn #<?= escapeHtml($reorderPrefill['order_code'] ?? '') ?></strong> và điền sẵn thông tin giao nhận trước đó.</span>
+        <?php if (!empty($reorderPrefill['skipped_items'])): ?>
+          <div style="font-size:0.82rem; color:#b45309; margin-top:4px; display:flex; align-items:center; gap:5px;">
+            <?= ffIcon('alert', 14) ?> <span>Đã bỏ qua <?= count($reorderPrefill['skipped_items']) ?> món tạm hết hàng: <?= escapeHtml(implode(', ', $reorderPrefill['skipped_items'])) ?>.</span>
+          </div>
+        <?php endif; ?>
+      </div>
+      <a href="<?= getUrl('cart.php') ?>" class="btn btn-outline btn-sm" style="white-space:nowrap; border-color:#fdba74; color:#c2410c; background:#fff; display:inline-flex; align-items:center; gap:5px;">
+        <?= ffIcon('edit', 14) ?> Chỉnh sửa trong giỏ hàng
+      </a>
+    </div>
+  <?php endif; ?>
+
   <?php if ($error): ?>
-    <div style="background:#fef2f2; border:1px solid #fecaca; color:#dc2626; padding:1rem 1.25rem; border-radius:10px; margin-bottom:1.5rem; font-weight:600;">
-      ❌ <?= escapeHtml($error) ?>
+    <div style="background:#fef2f2; border:1px solid #fecaca; color:#dc2626; padding:1rem 1.25rem; border-radius:10px; margin-bottom:1.5rem; font-weight:600; display:flex; align-items:center; gap:8px;">
+      <?= ffIcon('x-circle', 18) ?> <span><?= escapeHtml($error) ?></span>
     </div>
   <?php endif; ?>
 
@@ -412,33 +442,33 @@ require_once ROOT_PATH . '/includes/header.php';
     <div>
       <!-- 1. Thông tin nhận hàng -->
       <div class="card" style="margin-bottom:2rem; padding:1.5rem; background:#fff; border-radius:12px; box-shadow:0 2px 10px rgba(0,0,0,0.04);">
-        <h3 style="font-size:1.2rem; font-weight:800; color:var(--text-main); margin-bottom:1.25rem;">
-          📍 1. Thông Tin Nhận Hàng
+        <h3 style="font-size:1.2rem; font-weight:800; color:var(--text-main); margin-bottom:1.25rem; display:flex; align-items:center; gap:8px;">
+          <?= ffIcon('pin', 20) ?> <span>1. Thông Tin Nhận Hàng</span>
         </h3>
 
         <div class="grid grid-cols-2" style="gap:1rem; margin-bottom:1rem;">
           <div class="form-group">
             <label class="form-label" for="customer-name">Họ và Tên người nhận *</label>
             <input type="text" name="customer_name" id="customer-name" class="form-control" 
-                   value="<?= escapeHtml($_POST['customer_name'] ?? $currentUser['full_name']) ?>" required>
+                   value="<?= escapeHtml($_POST['customer_name'] ?? $defaultName) ?>" required>
           </div>
           <div class="form-group">
             <label class="form-label" for="customer-phone">Số điện thoại liên hệ *</label>
             <input type="tel" name="customer_phone" id="customer-phone" class="form-control" 
-                   value="<?= escapeHtml($_POST['customer_phone'] ?? $currentUser['phone']) ?>" placeholder="0912345678" required>
+                   value="<?= escapeHtml($_POST['customer_phone'] ?? $defaultPhone) ?>" placeholder="0912345678" required>
           </div>
         </div>
 
         <div class="form-group" style="margin-bottom:1rem;">
           <label class="form-label" for="customer-address">Địa chỉ nhận món chi tiết *</label>
           <input type="text" name="customer_address" id="customer-address" class="form-control" 
-                 value="<?= escapeHtml($_POST['customer_address'] ?? '') ?>" placeholder="Số nhà, tên đường, phường/xã..." required>
+                 value="<?= escapeHtml($_POST['customer_address'] ?? $defaultAddress) ?>" placeholder="Số nhà, tên đường, phường/xã..." required>
         </div>
 
         <div class="form-group" style="margin-bottom:0;">
           <label class="form-label" for="customer-notes">Ghi chú đơn hàng (cho tài xế/bếp làm món)</label>
           <input type="text" name="customer_notes" id="customer-notes" class="form-control" 
-                 value="<?= escapeHtml($_POST['customer_notes'] ?? '') ?>" placeholder="Ví dụ: Gọi trước khi giao 5 phút, ít đá...">
+                 value="<?= escapeHtml($_POST['customer_notes'] ?? $defaultNotes) ?>" placeholder="Ví dụ: Gọi trước khi giao 5 phút, ít đá...">
         </div>
       </div>
 
@@ -446,11 +476,11 @@ require_once ROOT_PATH . '/includes/header.php';
       <?php if ($userId > 0): ?>
         <div class="card" style="margin-bottom:2rem; padding:1.5rem; background:#fff; border-radius:12px; box-shadow:0 2px 10px rgba(0,0,0,0.04); border-left:4px solid #ea580c;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.25rem;">
-            <h3 style="font-size:1.2rem; font-weight:800; color:var(--text-main); margin:0;">
-              🎁 2. Điểm Thưởng FASTFOOD Rewards
+            <h3 style="font-size:1.2rem; font-weight:800; color:var(--text-main); margin:0; display:flex; align-items:center; gap:8px;">
+              <?= ffIcon('gift', 20) ?> <span>2. Điểm Thưởng FASTFOOD Rewards</span>
             </h3>
             <span style="display:inline-flex; align-items:center; gap:0.4rem; padding:0.25rem 0.75rem; border-radius:20px; font-size:0.8rem; font-weight:700; background:<?= escapeHtml($currentTierData['badge_color'] ?? '#cd7f32') ?>18; color:<?= escapeHtml($currentTierData['badge_color'] ?? '#cd7f32') ?>; border:1px solid <?= escapeHtml($currentTierData['badge_color'] ?? '#cd7f32') ?>44;">
-              <?= escapeHtml($currentTierData['badge_icon'] ?? '🥉') ?> Hạng <?= escapeHtml($currentTierData['tier_name'] ?? 'Đồng') ?>
+              <?= renderTierIconSvg($userTier, 15) ?> Hạng <?= escapeHtml($currentTierData['tier_name'] ?? 'Đồng') ?>
             </span>
           </div>
 
@@ -511,15 +541,15 @@ require_once ROOT_PATH . '/includes/header.php';
                   +500 điểm (-50K)
                 </button>
               <?php endif; ?>
-              <button type="button" class="btn-quick-points" data-points="<?= $maxUsablePoints ?>" style="padding:0.35rem 0.75rem; border-radius:6px; border:1px solid #ea580c; background:#ea580c; font-size:0.82rem; font-weight:700; color:#fff; cursor:pointer;">
-                ⭐ Dùng tối đa (<?= number_format($maxUsablePoints) ?> điểm)
+              <button type="button" class="btn-quick-points" data-points="<?= $maxUsablePoints ?>" style="padding:0.35rem 0.75rem; border-radius:6px; border:1px solid #ea580c; background:#ea580c; font-size:0.82rem; font-weight:700; color:#fff; cursor:pointer; display:inline-flex; align-items:center; gap:5px;">
+                <?= ffIcon('star', 13) ?><span>Dùng tối đa (<?= number_format($maxUsablePoints) ?> điểm)</span>
               </button>
             </div>
 
             <div id="points-feedback-msg" style="font-size:0.85rem; font-weight:600; min-height:1.25rem; margin-bottom:0.5rem;"></div>
 
-            <p style="font-size:0.78rem; color:var(--text-muted); margin:0; line-height:1.4;">
-              💡 <strong>Tỷ lệ quy đổi:</strong> 100 điểm = 10.000 VNĐ. Điểm sẽ được trừ trực tiếp vào giá trị thanh toán của đơn hàng.
+            <p style="font-size:0.78rem; color:var(--text-muted); margin:0; line-height:1.4; display:flex; align-items:center; gap:6px;">
+              <?= ffIcon('bulb', 14) ?> <span><strong>Tỷ lệ quy đổi:</strong> 100 điểm = 10.000 VNĐ. Điểm sẽ được trừ trực tiếp vào giá trị thanh toán của đơn hàng.</span>
             </p>
           <?php else: ?>
             <p style="font-size:0.85rem; color:#64748b; margin:0; line-height:1.5;">
@@ -532,12 +562,12 @@ require_once ROOT_PATH . '/includes/header.php';
 
       <!-- 3. Phương thức thanh toán -->
       <div class="card" style="padding:1.5rem; background:#fff; border-radius:12px; box-shadow:0 2px 10px rgba(0,0,0,0.04);">
-        <h3 style="font-size:1.2rem; font-weight:800; color:var(--text-main); margin-bottom:1.25rem;">
-          💳 3. Phương Thức Thanh Toán
+        <h3 style="font-size:1.2rem; font-weight:800; color:var(--text-main); margin-bottom:1.25rem; display:flex; align-items:center; gap:8px;">
+          <?= ffIcon('card', 20) ?> <span>3. Phương Thức Thanh Toán</span>
         </h3>
 
-        <label class="payment-method-card" style="display:flex; align-items:center; gap:1rem; padding:1rem; border:2px solid var(--border-color); border-radius:10px; margin-bottom:1rem; cursor:pointer;">
-          <input type="radio" name="paymentMethod" value="cod" checked style="accent-color:var(--primary-color);">
+        <label class="payment-method-card" style="display:flex; align-items:center; gap:1rem; padding:1rem; border:2px solid <?= $selectedPayUi === 'cod' ? '#00b14f' : 'var(--border-color)' ?>; background:<?= $selectedPayUi === 'cod' ? '#f6fef9' : '#fff' ?>; border-radius:10px; margin-bottom:1rem; cursor:pointer;">
+          <input type="radio" name="paymentMethod" value="cod" <?= $selectedPayUi === 'cod' ? 'checked' : '' ?> style="accent-color:var(--primary-color);">
           <div style="width:44px; height:44px; border-radius:8px; background:#e8f8ee; color:#00b14f; display:flex; align-items:center; justify-content:center; font-weight:800;">
             COD
           </div>
@@ -547,8 +577,8 @@ require_once ROOT_PATH . '/includes/header.php';
           </div>
         </label>
 
-        <label class="payment-method-card" style="display:flex; align-items:center; gap:1rem; padding:1rem; border:2px solid #ea580c; background:#fffaf6; border-radius:10px; margin-bottom:1rem; cursor:pointer;">
-          <input type="radio" name="paymentMethod" value="vietqr" style="accent-color:var(--primary-color);">
+        <label class="payment-method-card" style="display:flex; align-items:center; gap:1rem; padding:1rem; border:2px solid <?= $selectedPayUi === 'vietqr' ? '#ea580c' : '#fed7aa' ?>; background:<?= $selectedPayUi === 'vietqr' ? '#fff7ed' : '#fffaf6' ?>; border-radius:10px; margin-bottom:1rem; cursor:pointer;">
+          <input type="radio" name="paymentMethod" value="vietqr" <?= $selectedPayUi === 'vietqr' ? 'checked' : '' ?> style="accent-color:var(--primary-color);">
           <div style="width:44px; height:44px; border-radius:8px; background:#ffedd5; color:#ea580c; display:flex; align-items:center; justify-content:center; font-weight:900;">
             QR
           </div>
@@ -588,18 +618,23 @@ require_once ROOT_PATH . '/includes/header.php';
                   <strong><?= escapeHtml($item['name']) ?></strong>
                   <span style="color:var(--text-muted);"> × <?= $item['qty'] ?></span>
                   <?php if (!empty($item['size']['name'])): ?>
-                    <div style="font-size:0.75rem; color:#2563eb; font-weight:700; margin-top:2px;">
-                      📏 Cỡ: <?= escapeHtml($item['size']['name']) ?><?= !empty($item['size']['price']) ? ' (+' . formatVND($item['size']['price']) . ')' : '' ?>
+                    <div style="font-size:0.75rem; color:#2563eb; font-weight:700; margin-top:2px; display:flex; align-items:center; gap:4px;">
+                      <?= ffIcon('ruler', 12) ?> <span>Cỡ: <?= escapeHtml($item['size']['name']) ?><?= !empty($item['size']['price']) ? ' (+' . formatVND($item['size']['price']) . ')' : '' ?></span>
                     </div>
                   <?php endif; ?>
                   <?php if (!empty($item['toppings']) && is_array($item['toppings'])): ?>
-                    <div style="font-size:0.75rem; color:#ea580c; font-weight:600; margin-top:2px;">
-                      ✨ Topping: <?= implode(', ', array_map(function($t) { return escapeHtml($t['name']); }, $item['toppings'])) ?>
+                    <div style="font-size:0.75rem; color:#ea580c; font-weight:600; margin-top:2px; display:flex; align-items:center; gap:4px;">
+                      <?= ffIcon('sparkles', 12) ?> <span>Topping: <?= implode(', ', array_map(function($t) { return escapeHtml($t['name']); }, $item['toppings'])) ?></span>
                     </div>
                   <?php endif; ?>
                   <?php if (!empty($item['attributes']) && is_array($item['attributes'])): ?>
-                    <div style="font-size:0.72rem; color:#64748b; font-weight:500; margin-top:1px;">
-                      🏷️ <?= implode(' • ', array_map(function($a) { return escapeHtml($a['name'] . ': ' . $a['value']); }, $item['attributes'])) ?>
+                    <div style="font-size:0.72rem; color:#64748b; font-weight:500; margin-top:1px; display:flex; align-items:center; gap:4px;">
+                      <?= ffIcon('tag', 12) ?> <span><?= implode(' • ', array_map(function($a) { return escapeHtml($a['name'] . ': ' . $a['value']); }, $item['attributes'])) ?></span>
+                    </div>
+                  <?php endif; ?>
+                  <?php if (!empty($item['note'])): ?>
+                    <div style="font-size:0.72rem; color:#64748b; font-style:italic; margin-top:1px; display:flex; align-items:center; gap:4px;">
+                      <?= ffIcon('note', 12) ?> <span><?= escapeHtml($item['note']) ?></span>
                     </div>
                   <?php endif; ?>
                 </div>
@@ -664,8 +699,8 @@ require_once ROOT_PATH . '/includes/header.php';
           <span id="order-total-display" style="color:var(--primary-color); font-size:1.4rem; font-weight:800;"><?= formatVND($total) ?></span>
         </div>
 
-        <button type="submit" class="btn btn-primary btn-lg" style="width:100%; margin-top:1.5rem; font-size:1.05rem;">
-          🚀 Xác Nhận Đặt Hàng
+        <button type="submit" class="btn btn-primary btn-lg" style="width:100%; margin-top:1.5rem; font-size:1.05rem; display:inline-flex; align-items:center; justify-content:center; gap:8px;">
+          <?= ffIcon('check', 18) ?> <span>Xác Nhận Đặt Hàng</span>
         </button>
 
         <p style="font-size:0.8rem; color:var(--text-muted); text-align:center; margin-top:0.75rem; line-height:1.4;">
@@ -716,7 +751,7 @@ document.addEventListener('DOMContentLoaded', function() {
       if (totalDisplay) totalDisplay.textContent = formatVND(cfg.payableBeforePoints);
       if (feedbackMsg) {
         feedbackMsg.style.color = '#dc2626';
-        feedbackMsg.textContent = '⚠️ Tối thiểu cần ' + cfg.minRedeem + ' điểm để đổi giảm giá.';
+        feedbackMsg.innerHTML = `<span style="display:inline-flex;align-items:center;gap:5px;">${window.ffIcon ? window.ffIcon('alert', 14) : ''}<span>Tối thiểu cần ${cfg.minRedeem} điểm để đổi giảm giá.</span></span>`;
       }
       return;
     }
@@ -726,7 +761,7 @@ document.addEventListener('DOMContentLoaded', function() {
       if (totalDisplay) totalDisplay.textContent = formatVND(cfg.payableBeforePoints);
       if (feedbackMsg) {
         feedbackMsg.style.color = '#dc2626';
-        feedbackMsg.textContent = '⚠️ Số điểm không được vượt quá ' + cfg.maxUsablePoints.toLocaleString('vi-VN') + ' điểm.';
+        feedbackMsg.innerHTML = `<span style="display:inline-flex;align-items:center;gap:5px;">${window.ffIcon ? window.ffIcon('alert', 14) : ''}<span>Số điểm không được vượt quá ${cfg.maxUsablePoints.toLocaleString('vi-VN')} điểm.</span></span>`;
       }
       return;
     }
@@ -741,7 +776,7 @@ document.addEventListener('DOMContentLoaded', function() {
     if (totalDisplay) totalDisplay.textContent = formatVND(netTotal);
     if (feedbackMsg) {
       feedbackMsg.style.color = '#16a34a';
-      feedbackMsg.textContent = '✅ Áp dụng giảm ' + formatVND(discountVnd) + ' thành công!';
+      feedbackMsg.innerHTML = `<span style="display:inline-flex;align-items:center;gap:5px;">${window.ffIcon ? window.ffIcon('check', 14) : ''}<span>Áp dụng giảm ${formatVND(discountVnd)} thành công!</span></span>`;
     }
   }
 

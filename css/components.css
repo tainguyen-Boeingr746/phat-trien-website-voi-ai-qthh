@@ -133,6 +133,17 @@
   transform: translateY(-2px);
 }
 
+.header-action-svg {
+  display: block;
+  flex-shrink: 0;
+  transition: transform var(--transition-fast);
+}
+
+.cart-btn-link:hover .header-action-svg,
+.favorite-nav-btn:hover .header-action-svg {
+  transform: scale(1.06);
+}
+
 .cart-counter {
   position: absolute;
   top: -6px;
@@ -183,6 +194,15 @@
 .favorite-nav-btn.is-liked {
   color: var(--primary-color);
   background: var(--primary-light);
+}
+
+.favorite-nav-btn.is-liked .nav-heart-svg {
+  fill: currentColor;
+}
+
+.favorite-nav-btn.is-liked:hover {
+  color: #FFFFFF;
+  background: var(--primary-color);
 }
 
 /* User Account Dropdown */
@@ -906,6 +926,14 @@
 .favorite-btn.is-liked:hover {
   background: var(--primary-color);
   color: #FFFFFF;
+}
+
+.favorite-btn svg {
+  display: block;
+}
+
+.favorite-btn.is-liked svg {
+  fill: currentColor;
 }
 
 /* --- Back Arrow Button --- */

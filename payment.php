@@ -124,7 +124,7 @@ require_once ROOT_PATH . '/includes/header.php';
     <!-- Hướng dẫn tự động 24/7 -->
     <div style="padding:0.75rem 1rem; border-radius:10px; background:#fff7ed; border:1px solid #fed7aa; color:#9a3412; font-size:0.85rem; text-align:left; line-height:1.5;">
       <div style="font-weight:700; margin-bottom:3px; display:flex; align-items:center; gap:5px;">
-        <span>⚡</span> Tự động duyệt đơn 24/7 qua SePay / VietQR
+        <?= ffIcon('bolt', 15) ?><span>Tự động duyệt đơn 24/7 qua SePay / VietQR</span>
       </div>
       <div>Hệ thống sẽ <strong>tự động chuyển trạng thái ngay khi nhận được tiền</strong> (khoảng 5 - 30 giây). Bạn không cần gửi biên lai hay hình ảnh chuyển khoản.</div>
     </div>
@@ -133,13 +133,13 @@ require_once ROOT_PATH . '/includes/header.php';
     <div class="payment-actions">
       <form action="<?= getUrl("payment.php?orderCode=" . urlencode($orderCode)) ?>" method="POST" style="margin:0;">
         <input type="hidden" name="confirm_paid" value="1">
-        <button type="submit" class="btn btn-primary" style="background:#16a34a; border-color:#16a34a;">
-          ✅ Tôi đã hoàn tất chuyển tiền
+        <button type="submit" class="btn btn-primary" style="background:#16a34a; border-color:#16a34a; display:inline-flex; align-items:center; gap:6px;">
+          <?= ffIcon('check', 15) ?><span>Tôi đã hoàn tất chuyển tiền</span>
         </button>
       </form>
 
-      <button type="button" class="btn btn-primary" id="btn-check-payment" onclick="checkPaymentStatus()">
-        🔄 Kiểm tra giao dịch
+      <button type="button" class="btn btn-primary" id="btn-check-payment" onclick="checkPaymentStatus()" style="display:inline-flex; align-items:center; gap:6px;">
+        <?= ffIcon('refresh', 15) ?><span>Kiểm tra giao dịch</span>
       </button>
 
       <form action="<?= getUrl("payment.php?orderCode=" . urlencode($orderCode)) ?>" method="POST" style="margin:0;">
@@ -219,7 +219,7 @@ async function checkPaymentStatus(isManual = false) {
       } catch (e) {}
       try { localStorage.setItem('ff_vouchers_dirty', String(Date.now())); } catch (e) {}
       document.getElementById('payment-status-desc').innerHTML = 
-        '<strong style="color:var(--success); font-size:1.1rem;">🎉 Thanh toán thành công! Đang chuyển đến đơn hàng...</strong>';
+        `<strong style="color:var(--success); font-size:1.1rem; display:inline-flex; align-items:center; gap:6px;">${window.ffIcon ? window.ffIcon('check', 18) : ''}<span>Thanh toán thành công! Đang chuyển đến đơn hàng...</span></strong>`;
       setTimeout(() => {
         window.location.href = `<?= getUrl('order-tracking.php') ?>?id=${encodeURIComponent(orderCode)}`;
       }, 1200);
@@ -238,7 +238,7 @@ async function checkPaymentStatus(isManual = false) {
   } finally {
     if (isManual && btn) {
       btn.disabled = false;
-      btn.textContent = '🔄 Kiểm tra giao dịch';
+      btn.innerHTML = `${window.ffIcon ? window.ffIcon('refresh', 15) : ''}<span>Kiểm tra giao dịch</span>`;
     }
   }
 }

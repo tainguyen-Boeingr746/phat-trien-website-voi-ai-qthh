@@ -137,7 +137,7 @@ require_once ROOT_PATH . '/includes/header.php';
       <!-- Foods Grid -->
       <?php if (empty($products)): ?>
         <div style="text-align:center; padding:4rem 1rem; color:var(--text-muted);">
-          <div style="font-size:3rem; margin-bottom:1rem;">🍽️</div>
+          <div style="width:64px; height:64px; border-radius:18px; background:var(--primary-light); color:var(--primary-color); display:inline-flex; align-items:center; justify-content:center; margin-bottom:1rem;"><?= ffIcon('utensils', 30) ?></div>
           <h3>Không tìm thấy món ăn phù hợp</h3>
           <p>Thử tìm với từ khóa khác hoặc quay lại danh mục tất cả.</p>
           <a href="<?= getUrl('foods.php') ?>" class="btn btn-primary" style="margin-top:1rem;">Xem toàn bộ thực đơn</a>
@@ -160,7 +160,7 @@ function toggleFavorite(productId, btn) {
     window.FavoritesManager.toggle(productId, btn);
   } else {
     const isLiked = btn.classList.toggle('is-liked');
-    btn.textContent = isLiked ? '♥' : '♡';
+    if (!btn.querySelector('svg')) btn.textContent = isLiked ? '♥' : '♡';
   }
 }
 

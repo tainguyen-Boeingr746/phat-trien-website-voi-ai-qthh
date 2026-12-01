@@ -4,6 +4,7 @@
  */
 date_default_timezone_set('Asia/Ho_Chi_Minh');
 require_once dirname(__DIR__) . '/config/config.php';
+require_once ROOT_PATH . '/helpers/loyalty.php';
 requireAdminOrStaff();
 
 $currentUser = currentUser();
@@ -72,8 +73,8 @@ $products = array_map(function($p) {
 $bsRaw = $db->query("SELECT content FROM website_content WHERE collection_name = 'bestseller' LIMIT 1")->fetchColumn();
 $bsConfig = $bsRaw ? json_decode($bsRaw, true) : [
     'title'         => 'Món Ăn Bán Chạy Nhất (Best Sellers)',
-    'subtitle'      => 'Được khách hàng đặt nhiều nhất trong tuần qua - Ưu đãi giờ vàng giới hạn!',
-    'badge'         => '🔥 GIỜ VÀNG BEST SELLER',
+    'subtitle'      => 'Được khách hàng đặt nhiều nhất trong ngày - Ưu đãi giờ vàng giới hạn!',
+    'badge'         => 'GIỜ VÀNG BEST SELLER',
     'timer_enabled' => 1,
     'end_time'      => date('Y-m-d H:i:s', strtotime('+2 days 23:59:59')),
     'discount_text' => 'Ưu đãi có hạn',
@@ -7826,7 +7827,35 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
     .tier-select-card.tier-silver.is-selected { border-color: #64748b; background: #f8fafc; box-shadow: 0 0 0 3px rgba(100, 116, 139, 0.14); }
     .tier-select-card.tier-gold.is-selected { border-color: #eab308; background: #fefce8; box-shadow: 0 0 0 3px rgba(234, 179, 8, 0.18); }
     .tier-select-card.tier-diamond.is-selected { border-color: #06b6d4; background: #ecfeff; box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.16); }
-    .tier-select-icon { font-size: 22px; line-height: 1; }
+    .tier-select-icon { font-size: 22px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; }
+    .vc-select-icon,
+    .chat-badge-icon,
+    .picker-header-icon,
+    .ai-avatar-icon,
+    .bubble-avatar,
+    .vc-type-card .vc-type-icon,
+    .mem-inline-icon { display: inline-flex; align-items: center; justify-content: center; }
+    .vc-quick-tab,
+    .bs-action-btn,
+    .prompt-chip,
+    .quick-reply-chip,
+    .vc-btn-bday,
+    .bn-btn-edit,
+    .bn-btn-del,
+    .bn-add-btn,
+    .ft-save-btn,
+    .banner-tab-btn,
+    .tier-badge,
+    .vc-scope-chip,
+    .chat-assistant-status-pill,
+    .ai-chip,
+    .ai-action-btn,
+    .ai-clear-btn,
+    .btn-picker-trigger { display: inline-flex; align-items: center; gap: 6px; }
+    .bn-card-schedule,
+    .bn-card-link,
+    .ft-preview-hotline,
+    .ft-preview-meta { display: flex; align-items: center; gap: 6px; }
     .tier-select-name { font-size: 12.5px; font-weight: 800; color: #0f172a; }
     .tier-select-meta { font-size: 10px; color: #64748b; font-weight: 600; }
     .quick-pts-row {
@@ -8368,10 +8397,16 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
       border-radius: 999px;
     }
 
+    .content > .table-panel thead th:last-child,
+    .content > .table-panel tbody td:last-child {
+      text-align: center;
+    }
+
     .content > .table-panel .row-actions {
-      display: inline-flex;
+      display: flex;
       align-items: center;
-      justify-content: flex-end;
+      justify-content: center;
+      width: 100%;
       gap: 6px;
       white-space: nowrap;
     }
@@ -8902,13 +8937,14 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
     }
 
     .bn-cell-actions {
-      text-align: right;
+      text-align: center;
       white-space: nowrap;
     }
 
     .bn-action-group {
       display: inline-flex;
       align-items: center;
+      justify-content: center;
       gap: 6px;
       flex-wrap: nowrap;
     }
@@ -9592,7 +9628,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
             <div class="chat-inbox-heading">
               <div class="chat-heading-top-row">
                 <div class="chat-heading-brand">
-                  <span class="chat-badge-icon">💬</span>
+                  <span class="chat-badge-icon" style="color:#ea580c;"><?= ffIcon('message', 18) ?></span>
                   <div>
                     <h2>Hộp Thư Khách Hàng</h2>
                     <p>Chat Trực Tiếp Với Khách Hàng</p>
@@ -9607,7 +9643,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
               </div>
 
               <div class="chat-direct-banner" style="padding: 10px 12px; border-radius: 12px; background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; font-size: 12.5px; line-height: 1.45; margin-bottom: 12px;">
-                <strong>👨‍💼 Chat trực tiếp với khách hàng</strong><br>
+                <strong style="display:inline-flex;align-items:center;gap:6px;"><?= ffIcon('headset', 15) ?> Chat trực tiếp với khách hàng</strong><br>
                 Mọi tin nhắn của khách được gửi thẳng vào đây để Admin phản hồi trực tiếp.
               </div>
 
@@ -9623,7 +9659,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           <section class="chat-inbox-panel chat-thread" aria-label="Nội dung cuộc trò chuyện">
             <header class="chat-thread-heading">
               <div class="chat-customer-profile">
-                <div class="chat-customer-avatar" id="chat-customer-avatar">👤</div>
+                <div class="chat-customer-avatar" id="chat-customer-avatar"><?= ffIcon('user', 18) ?></div>
                 <div class="chat-customer-info">
                   <div class="chat-customer-name-row">
                     <h2 id="chat-thread-title">Chọn một khách hàng</h2>
@@ -9633,10 +9669,10 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
                 </div>
               </div>
               <div class="chat-thread-actions">
-                <span class="chat-assistant-status-pill direct" id="chat-assistant-status">👨‍💼 Chat trực tiếp</span>
+                <span class="chat-assistant-status-pill direct" id="chat-assistant-status"><?= ffIcon('headset', 14) ?> Chat trực tiếp</span>
                 <button type="button" class="ai-action-btn btn-sm" id="btn-delete-conv"
                   title="Xóa cuộc trò chuyện này" style="display: none; background: #fee2e2; color: #b91c1c; border-color: #fca5a5; margin-left: 6px;">
-                  🗑️ Xóa hội thoại
+                  <?= ffIcon('trash', 14) ?> Xóa hội thoại
                 </button>
               </div>
             </header>
@@ -9647,28 +9683,28 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
             <div class="admin-chat-ai-bar" id="admin-chat-ai-bar">
               <div class="ai-bar-header">
                 <div class="ai-bar-title">
-                  <span>💬</span>
+                  <span><?= ffIcon('message', 15) ?></span>
                   <strong>Công Cụ Phản Hồi Nhanh</strong>
                 </div>
                 <div class="ai-bar-controls">
                   <button type="button" class="ai-action-btn" id="btn-ai-open-picker"
                     title="Mở Kho Món Ăn FASTFOOD để chọn món và 1-click gửi thẻ vào cuộc trò chuyện">
-                    🍔 Kho Món Ăn (1-Click Gửi)
+                    <?= ffIcon('utensils', 15) ?> Kho Món Ăn (1-Click Gửi)
                   </button>
                 </div>
               </div>
               <div class="ai-quick-chips" id="ai-quick-chips">
                 <span class="quick-chip-label">Mẫu nhanh:</span>
                 <button type="button" class="ai-chip"
-                  data-text="Dạ chào bạn, FASTFOOD đã nhận được yêu cầu và đang xử lý ngay cho bạn đây ạ!">⚡ Chào &amp; Nhận đơn</button>
+                  data-text="Dạ chào bạn, FASTFOOD đã nhận được yêu cầu và đang xử lý ngay cho bạn đây ạ!"><?= ffIcon('bolt', 13) ?> Chào &amp; Nhận đơn</button>
                 <button type="button" class="ai-chip"
-                  data-text="Đơn hàng của bạn đang được quán chuẩn bị nóng hổi và sắp bàn giao cho tài xế rồi bạn nhé!">🍳 Quán đang làm món</button>
+                  data-text="Đơn hàng của bạn đang được quán chuẩn bị nóng hổi và sắp bàn giao cho tài xế rồi bạn nhé!"><?= ffIcon('flame', 13) ?> Quán đang làm món</button>
                 <button type="button" class="ai-chip"
-                  data-text="Tài xế FASTFOOD đang trên đường giao đến bạn, bạn chú ý điện thoại trong 5-10 phút tới nhé!">🛵 Đang giao hàng</button>
+                  data-text="Tài xế FASTFOOD đang trên đường giao đến bạn, bạn chú ý điện thoại trong 5-10 phút tới nhé!"><?= ffIcon('truck', 13) ?> Đang giao hàng</button>
                 <button type="button" class="ai-chip"
-                  data-text="Dạ quán hoạt động từ 06:00 đến 23:30 tại 16 Hoàng Diệu, Buôn Ma Thuột. Bạn cần đặt món nào ạ?">🏠 Giờ mở cửa &amp; Địa chỉ</button>
+                  data-text="Dạ quán hoạt động từ 06:00 đến 23:30 tại 16 Hoàng Diệu, Buôn Ma Thuột. Bạn cần đặt món nào ạ?"><?= ffIcon('home', 13) ?> Giờ mở cửa &amp; Địa chỉ</button>
                 <button type="button" class="ai-chip"
-                  data-text="FASTFOOD chân thành xin lỗi bạn vì sự bất tiện này. Quán xin gửi tặng bạn mã giảm giá FASTFOOD20 cho đơn hàng tiếp theo ạ!">🎁 Xin lỗi &amp; Tặng mã</button>
+                  data-text="FASTFOOD chân thành xin lỗi bạn vì sự bất tiện này. Quán xin gửi tặng bạn mã giảm giá FASTFOOD20 cho đơn hàng tiếp theo ạ!"><?= ffIcon('gift', 13) ?> Xin lỗi &amp; Tặng mã</button>
               </div>
             </div>
 
@@ -9687,7 +9723,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
             <form class="admin-chat-form" id="admin-chat-form">
               <div class="admin-chat-tools-cluster">
                 <button type="button" class="btn-picker-trigger" id="btn-open-product-picker" title="Mở Kho Món Ăn FASTFOOD tra cứu & 1-click gửi thẻ">
-                  <span>🍔 Kho Món Ăn</span>
+                  <?= ffIcon('utensils', 15) ?><span>Kho Món Ăn</span>
                 </button>
                 <input type="file" id="admin-chat-file-input" accept="image/jpeg,image/png,image/webp" style="display: none;">
                 <button type="button" class="btn-attach-trigger" id="admin-chat-attach-btn" title="Gửi hình ảnh (JPG, PNG, WEBP tối đa 5MB)">
@@ -9711,7 +9747,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
             <aside class="admin-product-picker-drawer" id="admin-product-picker-drawer" hidden aria-label="Kho Món Ăn FASTFOOD">
               <div class="picker-drawer-header">
                 <div class="picker-header-title">
-                  <span class="picker-header-icon">🍔</span>
+                  <span class="picker-header-icon" style="color:#ea580c;"><?= ffIcon('utensils', 18) ?></span>
                   <div>
                     <h3>Kho Món Ăn FASTFOOD</h3>
                     <p>Tra cứu nhanh &amp; 1-click gửi thẻ món vào chat</p>
@@ -9753,7 +9789,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
 
               <div class="picker-drawer-footer">
                 <span id="picker-status-summary">Hiển thị 0 món ăn</span>
-                <span class="picker-guide-text">⚡ Nhấp <strong>"Gửi vào chat"</strong> để gửi ngay thẻ món cho khách</span>
+                <span class="picker-guide-text" style="display:inline-flex;align-items:center;gap:4px;"><?= ffIcon('bolt', 13) ?> Nhấp <strong>"Gửi vào chat"</strong> để gửi ngay thẻ món cho khách</span>
               </div>
             </aside>
           </section>
@@ -9764,7 +9800,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
             <header class="ai-bot-header">
               <div class="ai-bot-header-left">
                 <div class="ai-avatar-wrap">
-                  <span class="ai-avatar-icon">🤖</span>
+                  <span class="ai-avatar-icon" style="color:#fff;"><?= ffIcon('headset', 20) ?></span>
                   <span class="ai-status-indicator online"></span>
                 </div>
                 <div>
@@ -9774,7 +9810,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
               </div>
               <div class="ai-bot-header-right">
                 <button type="button" class="ai-clear-btn" id="btn-clear-ai-history" title="Làm mới cuộc trò chuyện">
-                  🔄 Đoạn chat mới
+                  <?= ffIcon('refresh', 14) ?><span>Đoạn chat mới</span>
                 </button>
               </div>
             </header>
@@ -9783,7 +9819,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
               <!-- Tin nhắn mở đầu của AI -->
               <article class="ai-chat-bubble assistant">
                 <div class="bubble-header">
-                  <span class="bubble-avatar">🤖</span>
+                  <span class="bubble-avatar" style="color:#ea580c;"><?= ffIcon('headset', 15) ?></span>
                   <strong>Trợ lý AI FASTFOOD</strong>
                   <span class="bubble-time">Sẵn sàng</span>
                 </div>
@@ -9792,29 +9828,25 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
                     thông minh đồng hành cùng bạn trong việc quản lý và phát triển nền tảng đặt đồ ăn.</p>
                   <p>Bạn có thể hỏi tôi bất kỳ nghiệp vụ nào:</p>
                   <ul>
-                    <li>📊 <strong>Doanh thu &amp; Vận hành:</strong> Phân tích giờ cao điểm, xu hướng đặt món của các
+                    <li><span style="display:inline-flex;align-items:center;gap:5px;color:#ea580c;vertical-align:middle;"><?= ffIcon('chart', 14) ?></span> <strong>Doanh thu &amp; Vận hành:</strong> Phân tích giờ cao điểm, xu hướng đặt món của các
                       quán Buôn Ma Thuột.</li>
-                    <li>📋 <strong>Chính sách hệ thống:</strong> Quy tắc tăng 3% phí ship khi hủy đơn, điều kiện áp dụng
+                    <li><span style="display:inline-flex;align-items:center;gap:5px;color:#2563eb;vertical-align:middle;"><?= ffIcon('clipboard', 14) ?></span> <strong>Chính sách hệ thống:</strong> Quy tắc tăng 3% phí ship khi hủy đơn, điều kiện áp dụng
                       mã giảm giá.</li>
-                    <li>✍️ <strong>Soạn thảo nội dung:</strong> Viết tin nhắn CSKH, kịch bản giải quyết khiếu nại, thông
+                    <li><span style="display:inline-flex;align-items:center;gap:5px;color:#7c3aed;vertical-align:middle;"><?= ffIcon('edit', 14) ?></span> <strong>Soạn thảo nội dung:</strong> Viết tin nhắn CSKH, kịch bản giải quyết khiếu nại, thông
                       báo ưu đãi.</li>
-                    <li>🍔 <strong>Thực đơn &amp; Quán ăn:</strong> Quản lý danh sách 260 món ăn, giá tiền và tùy chọn
+                    <li><span style="display:inline-flex;align-items:center;gap:5px;color:#059669;vertical-align:middle;"><?= ffIcon('utensils', 14) ?></span> <strong>Thực đơn &amp; Quán ăn:</strong> Quản lý danh sách 260 món ăn, giá tiền và tùy chọn
                       topping.</li>
                   </ul>
                 </div>
                 <div class="ai-prompt-suggestions" id="ai-starter-prompts">
                   <button type="button" class="prompt-chip"
-                    data-prompt="Phân tích tình hình doanh thu và các giờ cao điểm đặt món">📈 Phân tích doanh thu &amp;
-                    Giờ cao điểm</button>
+                    data-prompt="Phân tích tình hình doanh thu và các giờ cao điểm đặt món"><?= ffIcon('trending', 13) ?><span>Phân tích doanh thu &amp; Giờ cao điểm</span></button>
                   <button type="button" class="prompt-chip"
-                    data-prompt="Chính sách phí giao hàng và quy tắc tăng 3% khi khách hủy đơn như thế nào?">📋 Chính
-                    sách phí ship &amp; Hủy đơn</button>
+                    data-prompt="Chính sách phí giao hàng và quy tắc tăng 3% khi khách hủy đơn như thế nào?"><?= ffIcon('clipboard', 13) ?><span>Chính sách phí ship &amp; Hủy đơn</span></button>
                   <button type="button" class="prompt-chip"
-                    data-prompt="Soạn mẫu thông báo khuyến mãi giảm giá 50K cuối tuần cho khách">✍️ Soạn tin nhắn khuyến
-                    mãi cuối tuần</button>
+                    data-prompt="Soạn mẫu thông báo khuyến mãi giảm giá 50K cuối tuần cho khách"><?= ffIcon('edit', 13) ?><span>Soạn tin nhắn khuyến mãi cuối tuần</span></button>
                   <button type="button" class="prompt-chip"
-                    data-prompt="Hướng dẫn quy trình chuẩn xử lý khi khách hàng đánh giá 1 sao vì đồ ăn giao trễ">🛡️
-                    Cách xử lý khiếu nại khách hàng 1 sao</button>
+                    data-prompt="Hướng dẫn quy trình chuẩn xử lý khi khách hàng đánh giá 1 sao vì đồ ăn giao trễ"><?= ffIcon('shield', 13) ?><span>Cách xử lý khiếu nại khách hàng 1 sao</span></button>
                 </div>
               </article>
             </div>
@@ -9865,13 +9897,13 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           <div class="bs-header">
             <div>
               <h2 class="bs-header-title">
-                <span class="bs-header-icon">🔥</span>
+                <span class="bs-header-icon"><?= ffIcon('flame', 20) ?></span>
                 <span>Cài Đặt Mục Best Seller &amp; Giờ Vàng Đếm Ngược</span>
               </h2>
               <p class="bs-header-desc">Tùy chỉnh tiêu đề, đồng hồ đếm ngược Flash Deal và chọn danh sách món ăn bán chạy nhất hiển thị trên Trang Chủ.</p>
             </div>
             <button type="button" class="primary-button" id="btn-save-bestseller" style="background:#ea580c; border-color:#ea580c; padding:10px 22px; font-size:14px; font-weight:700; border-radius:10px; display:inline-flex; align-items:center; gap:7px; box-shadow:0 6px 16px rgba(234,88,12,.22);">
-              <span>💾</span> Lưu Cài Đặt Best Seller
+              <?= ffIcon('save', 16) ?><span>Lưu Cài Đặt Best Seller</span>
             </button>
           </div>
 
@@ -9887,12 +9919,12 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
 
               <div class="bs-field">
                 <label class="bs-label" for="bs-cfg-subtitle">Mô tả phụ (Subtitle)</label>
-                <input type="text" id="bs-cfg-subtitle" class="bs-input" value="<?= escapeHtml($bsConfig['subtitle'] ?? 'Được khách hàng đặt nhiều nhất trong tuần qua - Ưu đãi giờ vàng giới hạn!') ?>">
+                <input type="text" id="bs-cfg-subtitle" class="bs-input" value="<?= escapeHtml($bsConfig['subtitle'] ?? 'Được khách hàng đặt nhiều nhất trong ngày - Ưu đãi giờ vàng giới hạn!') ?>">
               </div>
 
               <div class="bs-field">
                 <label class="bs-label" for="bs-cfg-badge">Nhãn huy hiệu (Badge Tag)</label>
-                <input type="text" id="bs-cfg-badge" class="bs-input" value="<?= escapeHtml($bsConfig['badge'] ?? '🔥 GIỜ VÀNG BEST SELLER') ?>" placeholder="Ví dụ: 🔥 GIỜ VÀNG BEST SELLER">
+                <input type="text" id="bs-cfg-badge" class="bs-input" value="<?= escapeHtml($bsConfig['badge'] ?? 'GIỜ VÀNG BEST SELLER') ?>" placeholder="Ví dụ: GIỜ VÀNG BEST SELLER">
               </div>
 
               <div class="bs-field">
@@ -9943,14 +9975,14 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
                     <div class="bs-preview-title-row">
                       <strong class="bs-preview-title" id="preview-bs-title"><?= escapeHtml($bsConfig['title'] ?? 'Món Ăn Bán Chạy Nhất (Best Sellers)') ?></strong>
                       <span class="bs-preview-badge" id="preview-bs-badge" style="<?= empty($bsConfig['badge']) ? 'display:none;' : '' ?>">
-                        <?= escapeHtml($bsConfig['badge'] ?? '🔥 GIỜ VÀNG BEST SELLER') ?>
+                        <?= escapeHtml($bsConfig['badge'] ?? 'GIỜ VÀNG BEST SELLER') ?>
                       </span>
                     </div>
-                    <small class="bs-preview-subtitle" id="preview-bs-subtitle"><?= escapeHtml($bsConfig['subtitle'] ?? 'Được khách hàng đặt nhiều nhất trong tuần qua') ?></small>
+                    <small class="bs-preview-subtitle" id="preview-bs-subtitle"><?= escapeHtml($bsConfig['subtitle'] ?? 'Được khách hàng đặt nhiều nhất trong ngày - Ưu đãi giờ vàng giới hạn!') ?></small>
                   </div>
 
                   <div class="bs-preview-timer" id="preview-bs-timer" style="<?= empty($bsConfig['timer_enabled']) ? 'display:none;' : '' ?>">
-                    <span>⏳ Kết thúc:</span>
+                    <span style="display:inline-flex;align-items:center;gap:4px;"><?= ffIcon('clock', 13) ?> Kết thúc:</span>
                     <span class="bs-preview-digit" id="preview-bs-hours">00</span> :
                     <span class="bs-preview-digit" id="preview-bs-minutes">00</span> :
                     <span class="bs-preview-digit" id="preview-bs-seconds">00</span>
@@ -9976,15 +10008,15 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
               </div>
               <div class="bs-picker-controls">
                 <div class="bs-search-box">
-                  <span class="bs-search-icon">🔍</span>
+                  <span class="bs-search-icon" style="color:#64748b;display:inline-flex;align-items:center;"><?= ffIcon('search', 14) ?></span>
                   <input type="text" id="bs-search-product" placeholder="Tìm tên món ăn...">
                 </div>
                 <div class="bs-filter-tabs" role="group" aria-label="Lọc món ăn">
                   <button type="button" class="bs-filter-tab is-active" data-bs-filter="all">Tất cả</button>
                   <button type="button" class="bs-filter-tab" data-bs-filter="selected">Đã chọn (<span id="bs-filter-selected-count"><?= count($bsConfig['product_ids'] ?? [1,2,3,5]) ?></span>)</button>
                 </div>
-                <button type="button" class="bs-action-btn" id="btn-select-daily-top" style="border-color:#10b981; color:#059669; background:#ecfdf5;">📈 Chọn Top ngày bán</button>
-                <button type="button" class="bs-action-btn" id="btn-select-top4">✨ Chọn nhanh 4 món đầu</button>
+                <button type="button" class="bs-action-btn" id="btn-select-daily-top" style="border-color:#10b981; color:#059669; background:#ecfdf5;"><?= ffIcon('trending', 14) ?><span>Chọn Top ngày bán</span></button>
+                <button type="button" class="bs-action-btn" id="btn-select-top4"><?= ffIcon('sparkles', 14) ?><span>Chọn nhanh 4 món đầu</span></button>
                 <button type="button" class="bs-action-btn is-secondary" id="btn-clear-bestseller">Bỏ chọn hết</button>
               </div>
             </div>
@@ -10035,14 +10067,14 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           <div class="bs-header bn-header">
             <div>
               <h2 class="bs-header-title">
-                <span class="bs-header-icon" style="background: linear-gradient(135deg, #f97316, #ea580c);">🎨</span>
+                <span class="bs-header-icon" style="background: linear-gradient(135deg, #f97316, #ea580c);"><?= ffIcon('palette', 20) ?></span>
                 <span>Quản Lý Banner &amp; Slider Trang Chủ</span>
               </h2>
               <p class="bs-header-desc">Cấu hình ảnh bìa trang chủ, lịch bật/tắt tự động và tốc độ chuyển slide theo thời gian thực.</p>
             </div>
             <div class="bn-header-actions">
               <button type="button" class="primary-button bn-add-btn" id="btn-add-banner">
-                <span>➕</span> Thêm Banner Mới
+                <?= ffIcon('plus', 15) ?><span>Thêm Banner Mới</span>
               </button>
             </div>
           </div>
@@ -10051,7 +10083,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           <div class="bs-panel-card bn-interval-card">
             <div class="bn-interval-row">
               <div>
-                <h4 class="bn-interval-title">⚡ Thời Gian Tự Động Chuyển Slide (Giây)</h4>
+                <h4 class="bn-interval-title" style="display:flex;align-items:center;gap:6px;"><?= ffIcon('bolt', 16) ?><span>Thời Gian Tự Động Chuyển Slide (Giây)</span></h4>
                 <p class="bn-interval-sub">Áp dụng tức thì cho slider trang chủ (từ 0.5 đến 60 giây)</p>
               </div>
               <div class="bn-interval-controls">
@@ -10070,10 +10102,10 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           <!-- Tabs Quản Lý Banner -->
           <div class="bn-tabs-bar">
             <button type="button" class="banner-tab-btn primary-button" data-banner-tab="list">
-              📋 Danh Sách Banner
+              <?= ffIcon('list', 15) ?><span>Danh Sách Banner</span>
             </button>
             <button type="button" class="banner-tab-btn secondary-button" data-banner-tab="grid">
-              🖼️ Giao Diện Thẻ
+              <?= ffIcon('image', 15) ?><span>Giao Diện Thẻ</span>
             </button>
           </div>
 
@@ -10120,7 +10152,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
                     <th>Tiêu đề &amp; Mô tả</th>
                     <th>Thời gian hiển thị - ẩn</th>
                     <th>Trạng thái</th>
-                    <th style="text-align:right;">Thao tác</th>
+                    <th style="text-align:center;">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody id="admin-banners-tbody">
@@ -10272,13 +10304,13 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           <div class="bs-header">
             <div>
               <h2 class="bs-header-title">
-                <span class="bs-header-icon" style="background: linear-gradient(135deg, #3b82f6, #1d4ed8);">⚙️</span>
+                <span class="bs-header-icon" style="background: linear-gradient(135deg, #3b82f6, #1d4ed8);"><?= ffIcon('settings', 20) ?></span>
                 <span>Cài Đặt Thông Tin Chân Trang (Footer)</span>
               </h2>
               <p class="bs-header-desc">Chỉnh sửa thông tin liên hệ, hotline, email, giờ hoạt động, địa chỉ và các liên kết hiển thị ở chân trang website.</p>
             </div>
             <button type="button" class="primary-button ft-save-btn" id="btn-save-footer">
-              <span>💾</span> Lưu Cài Đặt Chân Trang
+              <?= ffIcon('save', 15) ?><span>Lưu Cài Đặt Chân Trang</span>
             </button>
           </div>
 
@@ -10348,8 +10380,8 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
               <!-- Mini Footer Live Preview -->
               <div class="ft-preview-box">
                 <div class="ft-preview-head">
-                  <strong>
-                    <span>👁️</span> Bản xem trước chân trang trực tiếp
+                  <strong style="display:inline-flex;align-items:center;gap:6px;">
+                    <?= ffIcon('eye', 14) ?><span>Bản xem trước chân trang trực tiếp</span>
                   </strong>
                   <span class="ft-live-pill">LIVE</span>
                 </div>
@@ -10357,12 +10389,12 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
                   <div style="min-width:0;">
                     <div class="ft-preview-brand">FASTFOOD BMT</div>
                     <div id="prev-ft-desc" class="ft-preview-desc"><?= escapeHtml(mb_substr($footerConfig['brand_desc'] ?? '', 0, 70)) ?>...</div>
-                    <div class="ft-preview-hotline">📞 <span id="prev-ft-hotline"><?= escapeHtml($footerConfig['hotline'] ?? '') ?></span></div>
+                    <div class="ft-preview-hotline"><?= ffIcon('phone', 13) ?><span id="prev-ft-hotline"><?= escapeHtml($footerConfig['hotline'] ?? '') ?></span></div>
                   </div>
                   <div style="min-width:0;">
                     <div class="ft-preview-col-title">Tổng Đài Hỗ Trợ</div>
-                    <div class="ft-preview-meta">⏰ <span id="prev-ft-hours"><?= escapeHtml($footerConfig['working_hours'] ?? '') ?></span></div>
-                    <div class="ft-preview-meta">📍 <span id="prev-ft-addr"><?= escapeHtml(mb_substr($footerConfig['address'] ?? '', 0, 45)) ?>...</span></div>
+                    <div class="ft-preview-meta"><?= ffIcon('clock', 13) ?><span id="prev-ft-hours"><?= escapeHtml($footerConfig['working_hours'] ?? '') ?></span></div>
+                    <div class="ft-preview-meta"><?= ffIcon('pin', 13) ?><span id="prev-ft-addr"><?= escapeHtml(mb_substr($footerConfig['address'] ?? '', 0, 45)) ?>...</span></div>
                   </div>
                 </div>
               </div>
@@ -10375,7 +10407,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           <div class="bs-header">
             <div>
               <h2 class="bs-header-title">
-                <span class="bs-header-icon" style="background: linear-gradient(135deg, #f59e0b, #d97706);">👑</span>
+                <span class="bs-header-icon" style="background: linear-gradient(135deg, #f59e0b, #d97706);"><?= ffIcon('crown', 20) ?></span>
                 <span>Quản Lý Hạng Thành Viên &amp; Điểm Thưởng</span>
               </h2>
               <p class="bs-header-desc">Theo dõi sổ cái thành viên, lịch sử biến động điểm và cấu hình linh hoạt điều kiện nâng hạng / quy đổi điểm thưởng.</p>
@@ -10399,7 +10431,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
               </div>
               <div class="mem-kpi-body">
                 <span class="mem-stat-label">Điểm đang lưu hành</span>
-                <strong class="mem-stat-val" id="mem-stat-points">0 🪙</strong>
+                <strong class="mem-stat-val" id="mem-stat-points" style="display:inline-flex;align-items:center;gap:6px;">0 <?= ffIcon('coin', 16) ?></strong>
               </div>
             </div>
             <div class="mem-kpi-card">
@@ -10436,10 +10468,10 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
                 <label for="member-tier-filter" class="sr-only">Lọc theo hạng</label>
                 <select id="member-tier-filter" class="filter-select">
                   <option value="">Tất cả các hạng</option>
-                  <option value="BRONZE">🥉 Hạng Đồng (Bronze)</option>
-                  <option value="SILVER">🥈 Hạng Bạc (Silver)</option>
-                  <option value="GOLD">🥇 Hạng Vàng (Gold)</option>
-                  <option value="DIAMOND">💎 Hạng Kim Cương (Diamond)</option>
+                  <option value="BRONZE">Hạng Đồng (Bronze)</option>
+                  <option value="SILVER">Hạng Bạc (Silver)</option>
+                  <option value="GOLD">Hạng Vàng (Gold)</option>
+                  <option value="DIAMOND">Hạng Kim Cương (Diamond)</option>
                 </select>
                 <button type="button" class="secondary-button" id="btn-refresh-members" title="Tải lại danh sách">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
@@ -10485,7 +10517,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
                 <p style="margin: 4px 0 0; font-size: 12px; color: #64748b;">Mọi thay đổi sẽ có hiệu lực ngay lập tức cho các giao dịch và đơn hàng tiếp theo.</p>
               </div>
               <button type="button" class="primary-button" id="btn-save-loyalty-config" style="background:#ea580c; border-color:#ea580c; padding:10px 22px; font-size:14px; font-weight:700; border-radius:10px; display:inline-flex; align-items:center; gap:7px; box-shadow:0 6px 16px rgba(234,88,12,.22);">
-                <span>💾</span> Lưu Cấu Hình
+                <?= ffIcon('save', 15) ?><span>Lưu Cấu Hình</span>
               </button>
             </div>
 
@@ -10495,19 +10527,19 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
                 <div class="bs-panel-card">
                   <h4 class="bs-panel-title"><span class="bs-step-num">1</span> Điều kiện Nâng Hạng (Tổng chi tiêu VNĐ)</h4>
                   <div class="bs-field">
-                    <label class="bs-label">🥉 Hạng Đồng (Bronze)</label>
+                    <label class="bs-label" style="display:flex;align-items:center;gap:6px;"><?= renderTierIconSvg('BRONZE', 15) ?><span>Hạng Đồng (Bronze)</span></label>
                     <input type="text" class="bs-input" value="0 đ (Mặc định khi đăng ký)" disabled style="background:#f1f5f9; color:#64748b;">
                   </div>
                   <div class="bs-field">
-                    <label class="bs-label" for="cfg-silver-min-spent">🥈 Hạng Bạc (Silver) - Chi tiêu từ (VNĐ)</label>
+                    <label class="bs-label" for="cfg-silver-min-spent" style="display:flex;align-items:center;gap:6px;"><?= renderTierIconSvg('SILVER', 15) ?><span>Hạng Bạc (Silver) - Chi tiêu từ (VNĐ)</span></label>
                     <input type="number" id="cfg-silver-min-spent" class="bs-input loyalty-cfg-input" min="0" step="50000" required>
                   </div>
                   <div class="bs-field">
-                    <label class="bs-label" for="cfg-gold-min-spent">🥇 Hạng Vàng (Gold) - Chi tiêu từ (VNĐ)</label>
+                    <label class="bs-label" for="cfg-gold-min-spent" style="display:flex;align-items:center;gap:6px;"><?= renderTierIconSvg('GOLD', 15) ?><span>Hạng Vàng (Gold) - Chi tiêu từ (VNĐ)</span></label>
                     <input type="number" id="cfg-gold-min-spent" class="bs-input loyalty-cfg-input" min="0" step="50000" required>
                   </div>
                   <div class="bs-field">
-                    <label class="bs-label" for="cfg-diamond-min-spent">💎 Hạng Kim Cương (Diamond) - Chi tiêu từ (VNĐ)</label>
+                    <label class="bs-label" for="cfg-diamond-min-spent" style="display:flex;align-items:center;gap:6px;"><?= renderTierIconSvg('DIAMOND', 15) ?><span>Hạng Kim Cương (Diamond) - Chi tiêu từ (VNĐ)</span></label>
                     <input type="number" id="cfg-diamond-min-spent" class="bs-input loyalty-cfg-input" min="0" step="50000" required>
                   </div>
                 </div>
@@ -10516,19 +10548,19 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
                 <div class="bs-panel-card">
                   <h4 class="bs-panel-title"><span class="bs-step-num">2</span> Tỷ Lệ Tích Điểm (Điểm / 10.000 VNĐ chi tiêu)</h4>
                   <div class="bs-field">
-                    <label class="bs-label" for="cfg-bronze-ratio">🥉 Hạng Đồng (Mặc định 1.0)</label>
+                    <label class="bs-label" for="cfg-bronze-ratio" style="display:flex;align-items:center;gap:6px;"><?= renderTierIconSvg('BRONZE', 15) ?><span>Hạng Đồng (Mặc định 1.0)</span></label>
                     <input type="number" id="cfg-bronze-ratio" class="bs-input loyalty-cfg-input" min="0.1" step="0.1" required>
                   </div>
                   <div class="bs-field">
-                    <label class="bs-label" for="cfg-silver-ratio">🥈 Hạng Bạc (Mặc định 1.5)</label>
+                    <label class="bs-label" for="cfg-silver-ratio" style="display:flex;align-items:center;gap:6px;"><?= renderTierIconSvg('SILVER', 15) ?><span>Hạng Bạc (Mặc định 1.5)</span></label>
                     <input type="number" id="cfg-silver-ratio" class="bs-input loyalty-cfg-input" min="0.1" step="0.1" required>
                   </div>
                   <div class="bs-field">
-                    <label class="bs-label" for="cfg-gold-ratio">🥇 Hạng Vàng (Mặc định 2.0)</label>
+                    <label class="bs-label" for="cfg-gold-ratio" style="display:flex;align-items:center;gap:6px;"><?= renderTierIconSvg('GOLD', 15) ?><span>Hạng Vàng (Mặc định 2.0)</span></label>
                     <input type="number" id="cfg-gold-ratio" class="bs-input loyalty-cfg-input" min="0.1" step="0.1" required>
                   </div>
                   <div class="bs-field">
-                    <label class="bs-label" for="cfg-diamond-ratio">💎 Hạng Kim Cương (Mặc định 3.0)</label>
+                    <label class="bs-label" for="cfg-diamond-ratio" style="display:flex;align-items:center;gap:6px;"><?= renderTierIconSvg('DIAMOND', 15) ?><span>Hạng Kim Cương (Mặc định 3.0)</span></label>
                     <input type="number" id="cfg-diamond-ratio" class="bs-input loyalty-cfg-input" min="0.1" step="0.1" required>
                   </div>
                 </div>
@@ -10562,7 +10594,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           <div class="bs-header" style="margin-bottom: 8px;">
             <div>
               <h2 class="bs-header-title">
-                <span class="bs-header-icon" style="background: linear-gradient(135deg, #f97316, #ea580c);">🎟️</span>
+                <span class="bs-header-icon" style="background: linear-gradient(135deg, #f97316, #ea580c);"><?= ffIcon('ticket', 20) ?></span>
                 <span>Quản Lý Voucher &amp; Mã Khuyến Mãi</span>
               </h2>
               <p class="bs-header-desc">Tạo mới, phân loại 4 hình thức ưu đãi (%, Tiền mặt, Freeship, Mua 1 tặng 1), thiết lập điều kiện hạng TV và theo dõi hiệu quả sử dụng.</p>
@@ -10572,7 +10604,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           <!-- Bento KPI Cards Overview -->
           <div class="vc-kpi-grid">
             <div class="vc-kpi-card">
-              <div class="vc-kpi-icon">🎟️</div>
+              <div class="vc-kpi-icon" style="color:#ea580c;"><?= ffIcon('ticket', 20) ?></div>
               <div class="vc-kpi-content">
                 <div class="vc-kpi-label">Tổng Số Voucher</div>
                 <div class="vc-kpi-val" id="vc-stat-total">0</div>
@@ -10580,7 +10612,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
               </div>
             </div>
             <div class="vc-kpi-card kpi-active">
-              <div class="vc-kpi-icon">🟢</div>
+              <div class="vc-kpi-icon" style="color:#16a34a;"><?= ffIcon('check', 20) ?></div>
               <div class="vc-kpi-content">
                 <div class="vc-kpi-label">Đang Áp Dụng</div>
                 <div class="vc-kpi-val" id="vc-stat-active" style="color:#16a34a;">0</div>
@@ -10588,7 +10620,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
               </div>
             </div>
             <div class="vc-kpi-card kpi-usage">
-              <div class="vc-kpi-icon">📈</div>
+              <div class="vc-kpi-icon" style="color:#0284c7;"><?= ffIcon('trending', 20) ?></div>
               <div class="vc-kpi-content">
                 <div class="vc-kpi-label">Lượt Đổi Voucher</div>
                 <div class="vc-kpi-val" id="vc-stat-usages" style="color:#0284c7;">0</div>
@@ -10596,7 +10628,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
               </div>
             </div>
             <div class="vc-kpi-card kpi-disc">
-              <div class="vc-kpi-icon">💸</div>
+              <div class="vc-kpi-icon" style="color:#ea580c;"><?= ffIcon('banknote', 20) ?></div>
               <div class="vc-kpi-content">
                 <div class="vc-kpi-label">Tổng Tiền Đã Giảm</div>
                 <div class="vc-kpi-val" id="vc-stat-discount" style="color:#ea580c;">0đ</div>
@@ -10604,10 +10636,10 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
               </div>
             </div>
             <div class="vc-kpi-card kpi-bday">
-              <div class="vc-kpi-icon">🎂</div>
+              <div class="vc-kpi-icon" style="color:#d97706;"><?= ffIcon('cake', 20) ?></div>
               <div class="vc-kpi-content">
                 <div class="vc-kpi-label">Quà Tặng Sinh Nhật</div>
-                <div class="vc-kpi-val" id="vc-stat-birthday" style="color:#d97706;">0 🎂</div>
+                <div class="vc-kpi-val" id="vc-stat-birthday" style="color:#d97706;">0</div>
                 <div class="vc-kpi-sub">Tự động trao theo hạng</div>
               </div>
             </div>
@@ -10617,11 +10649,11 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           <div class="vc-toolbar-card">
             <div class="vc-quick-tabs" id="vc-quick-tabs">
               <button type="button" class="vc-quick-tab active" data-quick-type="" data-quick-scope="">Tất cả</button>
-              <button type="button" class="vc-quick-tab" data-quick-type="percentage" data-quick-scope="">🔥 Giảm %</button>
-              <button type="button" class="vc-quick-tab" data-quick-type="fixed" data-quick-scope="">💰 Giảm tiền</button>
-              <button type="button" class="vc-quick-tab" data-quick-type="free_shipping" data-quick-scope="">🚚 Freeship</button>
-              <button type="button" class="vc-quick-tab" data-quick-type="bogo" data-quick-scope="">🍔 Mua 1 Tặng 1</button>
-              <button type="button" class="vc-quick-tab" data-quick-type="" data-quick-scope="specific">🍽️ Theo món ăn</button>
+              <button type="button" class="vc-quick-tab" data-quick-type="percentage" data-quick-scope=""><?= ffIcon('percent', 13) ?><span>Giảm %</span></button>
+              <button type="button" class="vc-quick-tab" data-quick-type="fixed" data-quick-scope=""><?= ffIcon('banknote', 13) ?><span>Giảm tiền</span></button>
+              <button type="button" class="vc-quick-tab" data-quick-type="free_shipping" data-quick-scope=""><?= ffIcon('truck', 13) ?><span>Freeship</span></button>
+              <button type="button" class="vc-quick-tab" data-quick-type="bogo" data-quick-scope=""><?= ffIcon('gift', 13) ?><span>Mua 1 Tặng 1</span></button>
+              <button type="button" class="vc-quick-tab" data-quick-type="" data-quick-scope="specific"><?= ffIcon('utensils', 13) ?><span>Theo món ăn</span></button>
             </div>
 
             <div class="vc-toolbar-main">
@@ -10649,11 +10681,11 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
 
                 <!-- Filter: Scope -->
                 <div class="vc-select-wrap">
-                  <span class="vc-select-icon">🍽️</span>
+                  <span class="vc-select-icon" style="color:#64748b;"><?= ffIcon('utensils', 13) ?></span>
                   <select id="vc-filter-scope" class="vc-custom-select" title="Lọc theo phạm vi áp dụng">
                     <option value="">Tất cả phạm vi</option>
-                    <option value="all">🌐 Toàn thực đơn</option>
-                    <option value="specific">🍽️ Đúng món chỉ định</option>
+                    <option value="all">Toàn thực đơn</option>
+                    <option value="specific">Đúng món chỉ định</option>
                   </select>
                   <span class="vc-select-chevron">
                     <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"></polyline></svg>
@@ -10662,7 +10694,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
 
                 <!-- Filter: Member Tier -->
                 <div class="vc-select-wrap">
-                  <span class="vc-select-icon">👑</span>
+                  <span class="vc-select-icon" style="color:#d97706;"><?= ffIcon('crown', 13) ?></span>
                   <select id="vc-filter-tier" class="vc-custom-select" title="Lọc theo hạng thành viên">
                     <option value="">Tất cả hạng TV</option>
                     <option value="ALL">Khách hàng chung (ALL)</option>
@@ -10678,7 +10710,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
 
                 <!-- Filter: Status -->
                 <div class="vc-select-wrap">
-                  <span class="vc-select-icon">🔘</span>
+                  <span class="vc-select-icon" style="color:#16a34a;"><?= ffIcon('circle-dot', 13) ?></span>
                   <select id="vc-filter-status" class="vc-custom-select" title="Lọc theo trạng thái">
                     <option value="">Tất cả trạng thái</option>
                     <option value="1">Đang hoạt động</option>
@@ -10698,11 +10730,11 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
               <!-- Right: Action Buttons -->
               <div class="vc-toolbar-actions">
                 <button type="button" class="vc-btn-bday" id="btn-trigger-bday-cron" title="Quét tự động và tặng voucher cho khách hàng có sinh nhật hôm nay">
-                  <span>🎂</span>
+                  <?= ffIcon('cake', 14) ?>
                   <span>Quét Sinh Nhật</span>
                 </button>
                 <button type="button" class="vc-btn-create" id="btn-open-create-voucher" title="Tạo mới chương trình ưu đãi hoặc mã voucher">
-                  <span class="vc-plus-badge">＋</span>
+                  <span class="vc-plus-badge"><?= ffIcon('plus', 13) ?></span>
                   <span>Tạo Voucher Mới</span>
                 </button>
               </div>
@@ -10756,11 +10788,11 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
       <!-- Live Ticket Preview -->
       <div class="vc-live-preview-box">
         <div class="vc-live-preview-head">
-          <span>👁️ Xem trước hiển thị phía khách hàng</span>
+          <span style="display:inline-flex;align-items:center;gap:5px;"><?= ffIcon('eye', 14) ?> Xem trước hiển thị phía khách hàng</span>
         </div>
         <div class="vc-preview-ticket" id="vc-preview-ticket-wrap">
           <div class="vc-prev-stub" id="vc-prev-stub">
-            <span style="font-size:1.35rem;" id="vc-prev-icon">🔥</span>
+            <span style="display:inline-flex;align-items:center;justify-content:center;" id="vc-prev-icon"><?= ffIcon('percent', 22) ?></span>
             <strong style="font-size:1.15rem; font-weight:900; margin-top:4px;" id="vc-prev-discount">15%</strong>
             <span style="font-size:9.5px; opacity:0.9; text-transform:uppercase; letter-spacing:0.5px;" id="vc-prev-stub-label">GIẢM GIÁ</span>
           </div>
@@ -10774,8 +10806,8 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
             </div>
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:8px; font-size:11px; color:#64748b; flex-wrap:wrap;">
               <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                <span id="vc-prev-tier">👑 Tất cả thành viên</span>
-                <span id="vc-prev-scope" style="display:none; background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; padding:1px 6px; border-radius:5px; font-weight:700;"></span>
+                <span id="vc-prev-tier" style="display:inline-flex;align-items:center;gap:4px;"><?= ffIcon('crown', 12) ?> Tất cả thành viên</span>
+                <span id="vc-prev-scope" style="display:none; background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; padding:1px 6px; border-radius:5px; font-weight:700; align-items:center; gap:4px;"></span>
               </div>
               <span id="vc-prev-status" style="color:#16a34a; font-weight:750;">● Hoạt động</span>
             </div>
@@ -10788,22 +10820,22 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         <label style="display:block; font-size:0.8rem; font-weight:750; color:#334155; margin-bottom:6px;">Hình thức ưu đãi *</label>
         <div class="vc-type-selector" id="vc-modal-type-selector">
           <div class="vc-type-card active" data-type="percentage" onclick="window.selectVoucherTypeModal('percentage')">
-            <div class="vc-type-icon">🔥</div>
+            <div class="vc-type-icon" style="color:#ea580c;"><?= ffIcon('percent', 20) ?></div>
             <div class="vc-type-title">Giảm %</div>
             <div class="vc-type-desc">Theo tỷ lệ %</div>
           </div>
           <div class="vc-type-card" data-type="fixed" onclick="window.selectVoucherTypeModal('fixed')">
-            <div class="vc-type-icon">💰</div>
+            <div class="vc-type-icon" style="color:#d97706;"><?= ffIcon('banknote', 20) ?></div>
             <div class="vc-type-title">Giảm Tiền</div>
             <div class="vc-type-desc">Cố định VNĐ</div>
           </div>
           <div class="vc-type-card" data-type="free_shipping" onclick="window.selectVoucherTypeModal('free_shipping')">
-            <div class="vc-type-icon">🚚</div>
+            <div class="vc-type-icon" style="color:#16a34a;"><?= ffIcon('truck', 20) ?></div>
             <div class="vc-type-title">Freeship</div>
             <div class="vc-type-desc">Phí giao hàng</div>
           </div>
           <div class="vc-type-card" data-type="bogo" onclick="window.selectVoucherTypeModal('bogo')">
-            <div class="vc-type-icon">🍔</div>
+            <div class="vc-type-icon" style="color:#db2777;"><?= ffIcon('gift', 20) ?></div>
             <div class="vc-type-title">Mua 1 Tặng 1</div>
             <div class="vc-type-desc">Tặng món quy đổi</div>
           </div>
@@ -10811,8 +10843,8 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         <select id="v-field-type" class="form-control" onchange="window.updateVoucherFormTypeLabels()" style="display:none;" required>
           <option value="percentage">Giảm theo % (Phần trăm)</option>
           <option value="fixed">Giảm tiền mặt cố định (VNĐ)</option>
-          <option value="free_shipping">🚚 Miễn phí vận chuyển (Freeship)</option>
-          <option value="bogo">🍔 Mua 1 tặng 1 (BOGO)</option>
+          <option value="free_shipping">Miễn phí vận chuyển (Freeship)</option>
+          <option value="bogo">Mua 1 tặng 1 (BOGO)</option>
         </select>
       </div>
 
@@ -10822,8 +10854,8 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           <label style="display:block; font-size:0.8rem; font-weight:750; color:#334155; margin-bottom:4px;">Mã Voucher (Code) *</label>
           <input type="text" id="v-field-code" class="form-control" placeholder="VD: FASTFOOD20" style="text-transform:uppercase; font-weight:800; letter-spacing:0.5px;" required>
         </div>
-        <button type="button" class="vc-btn-outline" onclick="generateRandomVoucherCode()">
-          ⚡ Sinh mã ngẫu nhiên
+        <button type="button" class="vc-btn-outline" onclick="generateRandomVoucherCode()" style="display:inline-flex;align-items:center;gap:5px;">
+          <?= ffIcon('bolt', 14) ?><span>Sinh mã ngẫu nhiên</span>
         </button>
       </div>
 
@@ -10943,8 +10975,8 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
       <!-- Sticky Footer Buttons -->
       <div class="vc-dialog-footer">
         <button type="button" class="vc-btn-outline" onclick="closeVoucherAdminModal()">Hủy Bỏ</button>
-        <button type="submit" id="btn-save-voucher-submit" class="vc-btn-primary">
-          💾 Lưu Voucher
+        <button type="submit" id="btn-save-voucher-submit" class="vc-btn-primary" style="display:inline-flex;align-items:center;gap:6px;">
+          <?= ffIcon('save', 15) ?><span>Lưu Voucher</span>
         </button>
       </div>
     </form>
@@ -10990,7 +11022,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
           <div class="bs-field">
             <label class="bs-label" for="banner-badge" style="font-weight:700;">Nhãn ưu đãi (Badge)</label>
-            <input type="text" id="banner-badge" class="bs-input" placeholder="Ví dụ: 🔥 ƯU ĐÃI GIẢM 50%" style="width:100%;">
+            <input type="text" id="banner-badge" class="bs-input" placeholder="Ví dụ: ƯU ĐÃI GIẢM 50%" style="width:100%;">
           </div>
           <div class="bs-field">
             <label class="bs-label" for="banner-order" style="font-weight:700;">Thứ tự (1, 2, 3...)</label>
@@ -11001,7 +11033,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           <label class="bs-label" for="banner-image" style="font-weight:700;">Hình ảnh Banner (Upload từ máy hoặc dán URL) <span style="color:#ef4444;">*</span></label>
           <div style="display:flex; gap:8px; align-items:center; margin-bottom:8px; flex-wrap:wrap;">
             <label for="banner-image-file" class="secondary-button" style="cursor:pointer; padding:7px 14px; font-size:13px; font-weight:700; border-radius:8px; display:inline-flex; align-items:center; gap:6px; background:#eff6ff; color:#2563eb; border:1px solid #bfdbfe;">
-              <span>📤</span> Tải ảnh từ máy tính
+              <?= ffIcon('upload', 15) ?><span>Tải ảnh từ máy tính</span>
             </label>
             <input type="file" id="banner-image-file" accept="image/jpeg,image/png,image/webp" style="display:none;">
             <span id="banner-upload-status" style="font-size:12px; color:#64748b;">Hỗ trợ JPG, PNG, WebP (tối đa 5MB)</span>
@@ -11042,7 +11074,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
     <div class="modal-head">
       <div>
         <h2 id="points-dialog-title" style="margin:0; font-size:1.15rem; font-weight:800; color:#0f172a; display:flex; align-items:center; gap:8px;">
-          <span>📜</span> Lịch Sử Điểm Thưởng
+          <span style="color:#ea580c;display:inline-flex;"><?= ffIcon('history', 18) ?></span><span>Lịch Sử Điểm Thưởng</span>
         </h2>
         <p id="points-dialog-subtitle" style="margin:2px 0 0; font-size:0.8rem; color:#64748b;">Chi tiết biến động điểm tích lũy và sử dụng của thành viên.</p>
       </div>
@@ -11063,7 +11095,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         </div>
         <div class="mem-stat-pill-sm">
           <span>Điểm khả dụng:</span>
-          <strong id="pts-balance" style="color:#ea580c; font-size:14px;">0 🪙</strong>
+          <strong id="pts-balance" style="color:#ea580c; font-size:14px; display:inline-flex; align-items:center; gap:4px;">0 <?= ffIcon('coin', 14) ?></strong>
         </div>
         <div class="mem-stat-pill-sm">
           <span>Tổng chi tiêu:</span>
@@ -11101,7 +11133,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
       <div class="modal-head">
         <div>
           <h2 style="margin:0; font-size:1.15rem; font-weight:800; color:#0f172a; display:flex; align-items:center; gap:8px;">
-            <span>👑</span> Sửa &amp; Thăng Hạng Thành Viên
+            <span style="color:#d97706;display:inline-flex;"><?= ffIcon('crown', 18) ?></span><span>Sửa &amp; Thăng Hạng Thành Viên</span>
           </h2>
           <p style="margin:2px 0 0; font-size:0.8rem; color:#64748b;">Nâng hạng thành viên, điều chỉnh điểm thưởng hoặc tổng chi tiêu tích lũy.</p>
         </div>
@@ -11132,22 +11164,22 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           </label>
           <div class="tier-selector-grid" id="edit-mem-tier-grid">
             <button type="button" class="tier-select-card tier-bronze" data-tier="BRONZE" data-min-spent="0">
-              <span class="tier-select-icon">🥉</span>
+              <span class="tier-select-icon"><?= renderTierIconSvg('BRONZE', 24) ?></span>
               <span class="tier-select-name">Đồng</span>
               <span class="tier-select-meta">x1 điểm • 0đ</span>
             </button>
             <button type="button" class="tier-select-card tier-silver" data-tier="SILVER" data-min-spent="1000000">
-              <span class="tier-select-icon">🥈</span>
+              <span class="tier-select-icon"><?= renderTierIconSvg('SILVER', 24) ?></span>
               <span class="tier-select-name">Bạc</span>
               <span class="tier-select-meta">x1.5 điểm • 1Tr</span>
             </button>
             <button type="button" class="tier-select-card tier-gold" data-tier="GOLD" data-min-spent="3000000">
-              <span class="tier-select-icon">🥇</span>
+              <span class="tier-select-icon"><?= renderTierIconSvg('GOLD', 24) ?></span>
               <span class="tier-select-name">Vàng</span>
               <span class="tier-select-meta">x2 điểm • 3Tr</span>
             </button>
             <button type="button" class="tier-select-card tier-diamond" data-tier="DIAMOND" data-min-spent="5000000">
-              <span class="tier-select-icon">💎</span>
+              <span class="tier-select-icon"><?= renderTierIconSvg('DIAMOND', 24) ?></span>
               <span class="tier-select-name">Kim Cương</span>
               <span class="tier-select-meta">x3 điểm • 5Tr</span>
             </button>
@@ -11163,12 +11195,12 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         <!-- Points & Total Spent Inputs -->
         <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:12px;">
           <div class="bs-field" style="margin:0;">
-            <label class="bs-label" for="edit-mem-points" style="font-weight:750;">Điểm khả dụng (🪙)</label>
+            <label class="bs-label" for="edit-mem-points" style="font-weight:750;">Điểm khả dụng (pts)</label>
             <input type="number" id="edit-mem-points" class="bs-input" min="0" step="1" required style="width:100%;">
             <div class="quick-pts-row">
-              <button type="button" class="quick-pts-btn" data-add-pts="100">+100 🪙</button>
-              <button type="button" class="quick-pts-btn" data-add-pts="500">+500 🪙</button>
-              <button type="button" class="quick-pts-btn" data-add-pts="1000">+1.000 🪙</button>
+              <button type="button" class="quick-pts-btn" data-add-pts="100">+100 điểm</button>
+              <button type="button" class="quick-pts-btn" data-add-pts="500">+500 điểm</button>
+              <button type="button" class="quick-pts-btn" data-add-pts="1000">+1.000 điểm</button>
             </div>
           </div>
           <div class="bs-field" style="margin:0;">
@@ -11187,8 +11219,8 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
 
       <div class="modal-actions" style="padding: 14px 20px; border-top: 1px solid #f1f5f9; display: flex; justify-content: flex-end; gap:10px;">
         <button class="secondary-button" type="button" id="btn-cancel-edit-member-dialog">Hủy</button>
-        <button class="primary-button" type="submit" id="btn-save-edit-member" style="background:#ea580c; border-color:#ea580c; font-weight:800;">
-          <span>💾</span> Lưu Thay Đổi
+        <button class="primary-button" type="submit" id="btn-save-edit-member" style="background:#ea580c; border-color:#ea580c; font-weight:800; display:inline-flex; align-items:center; gap:6px;">
+          <?= ffIcon('save', 15) ?><span>Lưu Thay Đổi</span>
         </button>
       </div>
     </form>
@@ -11238,6 +11270,36 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
   </script>
   <script>
     window.FASTFOOD_DATA = <?= json_encode($initialData, JSON_UNESCAPED_UNICODE) ?>;
+    window.FF_SVG_PATHS = <?= ffSvgPathsJson() ?>;
+    window.ffIcon = function(name, size = 16, cls = '') {
+      const paths = window.FF_SVG_PATHS || {};
+      const body = paths[name] || paths.sparkles || '';
+      const s = Math.max(10, Number(size) || 16);
+      const clsAttr = cls ? ` class="${String(cls).replace(/"/g, '&quot;')}"` : '';
+      return `<svg${clsAttr} width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex-shrink:0;">${body}</svg>`;
+    };
+    window.ffTierSvg = function(tierCode, size = 14) {
+      const code = String(tierCode || 'BRONZE').toUpperCase();
+      const s = Math.max(12, Number(size) || 14);
+      const palettes = {
+        BRONZE:  { stroke: '#b45309', fill: '#d97706' },
+        SILVER:  { stroke: '#475569', fill: '#94a3b8' },
+        GOLD:    { stroke: '#b45309', fill: '#f59e0b' },
+        DIAMOND: { stroke: '#0284c7', fill: '#06b6d4' }
+      };
+      const pal = palettes[code] || palettes.BRONZE;
+      let inner = '';
+      if (code === 'DIAMOND') {
+        inner = `<polygon points="6 3 18 3 22 9 12 21 2 9" fill="${pal.fill}" fill-opacity="0.16" stroke="${pal.stroke}" stroke-width="1.8" stroke-linejoin="round"/><path d="M2 9h20M8 3l-2 6 6 12 6-12-2-6" fill="none" stroke="${pal.stroke}" stroke-width="1.5" stroke-linejoin="round"/>`;
+      } else if (code === 'GOLD') {
+        inner = `<path d="M3 17l1.5-9 5 4.2L12 5l2.5 7.2 5-4.2L21 17H3z" fill="${pal.fill}" fill-opacity="0.16" stroke="${pal.stroke}" stroke-width="1.8" stroke-linejoin="round"/><line x1="4" y1="20" x2="20" y2="20" stroke="${pal.stroke}" stroke-width="1.8" stroke-linecap="round"/>`;
+      } else if (code === 'SILVER') {
+        inner = `<polygon points="12 2.5 20 7 20 17 12 21.5 4 17 4 7" fill="${pal.fill}" fill-opacity="0.16" stroke="${pal.stroke}" stroke-width="1.8" stroke-linejoin="round"/><path d="M8.5 13.5L12 10l3.5 3.5M8.5 10L12 6.5 15.5 10" fill="none" stroke="${pal.stroke}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`;
+      } else {
+        inner = `<path d="M12 2.5l7.5 3v6.2c0 4.8-3.2 8.7-7.5 9.8-4.3-1.1-7.5-5-7.5-9.8V5.5L12 2.5z" fill="${pal.fill}" fill-opacity="0.16" stroke="${pal.stroke}" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 12.2l3-2.7 3 2.7" fill="none" stroke="${pal.stroke}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>`;
+      }
+      return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex-shrink:0;">${inner}</svg>`;
+    };
   </script>
   <script src="<?= getUrl('js/realtime.js') ?>?v=<?= @filemtime(__DIR__ . '/../js/realtime.js') ?: '20261126' ?>"></script>
   <script src="<?= getUrl('js/admin-chat.js') ?>?v=<?= @filemtime(__DIR__ . '/../js/admin-chat.js') ?: '20261126' ?>"></script>
@@ -11550,10 +11612,24 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
       }
 
       function showToast(message, isError = false) {
-        const container = document.getElementById('toast-container');
+        let container = document.getElementById('toast-container');
+        if (!container) {
+          container = document.createElement('div');
+          container.id = 'toast-container';
+          document.body.appendChild(container);
+        }
         const toast = document.createElement('div');
         toast.className = `toast${isError ? ' error' : ''}`;
-        toast.textContent = message;
+        toast.style.display = 'flex';
+        toast.style.alignItems = 'center';
+        toast.style.gap = '8px';
+        const iconSpan = document.createElement('span');
+        iconSpan.style.display = 'inline-flex';
+        iconSpan.style.flexShrink = '0';
+        iconSpan.innerHTML = ffIcon(isError ? 'alert' : 'check', 16);
+        const msgSpan = document.createElement('span');
+        msgSpan.textContent = String(message || '').replace(/^[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u2705\u26A0\uFE0F\s]+/u, '');
+        toast.append(iconSpan, msgSpan);
         container.appendChild(toast);
         window.setTimeout(() => toast.remove(), 3400);
       }
@@ -11718,10 +11794,18 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
             link.style.color = '#ea580c';
             link.style.fontWeight = '700';
             link.style.textDecoration = 'none';
-            link.textContent = `🍽️ ${review.productName}`;
+            link.style.display = 'inline-flex';
+            link.style.alignItems = 'center';
+            link.style.gap = '5px';
+            link.innerHTML = `${ffIcon('utensils', 14)}<span>${escapeHtml(review.productName)}</span>`;
             target.appendChild(link);
           } else {
-            target.textContent = review.target === 'driver' ? '🛵 Tài xế' : `🏪 Quán · ${review.restaurantName || ''}`;
+            target.style.display = 'inline-flex';
+            target.style.alignItems = 'center';
+            target.style.gap = '5px';
+            target.innerHTML = review.target === 'driver'
+              ? `${ffIcon('truck', 14)}<span>Tài xế</span>`
+              : `${ffIcon('store', 14)}<span>Quán · ${escapeHtml(review.restaurantName || '')}</span>`;
           }
           top.append(customer, target);
 
@@ -11740,8 +11824,8 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
             const replyBox = document.createElement('div');
             replyBox.style.cssText = 'background:#fff7ed;border-left:3px solid #ea580c;padding:8px 12px;border-radius:0 8px 8px 0;margin:8px 0;font-size:13px;color:#431407;';
             const replyStrong = document.createElement('strong');
-            replyStrong.style.color = '#c2410c';
-            replyStrong.textContent = '🏪 Phản hồi của quán: ';
+            replyStrong.style.cssText = 'color:#c2410c;display:inline-flex;align-items:center;gap:5px;vertical-align:middle;margin-right:4px;';
+            replyStrong.innerHTML = `${ffIcon('store', 14)}<span>Phản hồi của quán:</span>`;
             replyBox.append(replyStrong, document.createTextNode(review.replyContent));
             card.appendChild(replyBox);
           }
@@ -11763,7 +11847,9 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
             const replyBtn = document.createElement('button');
             replyBtn.type = 'button';
             replyBtn.className = 'action-button';
-            replyBtn.textContent = review.replyContent ? '✏️ Sửa phản hồi' : '💬 Phản hồi';
+            replyBtn.innerHTML = review.replyContent
+              ? `${ffIcon('edit', 13)}<span>Sửa phản hồi</span>`
+              : `${ffIcon('message', 13)}<span>Phản hồi</span>`;
             replyBtn.onclick = async () => {
               const txt = prompt(`Nhập phản hồi cho nhận xét của ${review.customerName}:`, review.replyContent || '');
               if (txt === null || !txt.trim()) return;
@@ -11782,7 +11868,9 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
             const toggleBtn = document.createElement('button');
             toggleBtn.type = 'button';
             toggleBtn.className = 'action-button';
-            toggleBtn.textContent = review.isApproved ? '🙈 Ẩn' : '👁️ Hiện';
+            toggleBtn.innerHTML = review.isApproved
+              ? `${ffIcon('eye-off', 13)}<span>Ẩn</span>`
+              : `${ffIcon('eye', 13)}<span>Hiện</span>`;
             toggleBtn.onclick = async () => {
               const r = await fetch('api.php', {
                 method: 'POST',
@@ -11799,7 +11887,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
             const delBtn = document.createElement('button');
             delBtn.type = 'button';
             delBtn.className = 'action-button delete';
-            delBtn.textContent = '🗑️ Xóa';
+            delBtn.innerHTML = `${ffIcon('trash', 13)}<span>Xóa</span>`;
             delBtn.onclick = async () => {
               if (!confirm('Xóa đánh giá món ăn này?')) return;
               const r = await fetch('api.php', {
@@ -12012,7 +12100,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           : (order.itemsSummary || '');
 
         card.innerHTML = `
-          <div class="order-toast-icon" aria-hidden="true">🛍️</div>
+          <div class="order-toast-icon" aria-hidden="true">${ffIcon('bag', 18)}</div>
           <div class="order-toast-body">
             <div class="order-toast-header">
               <span class="order-toast-title">Đơn hàng mới #${escapeHtml(cleanId)}</span>
@@ -12072,7 +12160,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         notifList.innerHTML = adminNotifications.map((notif) => {
           const isUnread = !notif.isRead;
           const isOrder = notif.type === 'order';
-          const icon = isOrder ? '🛍️' : notif.type === 'review' ? '⭐' : '🔔';
+          const icon = isOrder ? ffIcon('bag', 16) : notif.type === 'review' ? ffIcon('star', 16) : ffIcon('bell', 16);
           const iconClass = isOrder ? 'order' : notif.type === 'review' ? 'review' : '';
           const timeFormatted = formatNotifTime(notif.createdAt);
           const orderCode = notif.orderCode || notif.metadata?.orderCode || '';
@@ -12767,7 +12855,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         const visibleRecords = records.slice(first, first + pageSize);
         const columns = schema.columns;
 
-        tableHead.innerHTML = columns.map((column) => `<th scope="col">${escapeHtml(column.label)}</th>`).join('') + '<th scope="col" style="text-align:right">Thao tác</th>';
+        tableHead.innerHTML = columns.map((column) => `<th scope="col">${escapeHtml(column.label)}</th>`).join('') + '<th scope="col" style="text-align:center">Thao tác</th>';
         if (!visibleRecords.length) {
           tableBody.innerHTML = `<tr><td class="empty-state" colspan="${columns.length + 1}">Không tìm thấy dữ liệu phù hợp.</td></tr>`;
         } else {
@@ -12781,11 +12869,11 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
                 const tList = Array.isArray(record.toppings) ? record.toppings : (record.options?.toppings || []);
                 const aList = Array.isArray(record.attributes) ? record.attributes : (record.options?.attributes || []);
                 const parts = [];
-                if (sList.length) parts.push(`📏 ${sList.length} size`);
-                if (tList.length) parts.push(`✨ ${tList.length} topping`);
-                if (aList.length) parts.push(`🌶️ ${aList.length} vị`);
+                if (sList.length) parts.push(`${sList.length} size`);
+                if (tList.length) parts.push(`${tList.length} topping`);
+                if (aList.length) parts.push(`${aList.length} vị`);
                 const label = parts.length ? parts.join(' • ') : 'Mặc định';
-                return `<td><span class="topping-pill${parts.length ? '' : ' is-empty'}">${escapeHtml(label)}</span></td>`;
+                return `<td><span class="topping-pill${parts.length ? '' : ' is-empty'}">${parts.length ? `${ffIcon('sliders', 12)} ` : ''}${escapeHtml(label)}</span></td>`;
               }
               if (column.key === 'price' || column.key === 'total') return `<td><span class="cell-money">${escapeHtml(money(value))}</span></td>`;
               if (column.key === 'image' && value) {
@@ -12798,14 +12886,14 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
                   const hasValidImg = resolvedImg && isSafeAdminMediaUrl(record.image);
                   const thumb = hasValidImg
                     ? `<a class="product-thumb-link" href="${escapeHtml(resolvedImg)}" target="_blank" rel="noopener noreferrer" title="Xem ảnh gốc"><img src="${escapeHtml(resolvedImg)}" alt="${escapeHtml(value)}" loading="lazy"></a>`
-                    : `<span class="product-thumb-placeholder" aria-hidden="true">🍽️</span>`;
+                    : `<span class="product-thumb-placeholder" aria-hidden="true">${ffIcon('utensils', 16)}</span>`;
                   return `<td><div class="product-name-cell">${thumb}<div class="cell-stack"><span class="cell-title cell-title-clamp" title="${escapeHtml(value)}">${escapeHtml(value)}</span></div></div></td>`;
                 }
                 if (collection === 'categories') {
                   const iconUrl = resolveAdminMediaUrl(record.icon);
                   const iconHtml = iconUrl && isSafeAdminMediaUrl(record.icon)
                     ? `<img class="cat-thumb-img" src="${escapeHtml(iconUrl)}" alt="${escapeHtml(value)}" loading="lazy">`
-                    : `<span class="product-thumb-placeholder" aria-hidden="true">📂</span>`;
+                    : `<span class="product-thumb-placeholder" aria-hidden="true">${ffIcon('folder', 16)}</span>`;
                   return `<td><div class="product-name-cell">${iconHtml}<span class="cell-title" title="${escapeHtml(value)}">${escapeHtml(value)}</span></div></td>`;
                 }
                 if (collection === 'users') {
@@ -13042,7 +13130,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
               <!-- 1. Quản lý Size -->
               <div class="toppings-editor-box" style="border-color:#bfdbfe; background:#eff6ff;">
                 <div class="toppings-editor-header">
-                  <strong style="color:#1d4ed8;">📏 1. Kích Cỡ / Khẩu Phần (Biến thể Size)</strong>
+                  <strong style="color:#1d4ed8;display:inline-flex;align-items:center;gap:6px;">${ffIcon('ruler', 15)} 1. Kích Cỡ / Khẩu Phần (Biến thể Size)</strong>
                   <button type="button" class="btn-add-topping" id="btn-add-size-row" style="border-color:#2563eb; color:#2563eb;">+ Thêm Size</button>
                 </div>
                 <p class="toppings-editor-sub">Khách sẽ chọn 1 size khi đặt món (giá cộng thêm sẽ tính vào đơn giá).</p>
@@ -13063,7 +13151,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
               <!-- 2. Quản lý Topping -->
               <div class="toppings-editor-box">
                 <div class="toppings-editor-header">
-                  <strong>✨ 2. Món Ăn Kèm / Topping (Tùy chọn)</strong>
+                  <strong style="display:inline-flex;align-items:center;gap:6px;">${ffIcon('sparkles', 15)} 2. Món Ăn Kèm / Topping (Tùy chọn)</strong>
                   <button type="button" class="btn-add-topping" id="btn-add-topping-row">+ Thêm Topping</button>
                 </div>
                 <p class="toppings-editor-sub">Khách hàng có thể chọn nhiều món ăn kèm hoặc topping này.</p>
@@ -13084,7 +13172,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
               <!-- 3. Quản lý Khẩu vị / Thuộc tính -->
               <div class="toppings-editor-box" style="border-color:#bbf7d0; background:#f0fdf4;">
                 <div class="toppings-editor-header">
-                  <strong style="color:#15803d;">🌶️ 3. Khẩu Vị / Thuộc Tính Tùy Chọn</strong>
+                  <strong style="color:#15803d;display:inline-flex;align-items:center;gap:6px;">${ffIcon('sliders', 15)} 3. Khẩu Vị / Thuộc Tính Tùy Chọn</strong>
                   <button type="button" class="btn-add-topping" id="btn-add-attr-row" style="border-color:#16a34a; color:#16a34a;">+ Thêm Khẩu Vị</button>
                 </div>
                 <p class="toppings-editor-sub">Ví dụ: Mức độ cay, Lượng đường, Đá, Đế bánh... Các lựa chọn cách nhau bằng dấu phẩy.</p>
@@ -13632,7 +13720,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
       const defaultAiWelcomeHtml = `
         <article class="ai-chat-bubble assistant">
           <div class="bubble-header">
-            <span class="bubble-avatar">🤖</span>
+            <span class="bubble-avatar" style="color:#ea580c;">${ffIcon('headset', 15)}</span>
             <strong>Trợ lý AI FASTFOOD</strong>
             <span class="bubble-time">Sẵn sàng</span>
           </div>
@@ -13640,17 +13728,17 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
             <p>Xin chào <strong>Quản trị viên</strong>! Tôi là <strong>FASTFOOD AI Co-pilot</strong>, trợ lý ảo thông minh đồng hành cùng bạn trong việc quản lý và phát triển nền tảng đặt đồ ăn.</p>
             <p>Bạn có thể hỏi tôi bất kỳ nghiệp vụ nào:</p>
             <ul>
-              <li>📊 <strong>Doanh thu &amp; Vận hành:</strong> Phân tích giờ cao điểm, xu hướng đặt món của các quán Buôn Ma Thuột.</li>
-              <li>📋 <strong>Chính sách hệ thống:</strong> Quy tắc tăng 3% phí ship khi hủy đơn, điều kiện áp dụng mã giảm giá.</li>
-              <li>✍️ <strong>Soạn thảo nội dung:</strong> Viết tin nhắn CSKH, kịch bản giải quyết khiếu nại, thông báo ưu đãi.</li>
-              <li>🍔 <strong>Thực đơn &amp; Quán ăn:</strong> Quản lý danh sách 260 món ăn, giá tiền và tùy chọn topping.</li>
+              <li><span style="display:inline-flex;align-items:center;color:#ea580c;vertical-align:middle;margin-right:4px;">${ffIcon('chart', 14)}</span> <strong>Doanh thu &amp; Vận hành:</strong> Phân tích giờ cao điểm, xu hướng đặt món của các quán Buôn Ma Thuột.</li>
+              <li><span style="display:inline-flex;align-items:center;color:#2563eb;vertical-align:middle;margin-right:4px;">${ffIcon('clipboard', 14)}</span> <strong>Chính sách hệ thống:</strong> Quy tắc tăng 3% phí ship khi hủy đơn, điều kiện áp dụng mã giảm giá.</li>
+              <li><span style="display:inline-flex;align-items:center;color:#7c3aed;vertical-align:middle;margin-right:4px;">${ffIcon('edit', 14)}</span> <strong>Soạn thảo nội dung:</strong> Viết tin nhắn CSKH, kịch bản giải quyết khiếu nại, thông báo ưu đãi.</li>
+              <li><span style="display:inline-flex;align-items:center;color:#059669;vertical-align:middle;margin-right:4px;">${ffIcon('utensils', 14)}</span> <strong>Thực đơn &amp; Quán ăn:</strong> Quản lý danh sách 260 món ăn, giá tiền và tùy chọn topping.</li>
             </ul>
           </div>
           <div class="ai-prompt-suggestions">
-            <button type="button" class="prompt-chip" data-prompt="Phân tích tình hình doanh thu và các giờ cao điểm đặt món">📈 Phân tích doanh thu &amp; Giờ cao điểm</button>
-            <button type="button" class="prompt-chip" data-prompt="Chính sách phí giao hàng và quy tắc tăng 3% khi khách hủy đơn như thế nào?">📋 Chính sách phí ship &amp; Hủy đơn</button>
-            <button type="button" class="prompt-chip" data-prompt="Soạn mẫu thông báo khuyến mãi giảm giá 50K cuối tuần cho khách">✍️ Soạn tin nhắn khuyến mãi cuối tuần</button>
-            <button type="button" class="prompt-chip" data-prompt="Hướng dẫn quy trình chuẩn xử lý khi khách hàng đánh giá 1 sao vì đồ ăn giao trễ">🛡️ Cách xử lý khiếu nại khách hàng 1 sao</button>
+            <button type="button" class="prompt-chip" data-prompt="Phân tích tình hình doanh thu và các giờ cao điểm đặt món">${ffIcon('trending', 13)}<span>Phân tích doanh thu &amp; Giờ cao điểm</span></button>
+            <button type="button" class="prompt-chip" data-prompt="Chính sách phí giao hàng và quy tắc tăng 3% khi khách hủy đơn như thế nào?">${ffIcon('clipboard', 13)}<span>Chính sách phí ship &amp; Hủy đơn</span></button>
+            <button type="button" class="prompt-chip" data-prompt="Soạn mẫu thông báo khuyến mãi giảm giá 50K cuối tuần cho khách">${ffIcon('edit', 13)}<span>Soạn tin nhắn khuyến mãi cuối tuần</span></button>
+            <button type="button" class="prompt-chip" data-prompt="Hướng dẫn quy trình chuẩn xử lý khi khách hàng đánh giá 1 sao vì đồ ăn giao trễ">${ffIcon('shield', 13)}<span>Cách xử lý khiếu nại khách hàng 1 sao</span></button>
           </div>
         </article>
       `;
@@ -13683,7 +13771,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         userBubble.className = 'ai-chat-bubble user';
         userBubble.innerHTML = `
           <div class="bubble-header">
-            <span class="bubble-avatar">👨‍💼</span>
+            <span class="bubble-avatar">${ffIcon('user', 14)}</span>
             <strong>Bạn (Admin)</strong>
             <span class="bubble-time">${nowStr}</span>
           </div>
@@ -13700,12 +13788,12 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         thinkingBubble.className = 'ai-chat-bubble assistant';
         thinkingBubble.innerHTML = `
           <div class="bubble-header">
-            <span class="bubble-avatar">🤖</span>
+            <span class="bubble-avatar" style="color:#ea580c;">${ffIcon('headset', 15)}</span>
             <strong>Trợ lý AI FASTFOOD</strong>
             <span class="bubble-time">Đang suy nghĩ...</span>
           </div>
           <div class="bubble-body">
-            <p><em>✨ Đang phân tích dữ liệu và soạn câu trả lời chuyên sâu...</em></p>
+            <p style="display:inline-flex;align-items:center;gap:6px;">${ffIcon('sparkles', 14)}<em>Đang phân tích dữ liệu và soạn câu trả lời chuyên sâu...</em></p>
           </div>
         `;
         aiBotMessages.appendChild(thinkingBubble);
@@ -13733,7 +13821,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           replyBubble.className = 'ai-chat-bubble assistant';
           replyBubble.innerHTML = `
             <div class="bubble-header">
-              <span class="bubble-avatar">🤖</span>
+              <span class="bubble-avatar" style="color:#ea580c;">${ffIcon('headset', 15)}</span>
               <strong>Trợ lý AI FASTFOOD</strong>
               <span class="bubble-time">${new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit' }).format(new Date())}</span>
             </div>
@@ -13750,7 +13838,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           errBubble.className = 'ai-chat-bubble assistant';
           errBubble.innerHTML = `
             <div class="bubble-header">
-              <span class="bubble-avatar">⚠️</span>
+              <span class="bubble-avatar" style="color:#e11d48;">${ffIcon('alert', 15)}</span>
               <strong style="color:#e11d48;">Lỗi Trợ lý AI</strong>
             </div>
             <div class="bubble-body">
@@ -13992,7 +14080,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         }
 
         saveBtn.disabled = true;
-        saveBtn.innerHTML = '<span>⏳</span> Đang lưu...';
+        saveBtn.innerHTML = `${ffIcon('clock', 15)}<span>Đang lưu...</span>`;
 
         try {
           const payload = {
@@ -14020,7 +14108,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
             throw new Error(result.message || 'Không thể lưu cấu hình.');
           }
 
-          showToast('✅ Đã lưu cài đặt Best Seller & Giờ vàng thành công!');
+          showToast('Đã lưu cài đặt Best Seller & Giờ vàng thành công!');
 
           // Phát sự kiện realtime đồng bộ sang trang chủ các tab khác
           try {
@@ -14031,7 +14119,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           showToast('Lỗi: ' + err.message, true);
         } finally {
           saveBtn.disabled = false;
-          saveBtn.innerHTML = '<span>💾</span> Lưu Cài Đặt Best Seller';
+          saveBtn.innerHTML = `${ffIcon('save', 16)}<span>Lưu Cài Đặt Best Seller</span>`;
         }
       });
 
@@ -14096,7 +14184,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         };
 
         saveBtn.disabled = true;
-        saveBtn.innerHTML = '<span>⏳</span> Đang lưu...';
+        saveBtn.innerHTML = `${ffIcon('clock', 15)}<span>Đang lưu...</span>`;
 
         try {
           const res = await fetch('/api/v1/realtime/content/footer_settings', {
@@ -14113,7 +14201,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
             throw new Error(result.message || 'Không thể lưu cài đặt chân trang.');
           }
 
-          showToast('✅ Đã lưu cài đặt thông tin Chân Trang (Footer) thành công!');
+          showToast('Đã lưu cài đặt thông tin Chân Trang (Footer) thành công!');
 
           // Đồng bộ BroadcastChannel nếu có
           try {
@@ -14124,7 +14212,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           showToast('Lỗi: ' + err.message, true);
         } finally {
           saveBtn.disabled = false;
-          saveBtn.innerHTML = '<span>💾</span> Lưu Cài Đặt Chân Trang';
+          saveBtn.innerHTML = `${ffIcon('save', 15)}<span>Lưu Cài Đặt Chân Trang</span>`;
         }
       });
 
@@ -14211,7 +14299,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
               new BroadcastChannel('fastfood_realtime').postMessage({ type: 'content:updated', collection: 'banners' });
             } catch (e) {}
             if (!silentToast) {
-              showToast('✅ Đã tự động lưu & đồng bộ Banner realtime!');
+              showToast('Đã tự động lưu & đồng bộ Banner realtime!');
             }
             return true;
           }
@@ -14283,10 +14371,10 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
                         ${isActive ? 'Tắt' : 'Bật'}
                       </button>
                       <button type="button" class="secondary-button bn-btn-edit" onclick="window.openEditAdminBanner('${b.id}')">
-                        ✏️ Sửa
+                        ${ffIcon('edit', 13)}<span>Sửa</span>
                       </button>
                       <button type="button" class="secondary-button bn-btn-del" onclick="window.deleteAdminBanner('${b.id}')">
-                        🗑️ Xóa
+                        ${ffIcon('trash', 13)}<span>Xóa</span>
                       </button>
                     </div>
                   </td>
@@ -14322,10 +14410,10 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
                       <h4 class="bn-card-title">${escapeHtml(b.title || 'Chưa đặt tiêu đề')}</h4>
                       <p class="bn-card-sub">${escapeHtml(b.subtitle || 'Không có mô tả phụ')}</p>
                       <div class="bn-card-schedule">
-                        🕒 ${b.startAt ? formatBannerDateTime(b.startAt) : 'Ngay lập tức'} → ${b.endAt ? formatBannerDateTime(b.endAt) : 'Không giới hạn'}
+                        ${ffIcon('clock', 13)}<span>${b.startAt ? formatBannerDateTime(b.startAt) : 'Ngay lập tức'} → ${b.endAt ? formatBannerDateTime(b.endAt) : 'Không giới hạn'}</span>
                       </div>
                       <div class="bn-card-link" title="${escapeHtml(b.link || 'foods.php')}">
-                        <span>🔗</span> <span>${escapeHtml(b.link || 'foods.php')}</span>
+                        <span style="display:inline-flex;">${ffIcon('link', 13)}</span> <span>${escapeHtml(b.link || 'foods.php')}</span>
                       </div>
                     </div>
                   </div>
@@ -14335,10 +14423,10 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
                     </button>
                     <div class="bn-action-group">
                       <button type="button" class="secondary-button bn-btn-edit" onclick="window.openEditAdminBanner('${b.id}')">
-                        ✏️ Sửa
+                        ${ffIcon('edit', 13)}<span>Sửa</span>
                       </button>
                       <button type="button" class="secondary-button bn-btn-del" onclick="window.deleteAdminBanner('${b.id}')">
-                        🗑️ Xóa
+                        ${ffIcon('trash', 13)}<span>Xóa</span>
                       </button>
                     </div>
                   </div>
@@ -14421,7 +14509,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         adminBanners = adminBanners.filter(b => b.id !== id);
         renderAdminBanners();
         await persistBannersRealtime(true);
-        showToast('🗑️ Đã xóa banner và đồng bộ realtime!');
+        showToast('Đã xóa banner và đồng bộ realtime!');
       };
 
       window.toggleAdminBannerStatus = async function(id) {
@@ -14430,7 +14518,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         banner.active = banner.active === false ? true : false;
         renderAdminBanners();
         await persistBannersRealtime(true);
-        showToast(banner.active ? '✅ Đã bật hiển thị banner (Realtime)!' : '⏸️ Đã tắt banner (Realtime)!');
+        showToast(banner.active ? 'Đã bật hiển thị banner (Realtime)!' : 'Đã tắt banner (Realtime)!');
       };
 
       document.getElementById('btn-add-banner')?.addEventListener('click', () => {
@@ -14478,7 +14566,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           e.target.value = '';
           return;
         }
-        if (upStatus) upStatus.textContent = '⏳ Đang tải ảnh lên...';
+        if (upStatus) upStatus.innerHTML = `<span style="display:inline-flex;align-items:center;gap:5px;">${ffIcon('clock', 13)}<span>Đang tải ảnh lên...</span></span>`;
         try {
           const fd = new FormData();
           fd.append('action', 'upload_image');
@@ -14492,9 +14580,9 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           const preview = document.getElementById('banner-image-preview');
           preview.src = upJson.data.url;
           preview.style.display = 'block';
-          if (upStatus) upStatus.textContent = '✅ Đã tải ảnh lên thành công!';
+          if (upStatus) upStatus.innerHTML = `<span style="display:inline-flex;align-items:center;gap:5px;color:#16a34a;">${ffIcon('check', 13)}<span>Đã tải ảnh lên thành công!</span></span>`;
         } catch (err) {
-          if (upStatus) upStatus.textContent = '❌ Lỗi: ' + err.message;
+          if (upStatus) upStatus.innerHTML = `<span style="display:inline-flex;align-items:center;gap:5px;color:#dc2626;">${ffIcon('x-circle', 13)}<span>Lỗi: ${escapeHtml(err.message)}</span></span>`;
           alert('Không thể tải ảnh lên: ' + err.message);
         }
       });
@@ -14895,7 +14983,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         a.download = `thong-ke-fastfood-${new Date().toISOString().slice(0, 10)}.csv`;
         a.click();
         URL.revokeObjectURL(url);
-        showToast('📥 Đã xuất báo cáo thống kê CSV!');
+        showToast('Đã xuất báo cáo thống kê CSV!');
       });
 
       ['stats-range-filter', 'stats-date-from', 'stats-date-to'].forEach((id) => {
@@ -14920,13 +15008,14 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
       function getTierBadgeHtml(tierCode) {
         const code = String(tierCode || 'BRONZE').toUpperCase();
         const map = {
-          BRONZE: { label: 'Đồng', icon: '🥉', cls: 'tier-badge-bronze' },
-          SILVER: { label: 'Bạc', icon: '🥈', cls: 'tier-badge-silver' },
-          GOLD: { label: 'Vàng', icon: '🥇', cls: 'tier-badge-gold' },
-          DIAMOND: { label: 'Kim Cương', icon: '💎', cls: 'tier-badge-diamond' }
+          BRONZE:  { label: 'Đồng', cls: 'tier-badge-bronze' },
+          SILVER:  { label: 'Bạc', cls: 'tier-badge-silver' },
+          GOLD:    { label: 'Vàng', cls: 'tier-badge-gold' },
+          DIAMOND: { label: 'Kim Cương', cls: 'tier-badge-diamond' }
         };
-        const t = map[code] || map.BRONZE;
-        return `<span class="tier-badge ${t.cls}">${t.icon} ${t.label}</span>`;
+        const resolvedCode = map[code] ? code : 'BRONZE';
+        const t = map[resolvedCode];
+        return `<span class="tier-badge ${t.cls}">${ffTierSvg(resolvedCode, 14)}<span>${t.label}</span></span>`;
       }
 
       window.loadMembershipData = async function(page = 1) {
@@ -14955,7 +15044,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
             const ptsEl = document.getElementById('mem-stat-points');
             const vipEl = document.getElementById('mem-stat-vip');
             if (totalEl) totalEl.textContent = new Intl.NumberFormat('vi-VN').format(summary.totalMembers || 0);
-            if (ptsEl) ptsEl.textContent = `${new Intl.NumberFormat('vi-VN').format(summary.totalPoints || 0)} 🪙`;
+            if (ptsEl) ptsEl.innerHTML = `<span>${new Intl.NumberFormat('vi-VN').format(summary.totalPoints || 0)}</span> ${ffIcon('coin', 16)}`;
             if (vipEl) vipEl.textContent = new Intl.NumberFormat('vi-VN').format(summary.vipCount || 0);
 
             renderMembershipTable(membershipMembers);
@@ -14993,7 +15082,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
                 </div>
               </td>
               <td style="text-align: center;">${getTierBadgeHtml(m.member_tier)}</td>
-              <td style="text-align: right;"><strong style="color:#ea580c; font-size:13px;">${new Intl.NumberFormat('vi-VN').format(m.points_balance || 0)} 🪙</strong></td>
+              <td style="text-align: right;"><strong style="color:#ea580c; font-size:13px; display:inline-flex; align-items:center; gap:4px;"><span>${new Intl.NumberFormat('vi-VN').format(m.points_balance || 0)}</span> ${ffIcon('coin', 14)}</strong></td>
               <td style="text-align: right;"><strong style="color:#0f172a; font-size:13px;">${money(m.total_spent || 0)}</strong></td>
               <td style="text-align: center; color:#64748b; font-size:12px; white-space:nowrap;">${m.created_at ? formatVietnamDateTime(m.created_at) : '—'}</td>
               <td style="text-align: right;">
@@ -15059,13 +15148,13 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
             const u = result.data.user || {};
             const txs = result.data.history || result.data.transactions || [];
 
-            document.getElementById('points-dialog-title').innerHTML = `<span>📜</span> Lịch Sử Điểm Thưởng - ${escapeHtml(u.name || u.full_name || 'Thành viên')}`;
+            document.getElementById('points-dialog-title').innerHTML = `<span style="color:#ea580c;display:inline-flex;">${ffIcon('history', 18)}</span><span>Lịch Sử Điểm Thưởng - ${escapeHtml(u.name || u.full_name || 'Thành viên')}</span>`;
             document.getElementById('pts-avatar').textContent = (u.name || u.full_name || 'U').trim().charAt(0).toUpperCase();
             document.getElementById('pts-name').textContent = u.name || u.full_name || 'Chưa đặt tên';
             document.getElementById('pts-email').textContent = `${u.phone || ''} • ${u.email || ''}`;
             const tierBadgeEl = document.getElementById('pts-tier-badge');
             if (tierBadgeEl) tierBadgeEl.outerHTML = `<span id="pts-tier-badge">${getTierBadgeHtml(u.tier || u.member_tier)}</span>`;
-            document.getElementById('pts-balance').textContent = `${new Intl.NumberFormat('vi-VN').format(u.points || u.points_balance || 0)} 🪙`;
+            document.getElementById('pts-balance').innerHTML = `<span>${new Intl.NumberFormat('vi-VN').format(u.points || u.points_balance || 0)}</span> ${ffIcon('coin', 14)}`;
             document.getElementById('pts-spent').textContent = money(u.total_spent || 0);
 
             if (!txs.length) {
@@ -15095,7 +15184,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
                   <td><span class="tx-type-tag ${typeInfo.cls}">${typeInfo.label}</span></td>
                   <td>${ptsDisplay}</td>
                   <td>${escapeHtml(tx.description || (tx.order_code ? `Đơn hàng #${tx.order_code}` : 'Giao dịch điểm'))}</td>
-                  <td style="text-align: right; font-weight:700;">${new Intl.NumberFormat('vi-VN').format(tx.balance_after)} 🪙</td>
+                  <td style="text-align: right; font-weight:700;"><span style="display:inline-flex;align-items:center;gap:4px;"><span>${new Intl.NumberFormat('vi-VN').format(tx.balance_after)}</span> ${ffIcon('coin', 13)}</span></td>
                 </tr>
               `;
             }).join('');
@@ -15166,7 +15255,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
               if (noticeContainer) {
                 noticeContainer.innerHTML = `
                   <div class="loyalty-role-notice">
-                    <span style="font-size:20px;">🛡️</span>
+                    <span style="display:inline-flex;color:#ea580c;">${ffIcon('shield', 20)}</span>
                     <div>
                       <strong>Chế độ Xem (Nhân viên hỗ trợ - Staff)</strong>
                       <p>Bạn có quyền xem thông tin cấp bậc và tỷ lệ tích điểm. Chỉ Quản Trị Viên (Admin) mới có quyền thay đổi cấu hình hệ thống.</p>
@@ -15191,7 +15280,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         const saveBtn = document.getElementById('btn-save-loyalty-config');
         const alertBanner = document.getElementById('loyalty-config-alert');
         saveBtn.disabled = true;
-        saveBtn.innerHTML = '<span>⏳</span> Đang lưu...';
+        saveBtn.innerHTML = `${ffIcon('clock', 15)}<span>Đang lưu...</span>`;
 
         const payload = {
           action: 'save_loyalty_config',
@@ -15222,20 +15311,20 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           const result = await res.json();
 
           if (result.success) {
-            showToast('✅ Đã lưu cấu hình Hạng & Điểm thưởng thành công!');
+            showToast('Đã lưu cấu hình Hạng & Điểm thưởng thành công!');
             try {
               new BroadcastChannel('fastfood_realtime').postMessage({ type: 'content:updated', collection: 'loyalty' });
             } catch (e) {}
             if (alertBanner) {
               alertBanner.className = 'loyalty-alert-banner success';
-              alertBanner.innerHTML = '<span>✅</span> <strong>Thành công!</strong> Cấu hình đã được lưu vào hệ thống và áp dụng ngay lập tức.';
+              alertBanner.innerHTML = `<span style="display:inline-flex;">${ffIcon('check', 15)}</span> <strong>Thành công!</strong> Cấu hình đã được lưu vào hệ thống và áp dụng ngay lập tức.`;
               alertBanner.hidden = false;
             }
           } else {
             showToast(result.message || 'Lỗi khi lưu cấu hình.', true);
             if (alertBanner) {
               alertBanner.className = 'loyalty-alert-banner error';
-              alertBanner.innerHTML = `<span>⚠️</span> <strong>Lỗi:</strong> ${escapeHtml(result.message || 'Không thể lưu.')}`;
+              alertBanner.innerHTML = `<span style="display:inline-flex;">${ffIcon('alert', 15)}</span> <strong>Lỗi:</strong> ${escapeHtml(result.message || 'Không thể lưu.')}`;
               alertBanner.hidden = false;
             }
           }
@@ -15243,7 +15332,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           showToast('Lỗi kết nối: ' + err.message, true);
         } finally {
           saveBtn.disabled = false;
-          saveBtn.innerHTML = '<span>💾</span> Lưu Cấu Hình';
+          saveBtn.innerHTML = `${ffIcon('save', 15)}<span>Lưu Cấu Hình</span>`;
         }
       }
 
@@ -15411,7 +15500,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         if (!userId) return;
         if (saveBtn) {
           saveBtn.disabled = true;
-          saveBtn.innerHTML = '<span>⏳</span> Đang lưu...';
+          saveBtn.innerHTML = `${ffIcon('clock', 15)}<span>Đang lưu...</span>`;
         }
 
         try {
@@ -15431,7 +15520,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           const result = await res.json();
 
           if (result.success) {
-            showToast(`✅ ${result.message || 'Cập nhật hạng thành viên thành công!'}`);
+            showToast(result.message || 'Cập nhật hạng thành viên thành công!');
             editMemDialog?.close();
             await window.loadMembershipData(membershipPage);
             try {
@@ -15447,7 +15536,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         } finally {
           if (saveBtn) {
             saveBtn.disabled = false;
-            saveBtn.innerHTML = '<span>💾</span> Lưu Thay Đổi';
+            saveBtn.innerHTML = `${ffIcon('save', 15)}<span>Lưu Thay Đổi</span>`;
           }
         }
       });
@@ -15526,7 +15615,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
             if (aSubEl) aSubEl.textContent = stats.active_vouchers || 0;
             if (uEl) uEl.textContent = stats.total_usages || 0;
             if (dEl) dEl.textContent = money(stats.total_discount || 0);
-            if (bEl) bEl.textContent = `${stats.birthday_gifted || 0} 🎂`;
+            if (bEl) bEl.textContent = stats.birthday_gifted || 0;
             if (navBadge) navBadge.textContent = stats.active_vouchers || stats.total_vouchers || 0;
             if (resLbl) resLbl.textContent = `Hiển thị ${filteredRows.length} / ${stats.total_vouchers || adminVouchersList.length} voucher`;
 
@@ -15564,10 +15653,10 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
 
         tbody.innerHTML = vouchers.map(v => {
           const typeBadge = {
-            percentage: '<span class="badge" style="background:#fff7ed; color:#ea580c; border:1px solid #fed7aa; font-weight:800; font-size:11px;">🔥 Giảm %</span>',
-            fixed: '<span class="badge" style="background:#fef3c7; color:#b45309; border:1px solid #fde68a; font-weight:800; font-size:11px;">💰 Giảm tiền</span>',
-            free_shipping: '<span class="badge" style="background:#dcfce7; color:#15803d; border:1px solid #bbf7d0; font-weight:800; font-size:11px;">🚚 Freeship</span>',
-            bogo: '<span class="badge" style="background:#fce7f3; color:#be185d; border:1px solid #fbcfe8; font-weight:800; font-size:11px;">🍔 Mua 1 Tặng 1</span>'
+            percentage: `<span class="badge" style="background:#fff7ed; color:#ea580c; border:1px solid #fed7aa; font-weight:800; font-size:11px; display:inline-flex; align-items:center; gap:4px;">${ffIcon('percent', 12)} Giảm %</span>`,
+            fixed: `<span class="badge" style="background:#fef3c7; color:#b45309; border:1px solid #fde68a; font-weight:800; font-size:11px; display:inline-flex; align-items:center; gap:4px;">${ffIcon('banknote', 12)} Giảm tiền</span>`,
+            free_shipping: `<span class="badge" style="background:#dcfce7; color:#15803d; border:1px solid #bbf7d0; font-weight:800; font-size:11px; display:inline-flex; align-items:center; gap:4px;">${ffIcon('truck', 12)} Freeship</span>`,
+            bogo: `<span class="badge" style="background:#fce7f3; color:#be185d; border:1px solid #fbcfe8; font-weight:800; font-size:11px; display:inline-flex; align-items:center; gap:4px;">${ffIcon('gift', 12)} Mua 1 Tặng 1</span>`
           }[v.voucher_type] || '<span class="badge">Ưu đãi</span>';
 
           const discText = v.voucher_type === 'percentage'
@@ -15585,14 +15674,14 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           }
 
           const tierConfig = {
-            DIAMOND: { color: '#0284c7', bg: '#e0f2fe', border: '#bae6fd', label: '💎 Diamond' },
-            GOLD:    { color: '#b45309', bg: '#fef3c7', border: '#fde68a', label: '👑 Gold' },
-            SILVER:  { color: '#475569', bg: '#f1f5f9', border: '#cbd5e1', label: '⭐ Silver' },
-            BRONZE:  { color: '#9a3412', bg: '#fff7ed', border: '#ffedd5', label: '🥉 Bronze' },
+            DIAMOND: { color: '#0284c7', bg: '#e0f2fe', border: '#bae6fd', label: 'Diamond', code: 'DIAMOND' },
+            GOLD:    { color: '#b45309', bg: '#fef3c7', border: '#fde68a', label: 'Gold',    code: 'GOLD' },
+            SILVER:  { color: '#475569', bg: '#f1f5f9', border: '#cbd5e1', label: 'Silver',  code: 'SILVER' },
+            BRONZE:  { color: '#9a3412', bg: '#fff7ed', border: '#ffedd5', label: 'Bronze',  code: 'BRONZE' },
           };
           const tInfo = tierConfig[v.min_member_tier];
           const reqTier = tInfo
-            ? `<span style="display:inline-block; background:${tInfo.bg}; color:${tInfo.color}; border:1px solid ${tInfo.border}; font-weight:800; font-size:11px; padding:2px 7px; border-radius:6px; white-space:nowrap;">${tInfo.label}+</span>`
+            ? `<span style="display:inline-flex; align-items:center; gap:4px; background:${tInfo.bg}; color:${tInfo.color}; border:1px solid ${tInfo.border}; font-weight:800; font-size:11px; padding:2px 7px; border-radius:6px; white-space:nowrap;">${ffTierSvg(tInfo.code, 12)} ${tInfo.label}+</span>`
             : '<span style="display:inline-block; color:#64748b; font-size:11px; font-weight:700; background:#f8fafc; padding:2px 7px; border-radius:6px; border:1px solid #e2e8f0; white-space:nowrap;">Mọi hạng</span>';
 
           const isActive = parseInt(v.is_active, 10) === 1;
@@ -15629,16 +15718,16 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
 
           const endDateText = v.end_date ? formatVietnamDateTime(v.end_date) : 'Vô hạn';
           const sourceTag = parseInt(v.is_birthday_voucher, 10) === 1
-            ? '<span style="display:inline-block; margin-top:4px; font-size:10.5px; color:#b45309; font-weight:700;">🎂 Sinh Nhật</span>'
+            ? `<span style="display:inline-flex; align-items:center; gap:4px; margin-top:4px; font-size:10.5px; color:#b45309; font-weight:700;">${ffIcon('cake', 12)} Sinh Nhật</span>`
             : (String(v.code || '').startsWith('UP-')
-              ? '<span style="display:inline-block; margin-top:4px; font-size:10.5px; color:#7c3aed; font-weight:700;">👑 Thăng hạng</span>'
+              ? `<span style="display:inline-flex; align-items:center; gap:4px; margin-top:4px; font-size:10.5px; color:#7c3aed; font-weight:700;">${ffIcon('crown', 12)} Thăng hạng</span>`
               : (parseInt(v.is_public, 10) === 1
                 ? '<span style="display:inline-block; margin-top:4px; font-size:10.5px; color:#16a34a; font-weight:650;">● Công khai</span>'
                 : '<span style="display:inline-block; margin-top:4px; font-size:10.5px; color:#64748b; font-weight:650;">○ Riêng tư</span>'));
 
           const scopeBadge = v.applicable_scope === 'specific' && v.applicable_label
-            ? `<span class="vc-scope-chip is-specific">🍽️ ${escapeHtml(v.applicable_label)}</span>`
-            : '<span class="vc-scope-chip is-all">🌐 Toàn thực đơn</span>';
+            ? `<span class="vc-scope-chip is-specific">${ffIcon('utensils', 12)} ${escapeHtml(v.applicable_label)}</span>`
+            : `<span class="vc-scope-chip is-all">${ffIcon('globe', 12)} Toàn thực đơn</span>`;
 
           return `
             <tr>
@@ -15672,7 +15761,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m14 5 5 5M4 20l4.5-1 11-11a2.1 2.1 0 0 0-3-3l-11 11z"/></svg>Sửa
                   </button>
                   <button type="button" class="action-button" onclick="window.toggleVoucherStatus(${v.id})" title="${isActive ? 'Khóa voucher' : 'Kích hoạt voucher'}">
-                    ${isActive ? '🔒 Khóa' : '🔓 Mở'}
+                    ${isActive ? `${ffIcon('lock', 13)} Khóa` : `${ffIcon('unlock', 13)} Mở`}
                   </button>
                   <button type="button" class="action-button delete" onclick="window.deleteVoucher(${v.id})" title="Xóa voucher">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M5 7l1 14h12l1-14M9 7V4h6v3"/></svg>
@@ -15723,14 +15812,14 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         if (codeEl) codeEl.textContent = code;
         if (titleEl) titleEl.textContent = title;
         if (tierEl) {
-          tierEl.textContent = tier === 'ALL' ? '👑 Tất cả thành viên' : `👑 Từ Hạng ${tier}+`;
+          tierEl.innerHTML = `${ffIcon('crown', 12)} <span>${tier === 'ALL' ? 'Tất cả thành viên' : `Từ Hạng ${escapeHtml(tier)}+`}</span>`;
         }
         if (scopeEl) {
           if (type !== 'free_shipping' && scope === 'specific') {
             const catNames = Array.from(document.querySelectorAll('.v-scope-cat-cb:checked')).map(cb => cb.parentElement.textContent.trim());
             const previewLbl = scopeLabel || (catNames.length ? catNames.join(', ') : (kwText || 'Nhóm món chỉ định'));
-            scopeEl.textContent = '🍽️ ' + previewLbl;
-            scopeEl.style.display = 'inline-block';
+            scopeEl.innerHTML = `${ffIcon('utensils', 12)} <span>${escapeHtml(previewLbl)}</span>`;
+            scopeEl.style.display = 'inline-flex';
           } else {
             scopeEl.style.display = 'none';
           }
@@ -15747,22 +15836,22 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         if (condEl) condEl.textContent = condText;
 
         if (type === 'percentage') {
-          if (iconEl) iconEl.textContent = '🔥';
+          if (iconEl) iconEl.innerHTML = ffIcon('percent', 22);
           if (discEl) discEl.textContent = `${discVal}%`;
           if (subEl) subEl.textContent = 'GIẢM GIÁ';
           if (stubEl) stubEl.style.background = 'linear-gradient(135deg, #f97316, #ea580c)';
         } else if (type === 'fixed') {
-          if (iconEl) iconEl.textContent = '💰';
+          if (iconEl) iconEl.innerHTML = ffIcon('banknote', 22);
           if (discEl) discEl.textContent = discVal >= 1000 ? `${Math.round(discVal / 1000)}k` : `${discVal}đ`;
           if (subEl) subEl.textContent = 'TIỀN MẶT';
           if (stubEl) stubEl.style.background = 'linear-gradient(135deg, #f59e0b, #d97706)';
         } else if (type === 'free_shipping') {
-          if (iconEl) iconEl.textContent = '🚚';
+          if (iconEl) iconEl.innerHTML = ffIcon('truck', 22);
           if (discEl) discEl.textContent = '0đ';
           if (subEl) subEl.textContent = 'FREESHIP';
           if (stubEl) stubEl.style.background = 'linear-gradient(135deg, #10b981, #059669)';
         } else if (type === 'bogo') {
-          if (iconEl) iconEl.textContent = '🍔';
+          if (iconEl) iconEl.innerHTML = ffIcon('gift', 22);
           if (discEl) discEl.textContent = '1+1';
           if (subEl) subEl.textContent = 'TẶNG MÓN';
           if (stubEl) stubEl.style.background = 'linear-gradient(135deg, #ec4899, #db2777)';
@@ -15907,7 +15996,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         e.preventDefault();
         const submitBtn = document.getElementById('btn-save-voucher-submit');
         submitBtn.disabled = true;
-        submitBtn.textContent = 'Đang lưu...';
+        submitBtn.innerHTML = `${ffIcon('clock', 15)}<span>Đang lưu...</span>`;
 
         const scopeVal = document.getElementById('v-field-scope')?.value || 'all';
         const checkedCats = Array.from(document.querySelectorAll('.v-scope-cat-cb:checked')).map(cb => cb.value);
@@ -15954,7 +16043,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           alert('Lỗi kết nối máy chủ: ' + err.message);
         } finally {
           submitBtn.disabled = false;
-          submitBtn.textContent = '💾 Lưu Voucher';
+          submitBtn.innerHTML = `${ffIcon('save', 15)}<span>Lưu Voucher</span>`;
         }
       };
 
@@ -16103,6 +16192,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
       <button type="button" class="admin-lightbox-close" id="admin-lightbox-close" aria-label="Đóng (Esc)">✕</button>
     </div>
   </div>
+  <div id="toast-container"></div>
 </body>
 
 </html>

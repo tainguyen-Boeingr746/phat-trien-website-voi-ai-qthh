@@ -45,8 +45,8 @@ require_once ROOT_PATH . '/includes/header.php';
     
     <!-- Khung hiển thị khi chưa có món ăn yêu thích -->
     <div class="favorites-empty-box" id="favorites-empty" style="display:none; text-align:center; padding: 4.5rem 1.5rem; background:#FFFFFF; border:1px dashed var(--border-color); border-radius:var(--radius-xl); box-shadow:var(--shadow-sm); margin-bottom:3rem;">
-      <div style="width:80px; height:80px; border-radius:50%; background:var(--primary-light); display:inline-flex; align-items:center; justify-content:center; font-size:2.5rem; margin-bottom:1.25rem;">
-        🤍
+      <div style="width:80px; height:80px; border-radius:50%; background:var(--primary-light); color:var(--primary-color); display:inline-flex; align-items:center; justify-content:center; margin-bottom:1.25rem;">
+        <?= ffIcon('heart', 34) ?>
       </div>
       <h2 style="font-size: 1.5rem; font-weight: 800; color: var(--text-main); margin-bottom: 0.5rem;">
         Bạn Chưa Lưu Món Ăn Nào Vào Yêu Thích
@@ -154,8 +154,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                 ${hasDiscount ? `<span class="product-old-price">${oldPrice}</span>` : ''}
               </div>
               <div class="product-actions-group">
-                <button type="button" class="favorite-btn is-liked" data-id="${p.id}" onclick="removeFavoriteCard(${p.id})" title="Bỏ yêu thích món này">♥</button>
-                <button type="button" class="btn-add-cart" onclick="openFoodModal(${p.id})" title="Tùy chọn món & Topping">＋</button>
+                <button type="button" class="favorite-btn is-liked" data-id="${p.id}" onclick="removeFavoriteCard(${p.id})" title="Bỏ yêu thích món này" aria-label="Bỏ yêu thích">${window.ffIcon ? window.ffIcon('heart', 15, 'fav-heart-svg') : '♥'}</button>
+                <button type="button" class="btn-add-cart" onclick="openFoodModal(${p.id})" title="Tùy chọn món & Topping" aria-label="Thêm">${window.ffIcon ? window.ffIcon('plus', 16) : '+'}</button>
               </div>
             </div>
           </div>

@@ -8,6 +8,29 @@ requireLogin();
 $currentUser = currentUser();
 $db = getDB();
 
+// Xử lý Đặt lại đơn hàng từ trang Lịch sử đơn hàng
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action_reorder'])) {
+    require_once ROOT_PATH . '/helpers/reorder.php';
+    $reqOrderCode = trim((string)($_POST['order_code'] ?? ''));
+    $reqTarget = trim((string)($_POST['reorder_target'] ?? 'checkout'));
+    $reRes = reorderOrderIntoSessionCart($db, $reqOrderCode, $currentUser, isAdminOrStaff(), $reqTarget);
+    if (!empty($reRes['success']) && !empty($reRes['redirect'])) {
+        header('Location: ' . getUrl($reRes['redirect']));
+        exit;
+    }
+    $_SESSION['history_flash'] = [
+        'type' => 'error',
+        'msg'  => $reRes['message'] ?? 'Không thể đặt lại đơn hàng lúc này.',
+    ];
+    header('Location: ' . getUrl('order-history.php'));
+    exit;
+}
+
+$historyFlash = $_SESSION['history_flash'] ?? null;
+if ($historyFlash) {
+    unset($_SESSION['history_flash']);
+}
+
 $stmt = $db->prepare("SELECT o.*, 
                              (SELECT COUNT(*) FROM order_items oi WHERE oi.order_id = o.id) AS item_count
                       FROM orders o
@@ -402,6 +425,45 @@ require_once ROOT_PATH . '/includes/header.php';
     transform: translateX(2px);
   }
 
+  .oh-reorder-form {
+    display: inline-flex;
+    margin: 0;
+  }
+
+  .oh-reorder-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 0.56rem 1.05rem;
+    border-radius: 10px;
+    border: 1.5px solid #fdba74;
+    background: #fff7ed;
+    color: #c2410c;
+    font-family: inherit;
+    font-size: 0.84rem;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.18s ease;
+  }
+
+  .oh-reorder-btn:hover {
+    border-color: #ea580c;
+    background: linear-gradient(135deg, #f97316, #ea580c);
+    color: #ffffff;
+    transform: translateY(-1px);
+    box-shadow: 0 6px 14px rgba(234, 88, 12, 0.24);
+  }
+
+  .oh-reorder-btn svg {
+    transition: transform 0.25s ease;
+  }
+
+  .oh-reorder-btn:hover svg {
+    transform: rotate(-45deg);
+  }
+
   @media (max-width: 768px) {
     .oh-summary-grid {
       grid-template-columns: 1fr;
@@ -438,6 +500,8 @@ require_once ROOT_PATH . '/includes/header.php';
       width: 100%;
     }
     .oh-track-btn,
+    .oh-reorder-btn,
+    .oh-reorder-form,
     .oh-actions .btn {
       flex: 1;
       justify-content: center;
@@ -456,9 +520,16 @@ require_once ROOT_PATH . '/includes/header.php';
 </div>
 
 <main class="container oh-main">
+  <?php if (!empty($historyFlash)): ?>
+    <div style="margin-bottom:1.15rem; padding:0.9rem 1.15rem; border-radius:12px; font-weight:600; font-size:0.92rem; display:flex; align-items:center; gap:0.55rem; <?= ($historyFlash['type'] ?? '') === 'success' ? 'background:#ecfdf5; border:1px solid #a7f3d0; color:#047857;' : 'background:#fef2f2; border:1px solid #fecaca; color:#dc2626;' ?>">
+      <span><?= ($historyFlash['type'] ?? '') === 'success' ? ffIcon('check', 18) : ffIcon('alert', 18) ?></span>
+      <span><?= escapeHtml($historyFlash['msg'] ?? '') ?></span>
+    </div>
+  <?php endif; ?>
+
   <?php if (empty($orders)): ?>
     <div class="state-box" style="text-align:center; padding:4rem 1.25rem;">
-      <div style="font-size:3.5rem; margin-bottom:1rem;">🛍️</div>
+      <div style="width:74px; height:74px; border-radius:20px; background:#fff7ed; border:1px solid #fed7aa; color:#ea580c; display:inline-flex; align-items:center; justify-content:center; margin-bottom:1.1rem;"><?= ffIcon('bag', 34) ?></div>
       <h3 class="state-title">Bạn chưa có đơn hàng nào</h3>
       <p class="state-desc" style="color:var(--text-muted); margin:0.5rem auto 1.5rem;">Hãy khám phá các món ăn thơm ngon và đặt bữa ăn đầu tiên cùng FASTFOOD nhé!</p>
       <a href="<?= getUrl('foods.php') ?>" class="btn btn-primary btn-lg">Khám Phá Món Ngon Ngay</a>
@@ -594,6 +665,17 @@ require_once ROOT_PATH . '/includes/header.php';
                     Thanh toán ngay
                   </a>
                 <?php endif; ?>
+                <?php if ($status === 'cancelled'): ?>
+                  <form method="POST" action="<?= getUrl('order-history.php') ?>" class="oh-reorder-form">
+                    <input type="hidden" name="action_reorder" value="1">
+                    <input type="hidden" name="order_code" value="<?= escapeHtml($ord['order_code']) ?>">
+                    <input type="hidden" name="reorder_target" value="checkout">
+                    <button type="submit" class="oh-reorder-btn" title="Đặt lại các món từ đơn hàng này">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                      <span>Đặt lại</span>
+                    </button>
+                  </form>
+                <?php endif; ?>
                 <a href="<?= getUrl('order-tracking.php?id=' . urlencode($ord['order_code'])) ?>" class="oh-track-btn">
                   <span>Theo dõi tiến độ</span>
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
@@ -651,6 +733,29 @@ require_once ROOT_PATH . '/includes/header.php';
           badge.style.background = bg;
           if (window.UIComponents?.showToast) {
             window.UIComponents.showToast(`Đơn #${code}: ${label}`, 'info');
+          }
+        }
+        const actionsWrap = card.querySelector('.oh-actions');
+        if (actionsWrap) {
+          const existingReorder = actionsWrap.querySelector('.oh-reorder-form');
+          if (rawStatus === 'cancelled' && !existingReorder) {
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = <?= json_encode(getUrl('order-history.php')) ?>;
+            form.className = 'oh-reorder-form';
+            form.innerHTML = `
+              <input type="hidden" name="action_reorder" value="1">
+              <input type="hidden" name="order_code" value="">
+              <input type="hidden" name="reorder_target" value="checkout">
+              <button type="submit" class="oh-reorder-btn" title="Đặt lại các món từ đơn hàng này">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                <span>Đặt lại</span>
+              </button>
+            `;
+            form.querySelector('input[name="order_code"]').value = code;
+            actionsWrap.prepend(form);
+          } else if (rawStatus !== 'cancelled' && existingReorder) {
+            existingReorder.remove();
           }
         }
       }

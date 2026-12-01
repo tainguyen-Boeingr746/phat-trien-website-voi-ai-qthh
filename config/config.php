@@ -97,4 +97,5 @@ define('SEPAY_ACCOUNT_NAME', 'NGUYEN HIEN TAI');
 
 require_once ROOT_PATH . '/config/database.php';
 require_once ROOT_PATH . '/helpers/functions.php';
+require_once ROOT_PATH . '/helpers/icons.php';
 require_once ROOT_PATH . '/helpers/auth.php';

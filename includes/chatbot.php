@@ -59,7 +59,7 @@ window.FASTFOOD_DATA.products = <?= json_encode(array_map(function($p) {
     <header class="ff-chat-header">
       <div class="ff-header-identity">
         <div class="ff-avatar-wrap">
-          <span class="ff-avatar-icon" id="ff-header-avatar">🤖</span>
+          <span class="ff-avatar-icon" id="ff-header-avatar"><?= ffIcon('headset', 20) ?></span>
           <span class="ff-status-dot online" id="ff-header-status-dot" title="Sẵn sàng hỗ trợ 24/7"></span>
         </div>
         <div class="ff-header-info">
@@ -94,11 +94,11 @@ window.FASTFOOD_DATA.products = <?= json_encode(array_map(function($p) {
     <!-- 2 TÁCH BIỆT: Tab chọn Trợ lý AI vs Chat trực tiếp với Admin -->
     <div class="ff-chat-tabs-bar" id="ff-chat-tabs-bar" role="tablist">
       <button type="button" class="ff-chat-tab active" id="ff-tab-ai" data-channel="ai" role="tab" aria-selected="true">
-        <span class="ff-tab-emoji">🤖</span>
-        <span class="ff-tab-title">Trợ lý AI 24/7</span>
+        <span class="ff-tab-emoji"><?= ffIcon('headset', 15) ?></span>
+        <span class="ff-tab-title">Hỗ trợ nhanh 24/7</span>
       </button>
       <button type="button" class="ff-chat-tab" id="ff-tab-admin" data-channel="admin" role="tab" aria-selected="false">
-        <span class="ff-tab-emoji">👨‍💼</span>
+        <span class="ff-tab-emoji"><?= ffIcon('user', 15) ?></span>
         <span class="ff-tab-title">Chat với Admin</span>
         <span class="ff-tab-unread-dot" id="ff-tab-admin-dot" style="display: none;"></span>
       </button>
@@ -111,16 +111,16 @@ window.FASTFOOD_DATA.products = <?= json_encode(array_map(function($p) {
     <div class="ff-chat-body" id="ff-chat-body-admin" aria-live="polite" style="display: none;">
       <div class="ff-direct-notice">
         <div class="ff-direct-notice-top">
-          <span class="ff-direct-notice-icon">👨‍💼</span>
+          <span class="ff-direct-notice-icon"><?= ffIcon('user', 20) ?></span>
           <div class="ff-direct-notice-text">
             <strong>Kết nối trực tiếp với Admin FASTFOOD</strong>
             <p>Tin nhắn tại đây được gửi thẳng tới Admin cửa hàng để hỗ trợ trực tiếp (không có AI tự động trả lời).</p>
           </div>
         </div>
         <div class="ff-direct-notice-tags">
-          <span>⚡ Nhắn trực tiếp</span>
-          <span>📷 Gửi ảnh dễ dàng</span>
-          <span>🍔 Nhận thẻ món ăn</span>
+          <span><?= ffIcon('bolt', 12) ?> Nhắn trực tiếp</span>
+          <span><?= ffIcon('camera', 12) ?> Gửi ảnh dễ dàng</span>
+          <span><?= ffIcon('utensils', 12) ?> Nhận thẻ món ăn</span>
         </div>
       </div>
     </div>
@@ -128,15 +128,15 @@ window.FASTFOOD_DATA.products = <?= json_encode(array_map(function($p) {
     <!-- Câu hỏi ví dụ gửi nhanh -->
     <div class="ff-quick-chips-wrap" id="ff-quick-chips-wrap">
       <div class="ff-quick-chips-label">
-        <span id="ff-quick-chips-label-text">💡 Câu hỏi ví dụ cho Trợ lý AI</span>
+        <span id="ff-quick-chips-label-text" style="display:inline-flex; align-items:center; gap:5px;"><?= ffIcon('bulb', 14) ?> Câu hỏi gợi ý</span>
       </div>
       <div class="ff-quick-chips" id="ff-quick-chips" role="list" aria-label="Câu hỏi ví dụ">
-        <button type="button" class="ff-chip-item" role="listitem" data-prompt="Hôm nay ăn gì? Món nào bán chạy nhất?">🍔 Món bán chạy</button>
-        <button type="button" class="ff-chip-item" role="listitem" data-prompt="Món nào dưới 50.000đ?">💰 Món dưới 50K</button>
-        <button type="button" class="ff-chip-item" role="listitem" data-prompt="Có combo nào tiết kiệm không?">🔥 Gợi ý combo</button>
-        <button type="button" class="ff-chip-item" role="listitem" data-prompt="Shop đang có voucher hay mã giảm giá nào không?">🎁 Hỏi voucher</button>
-        <button type="button" class="ff-chip-item" role="listitem" data-prompt="Kiểm tra đơn hàng của tôi">📦 Kiểm tra đơn hàng</button>
-        <button type="button" class="ff-chip-item" role="listitem" data-prompt="Quán mở cửa từ mấy giờ và phí ship bao nhiêu?">⏰ Giờ mở &amp; ship</button>
+        <button type="button" class="ff-chip-item" role="listitem" data-prompt="Hôm nay ăn gì? Món nào bán chạy nhất?"><?= ffIcon('flame', 13) ?> Món bán chạy</button>
+        <button type="button" class="ff-chip-item" role="listitem" data-prompt="Món nào dưới 50.000đ?"><?= ffIcon('coin', 13) ?> Món dưới 50K</button>
+        <button type="button" class="ff-chip-item" role="listitem" data-prompt="Có combo nào tiết kiệm không?"><?= ffIcon('burger', 13) ?> Gợi ý combo</button>
+        <button type="button" class="ff-chip-item" role="listitem" data-prompt="Shop đang có voucher hay mã giảm giá nào không?"><?= ffIcon('gift', 13) ?> Hỏi voucher</button>
+        <button type="button" class="ff-chip-item" role="listitem" data-prompt="Kiểm tra đơn hàng của tôi"><?= ffIcon('bag', 13) ?> Kiểm tra đơn hàng</button>
+        <button type="button" class="ff-chip-item" role="listitem" data-prompt="Quán mở cửa từ mấy giờ và phí ship bao nhiêu?"><?= ffIcon('clock', 13) ?> Giờ mở &amp; ship</button>
       </div>
     </div>
 
@@ -171,7 +171,7 @@ window.FASTFOOD_DATA.products = <?= json_encode(array_map(function($p) {
         </button>
       </form>
       <div class="ff-chat-disclaimer" id="ff-chat-disclaimer">
-        <span>⚡ Trợ lý AI hỗ trợ 24/7 • Cần gặp cửa hàng hãy chuyển tab <strong>Chat với Admin</strong></span>
+        <span><?= ffIcon('headset', 13) ?> Hỗ trợ tự động 24/7 • Cần gặp cửa hàng hãy chuyển tab <strong>Chat với Admin</strong></span>
       </div>
     </footer>
   </section>
