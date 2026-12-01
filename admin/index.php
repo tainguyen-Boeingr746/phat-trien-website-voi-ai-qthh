@@ -6888,11 +6888,47 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
       gap: 8px;
       flex-wrap: wrap;
       align-items: center;
-      background: #ffffff;
-      padding: 7px 9px;
+      background: #f8fafc;
+      padding: 6px 8px;
       border: 1px solid #e2e8f0;
       border-radius: 14px;
       box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+    }
+
+    .st-date-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #ffffff;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 0 10px;
+      height: 36px;
+    }
+
+    .st-date-label {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #64748b;
+      user-select: none;
+    }
+
+    .st-date-sep {
+      color: #94a3b8;
+      font-weight: 700;
+      font-size: 12px;
+    }
+
+    .st-date-group input[type="date"] {
+      border: none !important;
+      box-shadow: none !important;
+      background: transparent;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #1e293b;
+      padding: 0;
+      height: 32px;
+      width: 122px;
     }
 
     .st-control-input {
@@ -10184,15 +10220,21 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
               <p class="bs-header-desc">Phân tích chuyên sâu xu hướng doanh thu theo ngày, tỷ trọng danh mục, top món bán chạy, trạng thái đơn và khách hàng chi tiêu cao.</p>
             </div>
             <div class="st-toolbar">
-              <select id="stats-range-filter" class="st-control-input">
+              <select id="stats-range-filter" class="st-control-input" title="Chọn nhanh khoảng thời gian">
                 <option value="all">Toàn thời gian</option>
                 <option value="today">Hôm nay</option>
                 <option value="7d">7 ngày gần nhất</option>
                 <option value="30d">30 ngày gần nhất</option>
                 <option value="month">Tháng này</option>
+                <option value="custom">Tùy chọn ngày</option>
               </select>
-              <input type="date" id="stats-date-from" class="st-control-input" title="Từ ngày">
-              <input type="date" id="stats-date-to" class="st-control-input" title="Đến ngày">
+              <div class="st-date-group">
+                <span class="st-date-label">Từ</span>
+                <input type="date" id="stats-date-from" title="Từ ngày">
+                <span class="st-date-sep">→</span>
+                <span class="st-date-label">Đến</span>
+                <input type="date" id="stats-date-to" title="Đến ngày">
+              </div>
               <button type="button" id="btn-stats-reset" class="st-btn-reset">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
                 <span>Đặt lại</span>
@@ -14657,25 +14699,36 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         const range = document.getElementById('stats-range-filter')?.value || 'all';
         const fromDate = document.getElementById('stats-date-from')?.value || '';
         const toDate = document.getElementById('stats-date-to')?.value || '';
-        const now = new Date();
-        let minMs = -Infinity;
-        let maxMs = Infinity;
-        if (range === 'today') {
-          minMs = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+        const todayKey = vietnamDateKey(new Date());
+        let minKey = '';
+        let maxKey = '';
+
+        if (range === 'custom' || fromDate || toDate) {
+          minKey = fromDate;
+          maxKey = toDate;
+        } else if (range === 'today') {
+          minKey = todayKey;
+          maxKey = todayKey;
         } else if (range === '7d') {
-          minMs = now.getTime() - 7 * 86400000;
+          const [y, m, d] = todayKey.split('-').map(Number);
+          minKey = new Date(Date.UTC(y, m - 1, d) - 6 * 86400000).toISOString().slice(0, 10);
+          maxKey = todayKey;
         } else if (range === '30d') {
-          minMs = now.getTime() - 30 * 86400000;
+          const [y, m, d] = todayKey.split('-').map(Number);
+          minKey = new Date(Date.UTC(y, m - 1, d) - 29 * 86400000).toISOString().slice(0, 10);
+          maxKey = todayKey;
         } else if (range === 'month') {
-          minMs = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+          minKey = todayKey.slice(0, 8) + '01';
+          maxKey = todayKey;
         }
-        if (fromDate) minMs = new Date(fromDate + 'T00:00:00').getTime();
-        if (toDate) maxMs = new Date(toDate + 'T23:59:59').getTime();
 
         const filteredOrders = (data.orders || []).filter((o) => {
-          const ts = new Date(o.createdAt || o.date || Date.now()).getTime();
-          if (Number.isNaN(ts)) return true;
-          return ts >= minMs && ts <= maxMs;
+          if (!minKey && !maxKey) return true;
+          const dk = orderDateKey(o);
+          if (!dk) return false;
+          if (minKey && dk < minKey) return false;
+          if (maxKey && dk > maxKey) return false;
+          return true;
         });
 
         const validOrders = filteredOrders.filter((o) => !isCancelledOrder(o));
@@ -14800,7 +14853,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
 
         // Biểu đồ xu hướng doanh thu theo ngày
         if (dailyChartWrap) {
-          const daysArr = [...dailyRevMap.values()].sort((a, b) => a.date.localeCompare(b.date)).slice(-14);
+          const daysArr = [...dailyRevMap.values()].sort((a, b) => a.date.localeCompare(b.date)).slice(-31);
           const subEl = document.getElementById('stats-chart-subtitle');
           if (subEl) subEl.textContent = daysArr.length ? `${daysArr.length} ngày có phát sinh đơn` : 'Chưa có đơn';
           if (!daysArr.length) {
@@ -14986,9 +15039,39 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         showToast('Đã xuất báo cáo thống kê CSV!');
       });
 
-      ['stats-range-filter', 'stats-date-from', 'stats-date-to'].forEach((id) => {
-        document.getElementById(id)?.addEventListener('change', renderWebStats);
+      document.getElementById('stats-range-filter')?.addEventListener('change', (e) => {
+        const val = e.target.value;
+        const fromEl = document.getElementById('stats-date-from');
+        const toEl = document.getElementById('stats-date-to');
+        const todayKey = vietnamDateKey(new Date());
+        const [y, m, d] = todayKey.split('-').map(Number);
+        if (val === 'all') {
+          if (fromEl) fromEl.value = '';
+          if (toEl) toEl.value = '';
+        } else if (val === 'today') {
+          if (fromEl) fromEl.value = todayKey;
+          if (toEl) toEl.value = todayKey;
+        } else if (val === '7d') {
+          if (fromEl) fromEl.value = new Date(Date.UTC(y, m - 1, d) - 6 * 86400000).toISOString().slice(0, 10);
+          if (toEl) toEl.value = todayKey;
+        } else if (val === '30d') {
+          if (fromEl) fromEl.value = new Date(Date.UTC(y, m - 1, d) - 29 * 86400000).toISOString().slice(0, 10);
+          if (toEl) toEl.value = todayKey;
+        } else if (val === 'month') {
+          if (fromEl) fromEl.value = todayKey.slice(0, 8) + '01';
+          if (toEl) toEl.value = todayKey;
+        }
+        renderWebStats();
       });
+
+      ['stats-date-from', 'stats-date-to'].forEach((id) => {
+        document.getElementById(id)?.addEventListener('change', () => {
+          const rangeEl = document.getElementById('stats-range-filter');
+          if (rangeEl) rangeEl.value = 'custom';
+          renderWebStats();
+        });
+      });
+
       document.getElementById('btn-stats-reset')?.addEventListener('click', () => {
         document.getElementById('stats-range-filter').value = 'all';
         document.getElementById('stats-date-from').value = '';
