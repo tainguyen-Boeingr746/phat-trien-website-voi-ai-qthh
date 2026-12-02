@@ -9411,7 +9411,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
       <div class="sidebar-header-row">
         <a class="brand" href="<?= getUrl('index.php') ?>" aria-label="FASTFOOD Admin, về trang chủ">
           <span class="brand-mark" aria-hidden="true">F</span>
-          <span class="brand-name">FASTFOOD<small>ADMIN CONSOLE</small></span>
+          <span class="brand-name">FASTFOOD<small>TRUNG TÂM QUẢN TRỊ</small></span>
         </a>
         <button type="button" class="sidebar-close-btn" id="sidebar-close-btn" aria-label="Đóng menu" title="Đóng menu">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -10020,7 +10020,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
               </div>
 
               <div class="bs-field">
-                <label class="bs-label" for="bs-cfg-subtitle">Mô tả phụ (Subtitle)</label>
+                <label class="bs-label" for="bs-cfg-subtitle">Mô tả phụ</label>
                 <input type="text" id="bs-cfg-subtitle" class="bs-input" value="<?= escapeHtml($bsConfig['subtitle'] ?? 'Được khách hàng đặt nhiều nhất trong ngày - Ưu đãi giờ vàng giới hạn!') ?>">
               </div>
 
@@ -10170,7 +10170,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
             <div>
               <h2 class="bs-header-title">
                 <span class="bs-header-icon" style="background: linear-gradient(135deg, #f97316, #ea580c);"><?= ffIcon('palette', 20) ?></span>
-                <span>Quản Lý Banner &amp; Slider Trang Chủ</span>
+                <span>Quản Lý Banner &amp; Trình Chiếu Trang Chủ</span>
               </h2>
               <p class="bs-header-desc">Cấu hình ảnh bìa trang chủ, lịch bật/tắt tự động và tốc độ chuyển slide theo thời gian thực.</p>
             </div>
@@ -10186,7 +10186,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
             <div class="bn-interval-row">
               <div>
                 <h4 class="bn-interval-title" style="display:flex;align-items:center;gap:6px;"><?= ffIcon('bolt', 16) ?><span>Thời Gian Tự Động Chuyển Slide (Giây)</span></h4>
-                <p class="bn-interval-sub">Áp dụng tức thì cho slider trang chủ (từ 0.5 đến 60 giây)</p>
+                <p class="bn-interval-sub">Áp dụng tức thì cho trình chiếu trang chủ (từ 0.5 đến 60 giây)</p>
               </div>
               <div class="bn-interval-controls">
                 <input type="number" id="banner-slide-interval" class="bs-input bn-interval-input" min="0.5" max="60" step="0.1" value="1.8">
@@ -10276,7 +10276,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         <section class="st-section" id="stats-section" hidden>
           <div class="st-header">
             <div>
-              <span class="st-eyebrow">Analytics &amp; Revenue</span>
+              <span class="st-eyebrow">PHÂN TÍCH &amp; DOANH THU</span>
               <h2 class="bs-header-title">
                 <span class="bs-header-icon" style="background: linear-gradient(135deg, #10b981, #059669);">
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
@@ -11112,7 +11112,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
     <div class="modal-head" style="padding:1.25rem 1.5rem; background:#f8fafc; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center;">
       <div>
         <h2 id="banner-dialog-title" style="font-size:1.25rem; font-weight:800; color:#0f172a; margin:0;">Chỉnh Sửa Banner</h2>
-        <p style="font-size:0.85rem; color:#64748b; margin-top:2px; margin-bottom:0;">Cập nhật thông tin và hình ảnh hiển thị trên slider trang chủ.</p>
+        <p style="font-size:0.85rem; color:#64748b; margin-top:2px; margin-bottom:0;">Cập nhật thông tin và hình ảnh hiển thị trên trình chiếu trang chủ.</p>
       </div>
       <button class="modal-close" type="button" id="banner-dialog-close" style="font-size:1.5rem; border:none; background:none; cursor:pointer;">×</button>
     </div>
@@ -11124,12 +11124,12 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           <input type="text" id="banner-title" class="bs-input" required placeholder="Ví dụ: Burger Bò Nướng Phô Mai" style="width:100%;">
         </div>
         <div class="bs-field">
-          <label class="bs-label" for="banner-subtitle" style="font-weight:700;">Mô tả phụ (Subtitle)</label>
+          <label class="bs-label" for="banner-subtitle" style="font-weight:700;">Mô tả phụ</label>
           <input type="text" id="banner-subtitle" class="bs-input" placeholder="Ví dụ: Burger King Station • Nóng hổi giao 15 phút" style="width:100%;">
         </div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
           <div class="bs-field">
-            <label class="bs-label" for="banner-badge" style="font-weight:700;">Nhãn ưu đãi (Badge)</label>
+            <label class="bs-label" for="banner-badge" style="font-weight:700;">Nhãn ưu đãi</label>
             <input type="text" id="banner-badge" class="bs-input" placeholder="Ví dụ: ƯU ĐÃI GIẢM 50%" style="width:100%;">
           </div>
           <div class="bs-field">
@@ -11138,7 +11138,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           </div>
         </div>
         <div class="bs-field">
-          <label class="bs-label" for="banner-image" style="font-weight:700;">Hình ảnh Banner (Upload từ máy hoặc dán URL) <span style="color:#ef4444;">*</span></label>
+          <label class="bs-label" for="banner-image" style="font-weight:700;">Nhập link hình ảnh <span style="color:#ef4444;">*</span></label>
           <div style="display:flex; gap:8px; align-items:center; margin-bottom:8px; flex-wrap:wrap;">
             <label for="banner-image-file" class="secondary-button" style="cursor:pointer; padding:7px 14px; font-size:13px; font-weight:700; border-radius:8px; display:inline-flex; align-items:center; gap:6px; background:#eff6ff; color:#2563eb; border:1px solid #bfdbfe;">
               <?= ffIcon('upload', 15) ?><span>Tải ảnh từ máy tính</span>
@@ -11146,7 +11146,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
             <input type="file" id="banner-image-file" accept="image/jpeg,image/png,image/webp" style="display:none;">
             <span id="banner-upload-status" style="font-size:12px; color:#64748b;">Hỗ trợ JPG, PNG, WebP (tối đa 5MB)</span>
           </div>
-          <input type="text" id="banner-image" class="bs-input" placeholder="https://... hoặc chọn ảnh từ máy tính" style="width:100%;">
+          <input type="text" id="banner-image" class="bs-input" placeholder="Nhập link hình ảnh (https://...)" style="width:100%;">
           <div id="banner-image-preview-box" style="margin-top:8px; border-radius:8px; overflow:hidden; max-height:160px; background:#f1f5f9; display:flex; align-items:center; justify-content:center;">
             <img id="banner-image-preview" src="" alt="Xem trước ảnh" style="width:100%; height:160px; object-fit:cover; display:none;">
           </div>
@@ -11165,9 +11165,12 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           <label class="bs-label" for="banner-link" style="font-weight:700;">Liên kết điều hướng khi nhấp</label>
           <input type="text" id="banner-link" class="bs-input" placeholder="Ví dụ: foods.php?search=Burger" value="foods.php" style="width:100%;">
         </div>
-        <div class="bs-field" style="display:flex; align-items:center; gap:8px;">
-          <input type="checkbox" id="banner-active" checked style="width:18px; height:18px; cursor:pointer;">
-          <label for="banner-active" style="cursor:pointer; font-weight:600; color:#1e293b; user-select:none;">Kích hoạt hiển thị trên slider trang chủ</label>
+        <div class="bs-field">
+          <label class="bs-label" for="banner-active" style="font-weight:700;">Trạng thái hiển thị</label>
+          <select id="banner-active" class="bs-input" style="width:100%; font-weight:600;">
+            <option value="1">Hiển thị</option>
+            <option value="0">Ẩn</option>
+          </select>
         </div>
       </div>
       <div class="modal-actions" style="margin-top:1.5rem; display:flex; justify-content:flex-end; gap:10px;">
@@ -13113,7 +13116,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
             sectionTitle = 'Cài Đặt Best Seller & Giờ Vàng';
             sectionDesc = 'Tùy chỉnh thời gian đếm ngược Flash Deal và chọn danh sách món ăn bán chạy nhất.';
           } else if (isBanners) {
-            sectionTitle = 'Quản Lý Banner & Hero Slider';
+            sectionTitle = 'Quản Lý Banner & Trình Chiếu';
             sectionDesc = 'Tự động lưu & đồng bộ realtime hình ảnh, lịch hiển thị và tốc độ chuyển slide.';
           } else if (isStats) {
             sectionTitle = 'Thống Kê Món Ăn & Doanh Thu';
@@ -14625,8 +14628,10 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
                   </td>
                   <td class="bn-cell-actions">
                     <div class="bn-action-group">
-                      <button type="button" class="secondary-button bn-btn-toggle" onclick="window.toggleAdminBannerStatus('${b.id}')">
-                        ${isActive ? 'Tắt' : 'Bật'}
+                      <button type="button" class="secondary-button bn-btn-toggle" onclick="window.toggleAdminBannerStatus('${b.id}')" title="${isActive ? 'Đang hiển thị — Nhấp để ẩn' : 'Đang ẩn — Nhấp để hiển thị'}" style="display:inline-flex; align-items:center; gap:5px;">
+                        ${isActive
+                          ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg><span>Hiện</span>'
+                          : '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg><span>Ẩn</span>'}
                       </button>
                       <button type="button" class="secondary-button bn-btn-edit" onclick="window.openEditAdminBanner('${b.id}')">
                         ${ffIcon('edit', 13)}<span>Sửa</span>
@@ -14676,8 +14681,10 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
                     </div>
                   </div>
                   <div class="bn-card-foot">
-                    <button type="button" class="secondary-button bn-btn-toggle" onclick="window.toggleAdminBannerStatus('${b.id}')">
-                      ${isActive ? 'Tắt hiển thị' : 'Bật hiển thị'}
+                    <button type="button" class="secondary-button bn-btn-toggle" onclick="window.toggleAdminBannerStatus('${b.id}')" title="${isActive ? 'Đang hiển thị — Nhấp để ẩn' : 'Đang ẩn — Nhấp để hiển thị'}" style="display:inline-flex; align-items:center; gap:5px;">
+                      ${isActive
+                        ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg><span>Hiển thị</span>'
+                        : '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg><span>Đang ẩn</span>'}
                     </button>
                     <div class="bn-action-group">
                       <button type="button" class="secondary-button bn-btn-edit" onclick="window.openEditAdminBanner('${b.id}')">
@@ -14745,7 +14752,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         document.getElementById('banner-link').value = banner.link || 'foods.php';
         document.getElementById('banner-start-at').value = banner.startAt || '';
         document.getElementById('banner-end-at').value = banner.endAt || '';
-        document.getElementById('banner-active').checked = banner.active !== false;
+        document.getElementById('banner-active').value = (banner.active !== false) ? '1' : '0';
         const fileInp = document.getElementById('banner-image-file');
         if (fileInp) fileInp.value = '';
         const upStatus = document.getElementById('banner-upload-status');
@@ -14763,7 +14770,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
       };
 
       window.deleteAdminBanner = async function(id) {
-        if (!confirm('Bạn có chắc muốn xóa banner này khỏi slider không?')) return;
+        if (!confirm('Bạn có chắc muốn xóa banner này khỏi trình chiếu không?')) return;
         adminBanners = adminBanners.filter(b => b.id !== id);
         renderAdminBanners();
         await persistBannersRealtime(true);
@@ -14784,6 +14791,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         document.getElementById('banner-edit-id').value = '';
         document.getElementById('banner-form').reset();
         document.getElementById('banner-order').value = adminBanners.length + 1;
+        document.getElementById('banner-active').value = '1';
         document.getElementById('banner-start-at').value = '';
         document.getElementById('banner-end-at').value = '';
         document.getElementById('banner-image-preview').style.display = 'none';
@@ -14856,7 +14864,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         const link = document.getElementById('banner-link').value.trim() || 'foods.php';
         const startAt = document.getElementById('banner-start-at').value.trim();
         const endAt = document.getElementById('banner-end-at').value.trim();
-        const active = document.getElementById('banner-active').checked;
+        const active = document.getElementById('banner-active').value === '1';
 
         if (!title || !image) {
           alert('Vui lòng nhập tiêu đề và tải lên hoặc dán đường dẫn hình ảnh cho banner.');
@@ -14992,8 +15000,28 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
             totalItemsSold += qty;
 
             const prev = foodStatsMap.get(name) || { name, qty: 0, revenue: 0, category: 'Khác' };
-            const prod = productLookup.get(String(it.id || it.product_id || '')) || productLookup.get(name.toLowerCase());
-            if (prod && prod.category) prev.category = prod.category;
+            const cleanName = String(name).replace(/\s*\([^)]*\)\s*/g, ' ').trim().toLowerCase();
+            let prod = productLookup.get(String(it.id || it.product_id || '')) || productLookup.get(name.toLowerCase()) || productLookup.get(cleanName);
+            if (!prod && cleanName) {
+              prod = (data.products || []).find((p) => {
+                const pn = String(p.name || '').toLowerCase();
+                return pn && (cleanName.includes(pn) || pn.includes(cleanName));
+              });
+            }
+            if (it.category || it.category_name) {
+              prev.category = it.category || it.category_name;
+            } else if (prod && prod.category) {
+              prev.category = prod.category;
+            } else if (prev.category === 'Khác') {
+              const nm = cleanName || name.toLowerCase();
+              if (/burger|gà|wing|nugget|khoai tây/.test(nm)) prev.category = 'Burger & Gà Rán';
+              else if (/cơm|phở|bún|hủ tiếu|cháo|xôi|canh/.test(nm)) prev.category = 'Cơm & Món Việt';
+              else if (/pizza|mì ý|spaghetti|nui|lasagna/.test(nm)) prev.category = 'Pizza & Mỳ Ý';
+              else if (/trà|cà phê|nước|sinh tố|sữa|pepsi|coca/.test(nm)) prev.category = 'Trà Sữa & Đồ Uống';
+              else if (/sushi|sashimi|udon|ramen|nigiri|gyudon|unadon/.test(nm)) prev.category = 'Sushi & Món Nhật';
+              else if (/salad|poke|detox|ức gà/.test(nm)) prev.category = 'Salad & Healthy';
+              else if (/bánh|tiramisu|macaron|tàu hũ|nem|bắp|phô mai que/.test(nm)) prev.category = 'Ăn Vặt & Bánh';
+            }
             prev.qty += qty;
             prev.revenue += lineTotal;
             foodStatsMap.set(name, prev);
@@ -15093,34 +15121,50 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         // Phân bổ trạng thái đơn hàng
         if (statusBreakWrap) {
           const stBuckets = [
-            { label: 'Chờ xác nhận / Thanh toán', color: '#f59e0b', count: 0 },
-            { label: 'Đang chuẩn bị', color: '#3b82f6', count: 0 },
-            { label: 'Đang giao hàng', color: '#8b5cf6', count: 0 },
-            { label: 'Giao thành công', color: '#10b981', count: 0 },
-            { label: 'Đã hủy', color: '#ef4444', count: 0 }
+            { label: 'Chờ xác nhận / Thanh toán', color: '#f59e0b', count: 0, revenue: 0 },
+            { label: 'Đang chuẩn bị', color: '#3b82f6', count: 0, revenue: 0 },
+            { label: 'Đang giao hàng', color: '#8b5cf6', count: 0, revenue: 0 },
+            { label: 'Giao thành công', color: '#10b981', count: 0, revenue: 0 },
+            { label: 'Đã hủy', color: '#ef4444', count: 0, revenue: 0 }
           ];
           filteredOrders.forEach((o) => {
             const s = String(o.status || '').toLowerCase();
-            if (s.includes('hủy') || s === 'cancelled') stBuckets[4].count++;
-            else if (s.includes('đã giao') || s === 'delivered' || s === 'completed') stBuckets[3].count++;
-            else if (s.includes('đang giao') || s === 'delivering') stBuckets[2].count++;
-            else if (s.includes('chuẩn bị') || s === 'preparing') stBuckets[1].count++;
-            else stBuckets[0].count++;
+            const amt = Number(o.total) || 0;
+            let idx = 0;
+            if (s.includes('hủy') || s === 'cancelled') idx = 4;
+            else if (s.includes('đã giao') || s === 'delivered' || s === 'completed') idx = 3;
+            else if (s.includes('đang giao') || s === 'delivering') idx = 2;
+            else if (s.includes('chuẩn bị') || s === 'preparing') idx = 1;
+            stBuckets[idx].count++;
+            stBuckets[idx].revenue += amt;
           });
           const tot = Math.max(filteredOrders.length, 1);
+          const summaryHtml = `
+            <div style="display:flex; justify-content:space-between; align-items:center; font-size:12.5px; color:#475569; margin-bottom:8px; background:#f8fafc; padding:7px 10px; border-radius:8px; border:1px solid #e2e8f0;">
+              <span>Tổng số đơn trong kỳ:</span>
+              <strong style="color:#0f172a; font-size:13px;">${filteredOrders.length} đơn hàng</strong>
+            </div>
+          `;
           const stackedHtml = filteredOrders.length
-            ? `<div class="st-stacked-bar">${stBuckets.filter(b => b.count > 0).map(b => `<div style="width:${(b.count / tot) * 100}%; background:${b.color};" title="${b.label}: ${b.count}"></div>`).join('')}</div>`
-            : '';
-          statusBreakWrap.innerHTML = stackedHtml + stBuckets.map((b) => {
+            ? `<div class="st-stacked-bar" style="height:22px; border-radius:8px; overflow:hidden; display:flex; margin-bottom:14px; background:#f1f5f9;">${stBuckets.filter(b => b.count > 0).map(b => {
+                const pct = Math.round((b.count / tot) * 100);
+                return `<div style="width:${(b.count / tot) * 100}%; background:${b.color}; display:flex; align-items:center; justify-content:center; color:#fff; font-size:11px; font-weight:800;" title="${b.label}: ${b.count} đơn (${pct}%) · ${money(b.revenue)}">${pct >= 10 ? pct + '%' : ''}</div>`;
+              }).join('')}</div>`
+            : '<p style="color:#64748b; font-size:13px; margin:8px 0 12px;">Chưa có đơn hàng nào trong khoảng thời gian này.</p>';
+          statusBreakWrap.innerHTML = summaryHtml + stackedHtml + stBuckets.map((b) => {
             const pct = Math.round((b.count / tot) * 100);
             return `
-              <div class="st-status-row">
-                <div class="st-status-meta">
-                  <span class="st-status-name">
+              <div class="st-status-row" style="margin-bottom:10px;">
+                <div class="st-status-meta" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                  <span class="st-status-name" style="font-weight:600; color:#1e293b;">
                     <span class="st-status-dot" style="background:${b.color};"></span>
                     ${b.label}
                   </span>
-                  <strong style="color:#0f172a; font-variant-numeric:tabular-nums;">${b.count} <span style="color:#64748b; font-weight:600;">(${pct}%)</span></strong>
+                  <span style="text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap;">
+                    <strong style="color:#0f172a;">${b.count} đơn</strong>
+                    <span style="color:#64748b; font-weight:600; font-size:12px;">(${pct}%)</span>
+                    <span style="color:#059669; font-weight:700; font-size:12px; margin-left:6px;">${money(b.revenue)}</span>
+                  </span>
                 </div>
                 <div class="st-progress-track">
                   <div style="width:${pct}%; height:100%; background:${b.color}; border-radius:999px; transition:width 0.3s ease;"></div>
@@ -15160,24 +15204,50 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         }
 
         const catArr = [...catStatsMap.values()].sort((a, b) => b.revenue - a.revenue);
-        const maxCatRev = catArr[0]?.revenue || 1;
+        const catTotalRev = Math.max(catArr.reduce((s, c) => s + c.revenue, 0), 1);
+        const catTotalQty = catArr.reduce((s, c) => s + c.qty, 0);
+        const catColors = ['#f97316', '#3b82f6', '#10b981', '#8b5cf6', '#ec4899', '#f59e0b', '#06b6d4', '#64748b'];
         if (catListWrap) {
-          catListWrap.innerHTML = catArr.length
-            ? catArr.map((c) => {
-              const w = Math.max(4, Math.round((c.revenue / maxCatRev) * 100));
+          if (!catArr.length) {
+            catListWrap.innerHTML = '<p style="color:#64748b; font-size:13px; margin:0;">Chưa có dữ liệu danh mục trong khoảng thời gian này.</p>';
+          } else {
+            const catSummary = `
+              <div style="display:flex; justify-content:space-between; align-items:center; font-size:12.5px; color:#475569; margin-bottom:8px; background:#f8fafc; padding:7px 10px; border-radius:8px; border:1px solid #e2e8f0;">
+                <span>Tổng doanh thu theo món (${catTotalQty} phần):</span>
+                <strong style="color:#0f172a; font-size:13px;">${money(catArr.reduce((s, c) => s + c.revenue, 0))}</strong>
+              </div>
+            `;
+            const catStacked = `
+              <div class="st-stacked-bar" style="height:20px; border-radius:8px; overflow:hidden; display:flex; margin-bottom:14px; background:#f1f5f9;">
+                ${catArr.map((c, idx) => {
+                  const pct = Math.round((c.revenue / catTotalRev) * 100);
+                  const col = catColors[idx % catColors.length];
+                  return `<div style="width:${(c.revenue / catTotalRev) * 100}%; background:${col}; display:flex; align-items:center; justify-content:center; color:#fff; font-size:11px; font-weight:800;" title="${escapeHtml(c.name)}: ${money(c.revenue)} (${pct}%)">${pct >= 10 ? pct + '%' : ''}</div>`;
+                }).join('')}
+              </div>
+            `;
+            catListWrap.innerHTML = catSummary + catStacked + catArr.map((c, idx) => {
+              const pct = Math.round((c.revenue / catTotalRev) * 100);
+              const col = catColors[idx % catColors.length];
               return `
-                <div class="st-status-row">
-                  <div class="st-status-meta">
-                    <span style="font-weight:700; color:#1e293b;">${escapeHtml(c.name)} <span style="color:#64748b; font-weight:500;">(${c.qty} phần)</span></span>
-                    <strong style="color:#0f172a; font-variant-numeric:tabular-nums;">${money(c.revenue)}</strong>
+                <div class="st-status-row" style="margin-bottom:10px;">
+                  <div class="st-status-meta" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                    <span class="st-status-name" style="font-weight:700; color:#1e293b;">
+                      <span class="st-status-dot" style="background:${col};"></span>
+                      ${escapeHtml(c.name)} <span style="color:#64748b; font-weight:500; font-size:12px;">(${c.qty} phần)</span>
+                    </span>
+                    <span style="text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap;">
+                      <strong style="color:#0f172a;">${money(c.revenue)}</strong>
+                      <span style="color:#64748b; font-weight:600; font-size:12px;">(${pct}%)</span>
+                    </span>
                   </div>
                   <div class="st-progress-track" style="height:8px;">
-                    <div style="width:${w}%; height:100%; background:linear-gradient(90deg, #fb923c, #ea580c); border-radius:999px;"></div>
+                    <div style="width:${Math.max(pct, 2)}%; height:100%; background:${col}; border-radius:999px; transition:width 0.3s ease;"></div>
                   </div>
                 </div>
               `;
-            }).join('')
-            : '<p style="color:#64748b; font-size:13px; margin:0;">Chưa có dữ liệu danh mục.</p>';
+            }).join('');
+          }
         }
 
         if (payWrap) {
