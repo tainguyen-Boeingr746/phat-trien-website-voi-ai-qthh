@@ -50,10 +50,11 @@ if (is_dir($filePath) && file_exists($filePath . '/index.php')) {
     exit;
 }
 
-// 5. Mặc định phục vụ index.php nếu không tìm thấy
+// 5. Mặc định phục vụ index.php cho root, ngược lại trả về 404.php
 if ($uri === '/' || $uri === '') {
     require_once __DIR__ . '/index.php';
     exit;
 }
 
-return false;
+require_once __DIR__ . '/404.php';
+exit;

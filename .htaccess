@@ -7,4 +7,9 @@
 
     # Chuyển tiếp API v1 sang backend/index.php
     RewriteRule ^api/v1(?:/.*)?$ backend/index.php [QSA,L]
+
+    # Trả về trang 404 khi URL không khớp file hoặc thư mục nào
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^ 404.php [L]
 </IfModule>
