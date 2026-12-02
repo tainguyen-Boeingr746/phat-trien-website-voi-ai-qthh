@@ -22,7 +22,12 @@ foreach ($cart as $k => $item) {
 }
 $selectedCount = count($selectedCart);
 $allSelected = (count($cart) > 0 && $selectedCount === count($cart));
-$shippingFee = ($subtotal > 0 && $subtotal < 100000) ? 18000 : 0;
+require_once ROOT_PATH . '/helpers/shipping.php';
+$savedLoc = $_SESSION['delivery_location'] ?? [];
+$cartShipInfo = ($subtotal > 0)
+    ? computeOrderShipping(getDB(), $selectedCart, $savedLoc['lat'] ?? null, $savedLoc['lng'] ?? null, (string)($savedLoc['address'] ?? ''))
+    : ['shipping_fee' => 0.0, 'distance_km' => null];
+$shippingFee = ($subtotal > 0) ? (float)$cartShipInfo['shipping_fee'] : 0.0;
 
 // Xử lý giảm giá từ Coupon / Voucher (Hỗ trợ dùng đồng thời 1 mã giảm món + 1 mã Freeship)
 require_once ROOT_PATH . '/helpers/voucher.php';

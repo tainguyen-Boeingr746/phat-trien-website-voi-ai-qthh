@@ -81,7 +81,14 @@ function getCartSummary() {
         saveUserCartToDB($uid, $_SESSION['cart'] ?? []);
     }
 
-    $shippingFee = ($subtotal > 0 && $subtotal < 100000) ? 18000 : 0;
+    if ($subtotal > 0) {
+        require_once ROOT_PATH . '/helpers/shipping.php';
+        $savedLoc = $_SESSION['delivery_location'] ?? [];
+        $shipCalc = computeOrderShipping(getDB(), $selectedRawItems, $savedLoc['lat'] ?? null, $savedLoc['lng'] ?? null, (string)($savedLoc['address'] ?? ''));
+        $shippingFee = (float)$shipCalc['shipping_fee'];
+    } else {
+        $shippingFee = 0;
+    }
 
     // Xử lý giảm giá từ Coupon / Voucher (Hỗ trợ dùng đồng thời 1 mã giảm món + 1 mã Freeship)
     require_once __DIR__ . '/../helpers/voucher.php';

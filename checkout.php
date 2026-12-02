@@ -26,7 +26,7 @@ $userTier = 'BRONZE';
 $userId = (int)($currentUser['id'] ?? 0);
 
 if ($userId > 0) {
-    $uStmt = $db->prepare("SELECT points_balance, member_tier, total_spent FROM users WHERE id = ? LIMIT 1");
+    $uStmt = $db->prepare("SELECT full_name, phone, address, points_balance, member_tier, total_spent FROM users WHERE id = ? LIMIT 1");
     $uStmt->execute([$userId]);
     $userLoyalty = $uStmt->fetch(PDO::FETCH_ASSOC);
     if ($userLoyalty) {
@@ -49,9 +49,9 @@ $reorderPrefill = $_SESSION['reorder_prefill'] ?? null;
 if ($reorderPrefill) {
     unset($_SESSION['reorder_prefill']);
 }
-$defaultName = $reorderPrefill['name'] ?? ($currentUser['full_name'] ?? '');
-$defaultPhone = $reorderPrefill['phone'] ?? ($currentUser['phone'] ?? '');
-$defaultAddress = $reorderPrefill['address'] ?? '';
+$defaultName = $reorderPrefill['name'] ?? ($userLoyalty['full_name'] ?? ($currentUser['full_name'] ?? ''));
+$defaultPhone = $reorderPrefill['phone'] ?? ($userLoyalty['phone'] ?? ($currentUser['phone'] ?? ''));
+$defaultAddress = $reorderPrefill['address'] ?? ($userLoyalty['address'] ?? ($currentUser['address'] ?? ''));
 $defaultNotes = $reorderPrefill['notes'] ?? '';
 $prefillPay = strtolower((string)($reorderPrefill['payment_method'] ?? 'cod'));
 $selectedPayUi = strtolower((string)($_POST['paymentMethod'] ?? (in_array($prefillPay, ['banking', 'vietqr', 'momo'], true) ? 'vietqr' : 'cod')));
@@ -61,7 +61,15 @@ $subtotal = 0;
 foreach ($cart as $item) {
     $subtotal += (float)$item['price'] * (int)$item['qty'];
 }
-$shippingFee = ($subtotal > 0 && $subtotal < 100000) ? 18000 : 0;
+require_once ROOT_PATH . '/helpers/shipping.php';
+$savedLoc = $_SESSION['delivery_location'] ?? [];
+$reqLat = isset($_POST['delivery_latitude']) && $_POST['delivery_latitude'] !== '' ? (float)$_POST['delivery_latitude'] : ($savedLoc['lat'] ?? null);
+$reqLng = isset($_POST['delivery_longitude']) && $_POST['delivery_longitude'] !== '' ? (float)$_POST['delivery_longitude'] : ($savedLoc['lng'] ?? null);
+$reqAddr = trim((string)($_POST['customer_address'] ?? $defaultAddress ?? ($savedLoc['address'] ?? '')));
+$shippingInfo = ($subtotal > 0)
+    ? computeOrderShipping($db, array_values($cart), $reqLat, $reqLng, $reqAddr)
+    : ['shipping_fee' => 0.0, 'distance_km' => null, 'eta_minutes' => 18, 'restaurant_name' => '', 'restaurant_address' => '', 'customer_lat' => null, 'customer_lng' => null];
+$shippingFee = (float)$shippingInfo['shipping_fee'];
 
 // Xử lý giảm giá từ Coupon / Voucher (Hỗ trợ dùng đồng thời 1 mã giảm món + 1 mã Freeship)
 require_once ROOT_PATH . '/helpers/voucher.php';
@@ -263,11 +271,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             $paymentMethodDb = ($method === 'vietqr' || $method === 'banking') ? 'banking' : (($method === 'momo') ? 'momo' : 'cod');
 
-            // 1. Lưu vào bảng orders bao gồm points_used và points_discount
+            // 1. Lưu vào bảng orders bao gồm delivery_latitude, delivery_longitude, points_used và points_discount
+            $delivLat = $shippingInfo['customer_lat'] !== null ? (float)$shippingInfo['customer_lat'] : null;
+            $delivLng = $shippingInfo['customer_lng'] !== null ? (float)$shippingInfo['customer_lng'] : null;
             $stmt = $db->prepare("INSERT INTO orders 
-                (order_code, customer_id, restaurant_id, coupon_id, recipient_name, recipient_phone, delivery_address, note_for_restaurant, 
+                (order_code, customer_id, restaurant_id, coupon_id, recipient_name, recipient_phone, delivery_address, delivery_latitude, delivery_longitude, note_for_restaurant, 
                  subtotal, shipping_fee, discount_amount, points_used, points_discount, total_amount, payment_method, payment_status, order_status, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())");
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())");
             $stmt->execute([
                 $orderCode,
                 $userId,
@@ -276,6 +286,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $name,
                 $phone,
                 $address,
+                $delivLat,
+                $delivLng,
                 $notes,
                 $subtotal,
                 $shippingFee,
@@ -505,15 +517,45 @@ require_once ROOT_PATH . '/includes/header.php';
         </div>
 
         <div class="form-group" style="margin-bottom:1rem;">
-          <label class="form-label" for="customer-address">Địa chỉ nhận món chi tiết *</label>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.4rem; gap:8px; flex-wrap:wrap;">
+            <label class="form-label" for="customer-address" style="margin-bottom:0;">Địa chỉ nhận món chi tiết *</label>
+            <button type="button" id="btn-detect-gps" style="display:inline-flex; align-items:center; gap:5px; padding:5px 12px; border-radius:999px; border:1px solid #00b14f; background:#ecfdf5; color:#047857; font-size:0.8rem; font-weight:700; cursor:pointer;">
+              📍 Lấy vị trí hiện tại (GPS)
+            </button>
+          </div>
           <input type="text" name="customer_address" id="customer-address" class="form-control" 
-                 value="<?= escapeHtml($_POST['customer_address'] ?? $defaultAddress) ?>" placeholder="Số nhà, tên đường, phường/xã..." required>
+                 value="<?= escapeHtml($_POST['customer_address'] ?? $defaultAddress) ?>" placeholder="Số nhà, tên đường, phường/xã (VD: 43 Nguyễn Lâm, Buôn Ma Thuột)..." required>
+          <input type="hidden" name="delivery_latitude" id="delivery-latitude" value="<?= $shippingInfo['customer_lat'] !== null ? escapeHtml((string)$shippingInfo['customer_lat']) : '' ?>">
+          <input type="hidden" name="delivery_longitude" id="delivery-longitude" value="<?= $shippingInfo['customer_lng'] !== null ? escapeHtml((string)$shippingInfo['customer_lng']) : '' ?>">
         </div>
 
-        <div class="form-group" style="margin-bottom:0;">
+        <div class="form-group" style="margin-bottom:1rem;">
           <label class="form-label" for="customer-notes">Ghi chú đơn hàng (cho tài xế/bếp làm món)</label>
           <input type="text" name="customer_notes" id="customer-notes" class="form-control" 
                  value="<?= escapeHtml($_POST['customer_notes'] ?? $defaultNotes) ?>" placeholder="Ví dụ: Gọi trước khi giao 5 phút, ít đá...">
+        </div>
+
+        <!-- Thẻ Khoảng cách & Giá ship theo km -->
+        <div id="grab-distance-card" style="background:linear-gradient(135deg, #f0fdf4 0%, #ecfdf5 100%); border:1.5px solid #a7f3d0; border-radius:12px; padding:0.9rem 1.05rem; margin-bottom:0;">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px;">
+            <div style="flex:1; min-width:0;">
+              <div style="font-size:0.86rem; font-weight:800; color:#047857; display:flex; align-items:center; gap:6px;">
+                <span>🛵 Khoảng cách &amp; Thời gian giao hàng</span>
+              </div>
+              <div style="font-size:0.8rem; color:#065f46; margin-top:4px; line-height:1.4;">
+                Từ quán: <strong><?= escapeHtml($shippingInfo['restaurant_name'] ?? 'FASTFOOD') ?></strong><br>
+                <span style="color:#047857; font-size:0.76rem;"><?= escapeHtml($shippingInfo['restaurant_address'] ?? '') ?></span>
+              </div>
+            </div>
+            <div style="flex-shrink:0; text-align:right;">
+              <span id="grab-distance-badge" style="display:inline-block; background:#059669; color:#fff; font-size:0.82rem; font-weight:800; padding:3px 10px; border-radius:999px; white-space:nowrap;">
+                <?= $shippingInfo['distance_km'] !== null ? number_format((float)$shippingInfo['distance_km'], 1) . ' km' : '≤ 2.0 km' ?>
+              </span>
+              <div id="grab-eta-badge" style="font-size:0.8rem; color:#065f46; font-weight:700; margin-top:5px; white-space:nowrap;">
+                ~<?= (int)$shippingInfo['eta_minutes'] ?> phút • <span id="grab-fee-inline" style="color:#047857; font-weight:800;"><?= formatVND($shippingFee) ?></span>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -695,8 +737,8 @@ require_once ROOT_PATH . '/includes/header.php';
         </div>
 
         <div class="summary-row">
-          <span>Phí vận chuyển:</span>
-          <span style="font-weight:700;"><?= $shippingFee > 0 ? formatVND($shippingFee) : '<span style="color:var(--success);">Miễn phí</span>' ?></span>
+          <span>Phí vận chuyển <small id="summary-distance-label" style="color:#64748b;"><?= $shippingInfo['distance_km'] !== null ? '(' . number_format((float)$shippingInfo['distance_km'], 1) . ' km)' : '' ?></small>:</span>
+          <span id="summary-shipping-fee" style="font-weight:700;"><?= $shippingFee > 0 ? formatVND($shippingFee) : '<span style="color:var(--success);">Miễn phí</span>' ?></span>
         </div>
 
         <?php if ($foodDiscount > 0): ?>
@@ -815,8 +857,123 @@ document.addEventListener('DOMContentLoaded', function() {
     pointRate: <?= (float)$pointRate ?>,
     minRedeem: <?= (int)$minRedeem ?>,
     maxUsablePoints: <?= (int)$maxUsablePoints ?>,
+    subtotal: <?= (float)$subtotal ?>,
+    foodDiscount: <?= (float)$foodDiscount ?>,
+    shippingDiscountMax: <?= (float)$shippingDiscount ?>,
+    hasFreeshipVoucher: <?= $appliedFreeship ? 'true' : 'false' ?>,
+    shippingFee: <?= (float)$shippingFee ?>,
     payableBeforePoints: <?= (float)$payableBeforePoints ?>
   };
+
+  // === TÍNH KHOẢNG CÁCH & GIÁ SHIP CHUẨN GRAB REALTIME ===
+  const addrInput = document.getElementById('customer-address');
+  const latInput = document.getElementById('delivery-latitude');
+  const lngInput = document.getElementById('delivery-longitude');
+  const gpsBtn = document.getElementById('btn-detect-gps');
+
+  function applyShippingUpdate(shipData) {
+    if (!shipData) return;
+    const newFee = Number(shipData.shipping_fee) || 0;
+    cfg.shippingFee = newFee;
+    const effShipDiscount = cfg.hasFreeshipVoucher ? Math.min(newFee, cfg.shippingDiscountMax || newFee) : 0;
+    const totalDisc = Math.min(cfg.subtotal + newFee, cfg.foodDiscount + effShipDiscount);
+    cfg.payableBeforePoints = Math.max(0, cfg.subtotal + newFee - totalDisc);
+
+    const distBadge = document.getElementById('grab-distance-badge');
+    const etaBadge = document.getElementById('grab-eta-badge');
+    const sumDist = document.getElementById('summary-distance-label');
+    const sumFee = document.getElementById('summary-shipping-fee');
+
+    if (distBadge) {
+      distBadge.textContent = shipData.distance_km !== null && shipData.distance_km !== undefined
+        ? `${Number(shipData.distance_km).toFixed(1)} km`
+        : '≤ 2.0 km';
+    }
+    if (etaBadge) {
+      etaBadge.innerHTML = `~${shipData.eta_minutes || 18} phút • <span id="grab-fee-inline" style="color:#047857; font-weight:800;">${formatVND(newFee)}</span>`;
+    }
+    if (sumDist) {
+      sumDist.textContent = shipData.distance_km !== null && shipData.distance_km !== undefined
+        ? `(${Number(shipData.distance_km).toFixed(1)} km)`
+        : '';
+    }
+    if (sumFee) {
+      sumFee.innerHTML = newFee > 0 ? formatVND(newFee) : '<span style="color:var(--success);">Miễn phí</span>';
+    }
+    if (typeof updatePreview === 'function' && pointsInput && pointsInput.value.trim() !== '') {
+      updatePreview();
+    } else if (totalDisplay) {
+      totalDisplay.textContent = formatVND(cfg.payableBeforePoints);
+    }
+  }
+
+  async function recalcGrabShipping(lat = null, lng = null) {
+    try {
+      const apiUrl = window.getApiUrl ? window.getApiUrl('api/shipping.php') : 'api/shipping.php';
+      const res = await fetch(apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          lat: lat,
+          lng: lng,
+          address: addrInput ? addrInput.value.trim() : ''
+        })
+      });
+      const json = await res.json();
+      if (json && json.success && json.data) {
+        if (latInput && json.data.customer_lat !== null) latInput.value = json.data.customer_lat;
+        if (lngInput && json.data.customer_lng !== null) lngInput.value = json.data.customer_lng;
+        applyShippingUpdate(json.data);
+      }
+    } catch (err) {
+      console.warn('[Shipping Calc]', err);
+    }
+  }
+
+  let addrDebounce = null;
+  addrInput?.addEventListener('input', () => {
+    if (latInput) latInput.value = '';
+    if (lngInput) lngInput.value = '';
+    clearTimeout(addrDebounce);
+    addrDebounce = setTimeout(() => recalcGrabShipping(null, null), 450);
+  });
+
+  gpsBtn?.addEventListener('click', () => {
+    if (!navigator.geolocation) {
+      alert('Trình duyệt của bạn không hỗ trợ định vị GPS.');
+      return;
+    }
+    gpsBtn.disabled = true;
+    gpsBtn.textContent = '⏳ Đang định vị...';
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const lat = Number(pos.coords.latitude.toFixed(6));
+        const lng = Number(pos.coords.longitude.toFixed(6));
+        if (latInput) latInput.value = String(lat);
+        if (lngInput) lngInput.value = String(lng);
+        // Reverse geocode nhẹ qua OpenStreetMap nếu ô địa chỉ đang trống
+        if (addrInput && !addrInput.value.trim()) {
+          try {
+            const nomRes = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&accept-language=vi`);
+            const nomJson = await nomRes.json();
+            if (nomJson && nomJson.display_name) {
+              addrInput.value = nomJson.display_name;
+            }
+          } catch (e) {}
+        }
+        await recalcGrabShipping(lat, lng);
+        gpsBtn.disabled = false;
+        gpsBtn.textContent = '✅ Đã định vị GPS';
+        setTimeout(() => { gpsBtn.textContent = '📍 Lấy vị trí hiện tại (GPS)'; }, 2500);
+      },
+      () => {
+        gpsBtn.disabled = false;
+        gpsBtn.textContent = '📍 Lấy vị trí hiện tại (GPS)';
+        alert('Không thể lấy vị trí GPS. Hệ thống sẽ tự tính khoảng cách theo địa chỉ bạn nhập.');
+      },
+      { enableHighAccuracy: true, timeout: 8000 }
+    );
+  });
 
   const pointsInput = document.getElementById('points-to-use');
   const clearBtn = document.getElementById('btn-clear-points');

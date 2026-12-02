@@ -1,0 +1,34 @@
+<?php
+/**
+ * FASTFOOD - Distance & Grab-style Shipping Fee API (/api/shipping.php)
+ */
+header('Content-Type: application/json; charset=utf-8');
+require_once dirname(__DIR__) . '/config/config.php';
+require_once ROOT_PATH . '/helpers/response.php';
+require_once ROOT_PATH . '/helpers/shipping.php';
+
+$db = getDB();
+$raw = file_get_contents('php://input');
+$body = json_decode($raw, true) ?: [];
+
+$lat = isset($body['lat']) && $body['lat'] !== '' && $body['lat'] !== null ? (float)$body['lat'] : null;
+$lng = isset($body['lng']) && $body['lng'] !== '' && $body['lng'] !== null ? (float)$body['lng'] : null;
+$address = trim((string)($body['address'] ?? $_GET['address'] ?? ''));
+
+$cart = $_SESSION['cart'] ?? [];
+$selectedCart = array_filter($cart, function ($item) {
+    return !isset($item['selected']) || !empty($item['selected']);
+});
+
+$shipInfo = computeOrderShipping($db, $selectedCart ?: $cart, $lat, $lng, $address);
+
+if ($shipInfo['customer_lat'] !== null && $shipInfo['customer_lng'] !== null) {
+    $_SESSION['delivery_location'] = [
+        'lat'     => $shipInfo['customer_lat'],
+        'lng'     => $shipInfo['customer_lng'],
+        'address' => $address,
+    ];
+}
+
+jsonSuccess('Tính khoảng cách và phí giao hàng thành công', $shipInfo);
+
