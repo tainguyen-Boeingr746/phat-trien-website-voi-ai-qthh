@@ -132,12 +132,23 @@ switch ($action) {
         $list = [];
         $appliedId = !empty($_SESSION['applied_coupon']['id']) ? (int)$_SESSION['applied_coupon']['id'] : 0;
         $appliedCode = !empty($_SESSION['applied_coupon']['code']) ? strtoupper($_SESSION['applied_coupon']['code']) : '';
-        $cartItemsForEval = (!empty($_SESSION['cart']) && is_array($_SESSION['cart'])) ? array_values($_SESSION['cart']) : null;
+        $appliedShipId = !empty($_SESSION['applied_freeship_coupon']['id']) ? (int)$_SESSION['applied_freeship_coupon']['id'] : 0;
+        $appliedShipCode = !empty($_SESSION['applied_freeship_coupon']['code']) ? strtoupper($_SESSION['applied_freeship_coupon']['code']) : '';
+        $cartItemsForEval = (!empty($_SESSION['cart']) && is_array($_SESSION['cart']))
+            ? array_values(array_filter($_SESSION['cart'], static fn($it) => !isset($it['selected']) || !empty($it['selected'])))
+            : null;
+        if (is_array($cartItemsForEval) && empty($cartItemsForEval) && !empty($_SESSION['cart'])) {
+            $cartItemsForEval = array_values($_SESSION['cart']);
+        }
 
         foreach ($candidates as $c) {
             enrichVoucherScopeFields($c);
             $evaluation = validateAndCalculateVoucher($c, $subtotal, $userId ?: null, $shippingFee, $cartItemsForEval);
-            $isApplied = ($appliedId > 0 && (int)$c['id'] === $appliedId) || ($appliedCode && strtoupper($c['code']) === $appliedCode);
+            $cCodeUpper = strtoupper((string)$c['code']);
+            $isApplied = ($appliedId > 0 && (int)$c['id'] === $appliedId)
+                || ($appliedCode && $cCodeUpper === $appliedCode)
+                || ($appliedShipId > 0 && (int)$c['id'] === $appliedShipId)
+                || ($appliedShipCode && $cCodeUpper === $appliedShipCode);
 
             $discVal = (float)$c['discount_value'];
             $vType = $c['voucher_type'] ?? ($c['discount_type'] ?? 'percentage');
@@ -204,10 +215,11 @@ switch ($action) {
         });
 
         jsonSuccess('Lấy danh sách voucher áp dụng thành công!', [
-            'vouchers'       => $list,
-            'applied_coupon' => $_SESSION['applied_coupon'] ?? null,
-            'is_logged_in'   => $userId > 0,
-            'user_tier'      => $userId > 0 ? getUserMemberTier($userId) : null
+            'vouchers'                => $list,
+            'applied_coupon'          => $_SESSION['applied_coupon'] ?? null,
+            'applied_freeship_coupon' => $_SESSION['applied_freeship_coupon'] ?? null,
+            'is_logged_in'            => $userId > 0,
+            'user_tier'               => $userId > 0 ? getUserMemberTier($userId) : null
         ]);
         break;
 
@@ -244,14 +256,24 @@ switch ($action) {
             jsonError('Mã ưu đãi không tồn tại hoặc đã ngừng hoạt động.');
         }
 
-        // Tự động tính subtotal từ session nếu chưa có
-        if ($subtotal <= 0 && !empty($_SESSION['cart']) && is_array($_SESSION['cart'])) {
+        // Tự động tính subtotal & danh sách món đang chọn từ session
+        $sessionCartItems = [];
+        if (!empty($_SESSION['cart']) && is_array($_SESSION['cart'])) {
             foreach ($_SESSION['cart'] as $item) {
-                $subtotal += (float)$item['price'] * (int)$item['qty'];
+                if (!isset($item['selected']) || !empty($item['selected'])) {
+                    $sessionCartItems[] = $item;
+                }
+            }
+            if ($subtotal <= 0) {
+                foreach ($sessionCartItems as $item) {
+                    $subtotal += (float)$item['price'] * (int)$item['qty'];
+                }
             }
         }
+        if ($subtotal > 0 && $shippingFee === 18000.0 && $subtotal >= 100000) {
+            $shippingFee = 0.0;
+        }
 
-        $sessionCartItems = (!empty($_SESSION['cart']) && is_array($_SESSION['cart'])) ? array_values($_SESSION['cart']) : [];
         $eval = validateAndCalculateVoucher($vc, $subtotal, $userId ?: null, $shippingFee, $sessionCartItems);
         if (!$eval['valid']) {
             jsonError($eval['reason'] ?? 'Không đủ điều kiện áp dụng mã này.');
@@ -289,12 +311,13 @@ switch ($action) {
             @claimPublicVoucher($userId, (int)$vc['id']);
         }
 
-        $_SESSION['applied_coupon'] = [
+        $vType = strtolower((string)($vc['voucher_type'] ?? ($vc['discount_type'] ?? 'percentage')));
+        $voucherSessionPayload = [
             'id'                  => (int)$vc['id'],
             'code'                => $vc['code'],
             'title'               => $vc['title'],
-            'voucher_type'        => $vc['voucher_type'] ?? ($vc['discount_type'] ?? 'percentage'),
-            'discount_type'       => $vc['discount_type'] ?? ($vc['voucher_type'] ?? 'percentage'),
+            'voucher_type'        => $vType,
+            'discount_type'       => $vc['discount_type'] ?? $vType,
             'discount_value'      => (float)$vc['discount_value'],
             'min_order_value'     => (float)$vc['min_order_value'],
             'max_discount_amount' => (float)$vc['max_discount_amount'],
@@ -303,10 +326,18 @@ switch ($action) {
             'discount_amount'     => (float)$eval['discount_amount']
         ];
 
+        if ($vType === 'free_shipping') {
+            $_SESSION['applied_freeship_coupon'] = $voucherSessionPayload;
+        } else {
+            $_SESSION['applied_coupon'] = $voucherSessionPayload;
+        }
+
         jsonSuccess('Áp dụng voucher ' . $vc['code'] . ' thành công!', [
-            'applied_coupon'  => $_SESSION['applied_coupon'],
-            'discount_amount' => (float)$eval['discount_amount'],
-            'discount_text'   => $eval['discount_text']
+            'applied_coupon'          => $_SESSION['applied_coupon'] ?? null,
+            'applied_freeship_coupon' => $_SESSION['applied_freeship_coupon'] ?? null,
+            'slot'                    => ($vType === 'free_shipping') ? 'freeship' : 'food',
+            'discount_amount'         => (float)$eval['discount_amount'],
+            'discount_text'           => $eval['discount_text']
         ]);
         break;
 
@@ -314,11 +345,25 @@ switch ($action) {
     // 6. Gỡ bỏ voucher khỏi giỏ hàng / thanh toán
     // -------------------------------------------------------------------------
     case 'remove':
-        $prevCode = $_SESSION['applied_coupon']['code'] ?? '';
-        unset($_SESSION['applied_coupon']);
+        $slot = strtolower(trim((string)($input['slot'] ?? $_POST['slot'] ?? '')));
+        $rmCode = strtoupper(trim((string)($input['code'] ?? $_POST['code'] ?? '')));
+        $prevCode = '';
+
+        if ($slot === 'freeship' || ($rmCode !== '' && !empty($_SESSION['applied_freeship_coupon']['code']) && strtoupper($_SESSION['applied_freeship_coupon']['code']) === $rmCode)) {
+            $prevCode = $_SESSION['applied_freeship_coupon']['code'] ?? '';
+            unset($_SESSION['applied_freeship_coupon']);
+        } elseif ($slot === 'food' || ($rmCode !== '' && !empty($_SESSION['applied_coupon']['code']) && strtoupper($_SESSION['applied_coupon']['code']) === $rmCode)) {
+            $prevCode = $_SESSION['applied_coupon']['code'] ?? '';
+            unset($_SESSION['applied_coupon']);
+        } else {
+            $prevCode = $_SESSION['applied_coupon']['code'] ?? ($_SESSION['applied_freeship_coupon']['code'] ?? '');
+            unset($_SESSION['applied_coupon'], $_SESSION['applied_freeship_coupon']);
+        }
+
         jsonSuccess('Đã hủy áp dụng mã ưu đãi ' . ($prevCode ? "({$prevCode})" : '') . '.', [
-            'applied_coupon' => null,
-            'discount_amount' => 0
+            'applied_coupon'          => $_SESSION['applied_coupon'] ?? null,
+            'applied_freeship_coupon' => $_SESSION['applied_freeship_coupon'] ?? null,
+            'discount_amount'         => 0
         ]);
         break;
 

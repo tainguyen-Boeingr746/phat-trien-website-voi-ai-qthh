@@ -125,14 +125,58 @@ function getFoodImageUrl($img) {
     if (empty($img)) {
         return $placeholder;
     }
-    if (preg_match('#^(https?://|//)#i', $img)) {
+    if (preg_match('#^(https?://|//|data:image/)#i', $img)) {
         return $img;
     }
     $clean = ltrim($img, '/');
-    if (strpos($clean, 'assets/') === 0 || strpos($clean, 'frontend/') === 0) {
+    if (strpos($clean, 'assets/') === 0 || strpos($clean, 'frontend/') === 0 || strpos($clean, 'uploads/') === 0) {
         return BASE_URL . '/' . $clean;
     }
     return BASE_URL . '/assets/images/foods/' . $clean;
+}
+
+/**
+ * Lấy danh sách tất cả hình ảnh của 1 món ăn (ảnh chính trước, sau đó đến ảnh phụ).
+ */
+function getProductGalleryImages(PDO $db, int $productId, ?string $primaryFallback = null): array {
+    $urls = [];
+    $seen = [];
+
+    $pushUrl = static function (?string $raw) use (&$urls, &$seen): void {
+        $raw = trim((string)$raw);
+        if ($raw === '') {
+            return;
+        }
+        $resolved = getFoodImageUrl($raw);
+        if (isset($seen[$resolved])) {
+            return;
+        }
+        $seen[$resolved] = true;
+        $urls[] = [
+            'raw' => $raw,
+            'url' => $resolved,
+        ];
+    };
+
+    if ($primaryFallback) {
+        $pushUrl($primaryFallback);
+    }
+
+    if ($productId > 0) {
+        try {
+            $stmt = $db->prepare("SELECT image_url FROM product_images WHERE product_id = ? ORDER BY is_primary DESC, display_order ASC, id ASC");
+            $stmt->execute([$productId]);
+            foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $imgUrl) {
+                $pushUrl($imgUrl);
+            }
+        } catch (Exception $e) {}
+    }
+
+    if (empty($urls)) {
+        $pushUrl('/assets/images/foods/banh-mi-chao.jpg');
+    }
+
+    return $urls;
 }
 
 function getUrl($path = '') {

@@ -83,37 +83,77 @@ function getCartSummary() {
 
     $shippingFee = ($subtotal > 0 && $subtotal < 100000) ? 18000 : 0;
 
-    // Xử lý giảm giá từ Coupon / Voucher (Tích hợp Hệ thống Voucher Shop 4 loại: %, Tiền, Freeship, Mua 1 tặng 1)
+    // Xử lý giảm giá từ Coupon / Voucher (Hỗ trợ dùng đồng thời 1 mã giảm món + 1 mã Freeship)
+    require_once __DIR__ . '/../helpers/voucher.php';
     $appliedCoupon = $_SESSION['applied_coupon'] ?? null;
-    $discount = 0;
+    $appliedFreeship = $_SESSION['applied_freeship_coupon'] ?? null;
+    $foodDiscount = 0.0;
+    $shippingDiscount = 0.0;
+
     if ($appliedCoupon && $subtotal > 0) {
-        require_once __DIR__ . '/../helpers/voucher.php';
-        $vRes = validateAndCalculateVoucher($appliedCoupon, $subtotal, $uid > 0 ? $uid : null, (float)$shippingFee, $selectedRawItems);
-        if (!empty($vRes['valid'])) {
-            $discount = (float)$vRes['discount_amount'];
+        // Nếu session cũ từng lưu freeship vào applied_coupon thì chuyển sang slot freeship
+        $cType = strtolower((string)($appliedCoupon['voucher_type'] ?? ($appliedCoupon['discount_type'] ?? '')));
+        if ($cType === 'free_shipping') {
+            $_SESSION['applied_freeship_coupon'] = $appliedCoupon;
+            $appliedFreeship = $appliedCoupon;
+            unset($_SESSION['applied_coupon']);
+            $appliedCoupon = null;
         } else {
-            // Nếu không đạt do sai món / hết lượt / đã sử dụng / hết hạn / sai hạng -> tự động gỡ khỏi session
-            if (empty($vRes['missing_amount']) || !empty($vRes['scope_mismatch'])) {
-                unset($_SESSION['applied_coupon']);
-                $appliedCoupon = null;
+            $vRes = validateAndCalculateVoucher($appliedCoupon, $subtotal, $uid > 0 ? $uid : null, (float)$shippingFee, $selectedRawItems);
+            if (!empty($vRes['valid'])) {
+                $foodDiscount = (float)$vRes['discount_amount'];
+                $appliedCoupon['discount_amount'] = $foodDiscount;
+                $_SESSION['applied_coupon']['discount_amount'] = $foodDiscount;
+            } else {
+                if (empty($vRes['missing_amount']) || !empty($vRes['scope_mismatch'])) {
+                    unset($_SESSION['applied_coupon']);
+                    $appliedCoupon = null;
+                }
+                $foodDiscount = 0.0;
             }
-            $discount = 0;
         }
     }
+
+    if ($appliedFreeship && $subtotal > 0) {
+        if ($shippingFee > 0) {
+            $fsRes = validateAndCalculateVoucher($appliedFreeship, $subtotal, $uid > 0 ? $uid : null, (float)$shippingFee, $selectedRawItems);
+            if (!empty($fsRes['valid'])) {
+                $shippingDiscount = (float)$fsRes['discount_amount'];
+                $appliedFreeship['discount_amount'] = $shippingDiscount;
+                $_SESSION['applied_freeship_coupon']['discount_amount'] = $shippingDiscount;
+            } else {
+                if (empty($fsRes['missing_amount'])) {
+                    unset($_SESSION['applied_freeship_coupon']);
+                    $appliedFreeship = null;
+                }
+                $shippingDiscount = 0.0;
+            }
+        } else {
+            $shippingDiscount = 0.0;
+            $appliedFreeship['discount_amount'] = 0.0;
+        }
+    }
+
+    $discount = min($subtotal + $shippingFee, $foodDiscount + $shippingDiscount);
     $total = max(0, $subtotal + $shippingFee - $discount);
+    $freeshipSuggestions = getCartFreeshipRecommendations($selectedRawItems, (float)$subtotal, (float)$shippingFee, $uid > 0 ? $uid : null);
 
     return [
-        'items'         => $items,
-        'totalCount'    => $totalCount,
-        'selectedCount' => $selectedCount,
-        'selectedQty'   => $selectedQty,
-        'allSelected'   => (count($items) > 0 && $selectedCount === count($items)),
-        'maxQty'        => MAX_CART_ITEM_QTY,
-        'subtotal'      => $subtotal,
-        'shippingFee'   => $shippingFee,
-        'discount'      => $discount,
-        'total'         => $total,
-        'appliedCoupon' => $appliedCoupon,
+        'items'               => $items,
+        'totalCount'          => $totalCount,
+        'selectedCount'       => $selectedCount,
+        'selectedQty'         => $selectedQty,
+        'allSelected'         => (count($items) > 0 && $selectedCount === count($items)),
+        'maxQty'              => MAX_CART_ITEM_QTY,
+        'subtotal'            => $subtotal,
+        'shippingFee'         => $shippingFee,
+        'foodDiscount'        => $foodDiscount,
+        'shippingDiscount'    => $shippingDiscount,
+        'discount'            => $discount,
+        'total'               => $total,
+        'appliedCoupon'       => $appliedCoupon,
+        'appliedFreeship'     => $appliedFreeship,
+        'freeshipSuggestions' => $freeshipSuggestions,
     ];
 }
 
@@ -375,15 +415,26 @@ if ($method === 'POST') {
                 jsonError('Giỏ hàng đang trống, vui lòng chọn món trước khi áp dụng voucher.');
             }
 
-            // Kiểm tra điều kiện & tính toán chiết khấu bằng helper voucher chung (kèm kiểm tra đúng món ăn)
-            $sessionCartItems = !empty($_SESSION['cart']) && is_array($_SESSION['cart']) ? array_values($_SESSION['cart']) : [];
+            // Kiểm tra điều kiện & tính toán chiết khấu bằng helper voucher chung (trên các món đang chọn)
+            $sessionCartItems = [];
+            if (!empty($_SESSION['cart']) && is_array($_SESSION['cart'])) {
+                foreach ($_SESSION['cart'] as $cItem) {
+                    if (!isset($cItem['selected']) || !empty($cItem['selected'])) {
+                        $sessionCartItems[] = $cItem;
+                    }
+                }
+            }
             $calc = validateAndCalculateVoucher($cp, $subtotal, $currentUserId, $shippingFee, $sessionCartItems);
             if (empty($calc['valid'])) {
                 jsonError($calc['reason'] ?? 'Voucher không thỏa mãn điều kiện áp dụng.');
             }
 
-            $voucherType = $cp['voucher_type'] ?? ($cp['discount_type'] ?? 'percentage');
-            $_SESSION['applied_coupon'] = [
+            if ($currentUserId > 0 && empty($cp['user_id']) && !empty($cp['id'])) {
+                @claimPublicVoucher($currentUserId, (int)$cp['id']);
+            }
+
+            $voucherType = strtolower((string)($cp['voucher_type'] ?? ($cp['discount_type'] ?? 'percentage')));
+            $voucherDataPayload = [
                 'id'                  => (int)$cp['id'],
                 'code'                => $cp['code'],
                 'title'               => $cp['title'],
@@ -398,13 +449,28 @@ if ($method === 'POST') {
                 'discount_amount'     => (float)$calc['discount_amount']
             ];
 
+            if ($voucherType === 'free_shipping') {
+                $_SESSION['applied_freeship_coupon'] = $voucherDataPayload;
+            } else {
+                $_SESSION['applied_coupon'] = $voucherDataPayload;
+            }
+
             $savedMsg = 'Áp dụng mã ' . $cp['code'] . ' thành công! Tiết kiệm ' . number_format($calc['discount_amount'], 0, ',', '.') . 'đ';
             jsonSuccess($savedMsg, getCartSummary());
             break;
 
         case 'remove_coupon':
-            unset($_SESSION['applied_coupon']);
-            jsonSuccess('Đã hủy áp dụng mã giảm giá.', getCartSummary());
+            $slot = strtolower(trim((string)($input['slot'] ?? $_POST['slot'] ?? '')));
+            if ($slot === 'freeship') {
+                unset($_SESSION['applied_freeship_coupon']);
+                jsonSuccess('Đã hủy áp dụng mã Freeship.', getCartSummary());
+            } elseif ($slot === 'food') {
+                unset($_SESSION['applied_coupon']);
+                jsonSuccess('Đã hủy áp dụng mã giảm giá món.', getCartSummary());
+            } else {
+                unset($_SESSION['applied_coupon'], $_SESSION['applied_freeship_coupon']);
+                jsonSuccess('Đã hủy áp dụng mã giảm giá.', getCartSummary());
+            }
             break;
 
         case 'get':

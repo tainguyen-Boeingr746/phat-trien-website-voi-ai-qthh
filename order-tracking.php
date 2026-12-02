@@ -845,9 +845,18 @@ require_once ROOT_PATH . '/includes/header.php';
             <span style="color:#047857; font-size:0.88rem;">Đơn hàng #<?= escapeHtml($orderCode) ?> đã được giao đến bạn. Chúc bạn ngon miệng!</span>
           </div>
         </div>
-        <button type="button" id="btn-open-review-modal" class="btn btn-primary btn-sm" style="white-space:nowrap; display:inline-flex; align-items:center; gap:6px;">
-          <?= ffIcon('star', 15) ?> <span><?= $existingReview ? 'Xem / Sửa đánh giá (' . (int)$existingReview['rating'] . '★)' : 'Đánh giá đơn hàng' ?></span>
-        </button>
+        <div style="display:flex; align-items:center; gap:0.55rem; flex-wrap:wrap;">
+          <form method="POST" action="<?= getUrl('order-tracking.php?id=' . urlencode($orderCode)) ?>" style="display:inline-flex; margin:0;">
+            <input type="hidden" name="action_reorder" value="1">
+            <button type="submit" name="reorder_target" value="checkout" class="ot-btn-reorder" style="height:36px; padding:0 0.9rem; font-size:0.84rem; display:inline-flex; align-items:center; gap:6px;">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+              <span>Đặt lại đơn</span>
+            </button>
+          </form>
+          <button type="button" id="btn-open-review-modal" class="btn btn-primary btn-sm" style="white-space:nowrap; display:inline-flex; align-items:center; gap:6px;">
+            <?= ffIcon('star', 15) ?> <span><?= $existingReview ? 'Xem / Sửa đánh giá (' . (int)$existingReview['rating'] . '★)' : 'Đánh giá đơn hàng' ?></span>
+          </button>
+        </div>
       </div>
     <?php endif; ?>
 

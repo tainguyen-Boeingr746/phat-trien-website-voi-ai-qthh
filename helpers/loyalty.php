@@ -36,10 +36,50 @@ function clearLoyaltyCache(): void {
  */
 function getVoucherPackages(): array {
     return [
+        4 => [
+            'id'              => 4,
+            'name'            => 'Voucher FASTFOOD 3.000đ',
+            'package_name'    => 'Voucher FASTFOOD 3.000đ',
+            'voucher_type'    => 'fixed',
+            'points_cost'     => 30,
+            'discount_amount' => 3000.0,
+            'voucher_value'   => 3000.0,
+            'min_order_value' => 15000.0,
+            'prefix'          => 'FF3K',
+            'badge'           => '3K',
+            'description'     => 'Giảm 3.000đ cho món lẻ & đồ uống đơn từ 15.000đ'
+        ],
+        5 => [
+            'id'              => 5,
+            'name'            => 'Voucher FASTFOOD 5.000đ',
+            'package_name'    => 'Voucher FASTFOOD 5.000đ',
+            'voucher_type'    => 'fixed',
+            'points_cost'     => 50,
+            'discount_amount' => 5000.0,
+            'voucher_value'   => 5000.0,
+            'min_order_value' => 25000.0,
+            'prefix'          => 'FF5K',
+            'badge'           => '5K',
+            'description'     => 'Giảm 5.000đ cho phần ăn chính đơn từ 25.000đ'
+        ],
+        6 => [
+            'id'              => 6,
+            'name'            => 'Voucher Freeship 18.000đ',
+            'package_name'    => 'Voucher Freeship 18.000đ',
+            'voucher_type'    => 'free_shipping',
+            'points_cost'     => 80,
+            'discount_amount' => 18000.0,
+            'voucher_value'   => 18000.0,
+            'min_order_value' => 25000.0,
+            'prefix'          => 'FFSHIP',
+            'badge'           => 'FREESHIP',
+            'description'     => 'Miễn phí giao hàng (tối đa 18.000đ) cho đơn từ 25.000đ'
+        ],
         1 => [
             'id'              => 1,
             'name'            => 'Voucher FASTFOOD 10.000đ',
             'package_name'    => 'Voucher FASTFOOD 10.000đ',
+            'voucher_type'    => 'fixed',
             'points_cost'     => 100,
             'discount_amount' => 10000.0,
             'voucher_value'   => 10000.0,
@@ -52,6 +92,7 @@ function getVoucherPackages(): array {
             'id'              => 2,
             'name'            => 'Voucher FASTFOOD 20.000đ',
             'package_name'    => 'Voucher FASTFOOD 20.000đ',
+            'voucher_type'    => 'fixed',
             'points_cost'     => 200,
             'discount_amount' => 20000.0,
             'voucher_value'   => 20000.0,
@@ -64,6 +105,7 @@ function getVoucherPackages(): array {
             'id'              => 3,
             'name'            => 'Voucher FASTFOOD 50.000đ',
             'package_name'    => 'Voucher FASTFOOD 50.000đ',
+            'voucher_type'    => 'fixed',
             'points_cost'     => 500,
             'discount_amount' => 50000.0,
             'voucher_value'   => 50000.0,
@@ -674,14 +716,21 @@ function exchangePointsForVoucher(int $userId, int $packageId): array {
             $couponCode = $prefix . '-' . strtoupper(substr(bin2hex(random_bytes(4)), 0, 6));
         }
 
+        $pkgType = $pkg['voucher_type'] ?? 'fixed';
+        if (!in_array($pkgType, ['fixed', 'percentage', 'free_shipping', 'bogo'], true)) {
+            $pkgType = 'fixed';
+        }
+
         // Insert coupon with user_id linkage
         $insCoupon = $db->prepare("INSERT INTO coupons 
-            (user_id, code, title, discount_type, discount_value, min_order_value, max_discount_amount, usage_limit, usage_count, start_date, end_date, is_active, created_at)
-            VALUES (?, ?, ?, 'fixed', ?, ?, ?, 1, 0, NOW(), DATE_ADD(NOW(), INTERVAL 30 DAY), 1, NOW())");
+            (user_id, code, title, discount_type, voucher_type, discount_value, min_order_value, max_discount_amount, usage_limit, usage_count, start_date, end_date, is_active, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 0, NOW(), DATE_ADD(NOW(), INTERVAL 30 DAY), 1, NOW())");
         $insCoupon->execute([
             $userId,
             $couponCode,
             $pkg['name'],
+            $pkgType,
+            $pkgType,
             $pkg['discount_amount'],
             $pkg['min_order_value'],
             $pkg['discount_amount']
@@ -691,11 +740,12 @@ function exchangePointsForVoucher(int $userId, int $packageId): array {
         // Đồng bộ vào bảng vouchers & user_vouchers để hiển thị và cập nhật tức thì trong Ví Voucher Của Tôi
         $insVoucher = $db->prepare("INSERT INTO vouchers
             (code, title, description, voucher_type, discount_value, min_order_value, max_discount_amount, usage_limit, usage_count, user_limit, min_member_tier, is_birthday_voucher, is_public, start_date, end_date, is_active)
-            VALUES (?, ?, ?, 'fixed', ?, ?, ?, 1, 0, 1, 'ALL', 0, 0, NOW(), DATE_ADD(NOW(), INTERVAL 30 DAY), 1)");
+            VALUES (?, ?, ?, ?, ?, ?, ?, 1, 0, 1, 'ALL', 0, 0, NOW(), DATE_ADD(NOW(), INTERVAL 30 DAY), 1)");
         $insVoucher->execute([
             $couponCode,
             $pkg['name'],
             $pkg['description'] ?? ('Đổi điểm thưởng lấy ưu đãi giảm ' . number_format((float)$pkg['discount_amount'], 0, ',', '.') . 'đ'),
+            $pkgType,
             $pkg['discount_amount'],
             $pkg['min_order_value'],
             $pkg['discount_amount']

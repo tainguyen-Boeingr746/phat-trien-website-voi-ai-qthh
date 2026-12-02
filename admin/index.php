@@ -44,14 +44,39 @@ $categories = array_map(function($c) {
     ];
 }, $categoriesRaw);
 
-// 2. Products
+// 2. Products + Product Gallery Images
+$productGalleryMap = [];
+try {
+    $piRows = $db->query("SELECT product_id, image_url FROM product_images ORDER BY is_primary DESC, display_order ASC, id ASC")->fetchAll(PDO::FETCH_ASSOC);
+    foreach ($piRows as $pi) {
+        $pid = (int)$pi['product_id'];
+        $u = trim((string)($pi['image_url'] ?? ''));
+        if ($u === '') continue;
+        $resolvedU = getFoodImageUrl($u);
+        if (!isset($productGalleryMap[$pid])) {
+            $productGalleryMap[$pid] = [];
+        }
+        if (!in_array($resolvedU, $productGalleryMap[$pid], true)) {
+            $productGalleryMap[$pid][] = $resolvedU;
+        }
+    }
+} catch (Throwable $e) {
+    $productGalleryMap = [];
+}
+
 $productsRaw = $db->query("SELECT p.id, p.name, p.slug, p.base_price AS price, p.discount_price, p.is_available, p.image_url AS image, p.category_id, p.restaurant_id, p.options, c.name AS category, r.name AS restaurant, r.address 
                         FROM products p 
                         LEFT JOIN categories c ON p.category_id = c.id 
                         LEFT JOIN restaurants r ON p.restaurant_id = r.id 
                         ORDER BY p.id DESC")->fetchAll();
-$products = array_map(function($p) {
+$products = array_map(function($p) use ($productGalleryMap) {
     $opts = !empty($p['options']) ? (is_array($p['options']) ? $p['options'] : json_decode($p['options'], true)) : [];
+    $pid = (int)$p['id'];
+    $primaryResolved = $p['image'] ? getFoodImageUrl($p['image']) : '';
+    $gallery = $productGalleryMap[$pid] ?? [];
+    if ($primaryResolved !== '' && !in_array($primaryResolved, $gallery, true)) {
+        array_unshift($gallery, $primaryResolved);
+    }
     return [
         'id' => (string)$p['id'],
         'name' => $p['name'],
@@ -59,7 +84,8 @@ $products = array_map(function($p) {
         'categoryId' => (int)$p['category_id'],
         'restaurant' => $p['restaurant'] ?: 'FASTFOOD Kitchen',
         'address' => $p['address'] ?: 'Buôn Ma Thuột',
-        'image' => $p['image'] ? getFoodImageUrl($p['image']) : '',
+        'image' => $primaryResolved,
+        'gallery' => array_values($gallery),
         'price' => (int)$p['price'],
         'status' => $p['is_available'] ? 'Đang bán' : 'Tạm hết',
         'options' => $opts,
@@ -1605,9 +1631,48 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
       width: 100%;
     }
 
+    .gallery-form-row {
+      display: grid !important;
+      grid-template-columns: 44px minmax(0, 1fr) auto 34px !important;
+      gap: 8px !important;
+      align-items: center !important;
+      width: 100%;
+    }
+
+    .gallery-thumb-mini {
+      width: 44px;
+      height: 36px;
+      border-radius: 7px;
+      object-fit: cover;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      display: block;
+    }
+
+    .gallery-primary-btn {
+      height: 32px;
+      padding: 0 9px;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      background: #fff;
+      color: #475569;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all .15s ease;
+    }
+
+    .gallery-primary-btn:hover {
+      border-color: #ea580c;
+      color: #ea580c;
+      background: #fff7ed;
+    }
+
     .size-form-row input,
     .topping-form-row input,
-    .attr-form-row input {
+    .attr-form-row input,
+    .gallery-form-row input {
       width: 100% !important;
       min-width: 0 !important;
       box-sizing: border-box !important;
@@ -1624,7 +1689,8 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
 
     .size-form-row input:focus,
     .topping-form-row input:focus,
-    .attr-form-row input:focus {
+    .attr-form-row input:focus,
+    .gallery-form-row input:focus {
       border-color: #f97316 !important;
       box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.12) !important;
     }
@@ -12453,7 +12519,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
               }
             } else if (currentRecord) {
               const numId = parseInt(currentRecord.id) || 0;
-              await fetch('api.php', {
+              const saveResp = await fetch('api.php', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -12463,10 +12529,18 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
                   price: currentRecord.price,
                   categoryId: currentRecord.categoryId || 1,
                   image: currentRecord.image,
+                  gallery: Array.isArray(currentRecord.gallery) ? currentRecord.gallery : (currentRecord.image ? [currentRecord.image] : []),
                   isAvailable: currentRecord.status === 'Đang bán' ? 1 : 0,
                   options: currentRecord.options || { sizes: currentRecord.sizes || [], toppings: currentRecord.toppings || [], attributes: currentRecord.attributes || [] }
                 })
               });
+              const saveJson = await saveResp.json();
+              if (!saveResp.ok || !saveJson.success) {
+                throw new Error(saveJson?.message || 'Không thể lưu món ăn vào cơ sở dữ liệu.');
+              }
+              if (saveJson?.data?.id) {
+                currentRecord.id = String(saveJson.data.id);
+              }
             }
           } else if (collection === 'categories') {
             if (actionType === 'delete') {
@@ -12870,7 +12944,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         if (!raw) return '';
         if (/^(https?:\/\/|data:image\/|blob:)/i.test(raw)) return raw;
         if (raw.startsWith('/')) {
-          if (ADMIN_BASE_URL && raw.startsWith('/assets/') && !raw.startsWith(ADMIN_BASE_URL + '/')) {
+          if (ADMIN_BASE_URL && (raw.startsWith('/assets/') || raw.startsWith('/uploads/')) && !raw.startsWith(ADMIN_BASE_URL + '/')) {
             return ADMIN_BASE_URL + raw;
           }
           return raw;
@@ -12920,7 +12994,9 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
               if (column.key === 'price' || column.key === 'total') return `<td><span class="cell-money">${escapeHtml(money(value))}</span></td>`;
               if (column.key === 'image' && value) {
                 const resolved = resolveAdminMediaUrl(value);
-                return `<td>${isSafeAdminMediaUrl(value) ? `<a class="product-image-cell" href="${escapeHtml(resolved)}" target="_blank" rel="noopener noreferrer"><img src="${escapeHtml(resolved)}" alt="" loading="lazy"></a>` : escapeHtml(value)}</td>`;
+                const gCount = Array.isArray(record.gallery) ? record.gallery.length : 1;
+                const badge = gCount > 1 ? `<span style="margin-left:5px;font-size:10.5px;font-weight:700;padding:2px 6px;border-radius:999px;background:#fff7ed;color:#ea580c;border:1px solid #fed7aa;white-space:nowrap;">${gCount} ảnh</span>` : '';
+                return `<td><div style="display:inline-flex;align-items:center;">${isSafeAdminMediaUrl(value) ? `<a class="product-image-cell" href="${escapeHtml(resolved)}" target="_blank" rel="noopener noreferrer"><img src="${escapeHtml(resolved)}" alt="" loading="lazy"></a>` : escapeHtml(value)}${badge}</div></td>`;
               }
               if (column.key === 'name') {
                 if (collection === 'products') {
@@ -13166,9 +13242,42 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           const sizes = Array.isArray(record?.sizes) ? record.sizes : (record?.options?.sizes || []);
           const toppings = Array.isArray(record?.toppings) ? record.toppings : (record?.options?.toppings || []);
           const attributes = Array.isArray(record?.attributes) ? record.attributes : (record?.options?.attributes || []);
+          const rawGallery = Array.isArray(record?.gallery) ? record.gallery : [];
+          const primaryVal = String(record?.image || '').trim();
+          const extraGallery = rawGallery.filter((u) => String(u || '').trim() && String(u).trim() !== primaryVal);
+
+          const buildGalleryRowHtml = (urlVal = '') => {
+            const safePreview = urlVal && isSafeAdminMediaUrl(urlVal) ? resolveAdminMediaUrl(urlVal) : '';
+            return `
+              <div class="gallery-form-row">
+                <img class="gallery-thumb-mini" src="${escapeHtml(safePreview || '')}" alt="" ${safePreview ? '' : 'style="visibility:hidden;"'} onerror="this.style.visibility='hidden'">
+                <input type="text" class="gallery-url-input" placeholder="https://... hoặc /uploads/..." value="${escapeHtml(urlVal)}">
+                <button type="button" class="gallery-primary-btn" title="Đặt làm ảnh chính">Đặt chính</button>
+                <button type="button" class="topping-del-btn" title="Xóa ảnh phụ" onclick="this.closest('.gallery-form-row').remove()">✕</button>
+              </div>
+            `;
+          };
 
           const optionsHtml = `
             <div class="options-master-box" style="margin-top:14px; display:grid; gap:12px;">
+              <!-- 0. Bộ sưu tập nhiều ảnh món ăn -->
+              <div class="toppings-editor-box" style="border-color:#fed7aa; background:#fffaf5;">
+                <div class="toppings-editor-header" style="flex-wrap:wrap; gap:6px;">
+                  <strong style="color:#c2410c;display:inline-flex;align-items:center;gap:6px;">${ffIcon('image', 15)} Ảnh Phụ Món Ăn (Bộ sưu tập 2-3+ ảnh)</strong>
+                  <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+                    <label class="btn-add-topping" style="margin:0; cursor:pointer; display:inline-flex; align-items:center; gap:4px;">
+                      <span>+ Tải từ máy</span>
+                      <input type="file" id="field-gallery-files" accept="image/jpeg,image/png,image/webp" multiple style="display:none;">
+                    </label>
+                    <button type="button" class="btn-add-topping" id="btn-add-gallery-row">+ Thêm URL</button>
+                  </div>
+                </div>
+                <p class="toppings-editor-sub">Thêm nhiều góc chụp hoặc ảnh chi tiết món ăn (hiển thị dạng gallery trượt ở trang Chi tiết món).</p>
+                <div class="toppings-rows-list" id="gallery-rows-container">
+                  ${extraGallery.map((gUrl) => buildGalleryRowHtml(gUrl)).join('')}
+                </div>
+              </div>
+
               <!-- 1. Quản lý Size -->
               <div class="toppings-editor-box" style="border-color:#bfdbfe; background:#eff6ff;">
                 <div class="toppings-editor-header">
@@ -13287,6 +13396,93 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
             `;
             container.appendChild(newRow);
             newRow.querySelector('.attr-name-input')?.focus();
+          });
+
+          // Sự kiện Bộ sưu tập ảnh phụ (Thêm URL, Tải nhiều ảnh từ máy, Preview & Đặt chính)
+          const galleryContainer = document.getElementById('gallery-rows-container');
+          const bindGalleryRow = (row) => {
+            if (!row) return;
+            const urlInp = row.querySelector('.gallery-url-input');
+            const thumb = row.querySelector('.gallery-thumb-mini');
+            const setPrimaryBtn = row.querySelector('.gallery-primary-btn');
+            urlInp?.addEventListener('input', () => {
+              const v = urlInp.value.trim();
+              if (thumb) {
+                if (v && isSafeAdminMediaUrl(v)) {
+                  thumb.src = resolveAdminMediaUrl(v);
+                  thumb.style.visibility = 'visible';
+                } else {
+                  thumb.style.visibility = 'hidden';
+                }
+              }
+            });
+            setPrimaryBtn?.addEventListener('click', () => {
+              const mainUrlEl = document.getElementById('field-image');
+              const mainPrevEl = document.getElementById('image-preview');
+              const subUrl = urlInp?.value.trim() || '';
+              if (!mainUrlEl || !subUrl) return;
+              const oldMain = mainUrlEl.value.trim();
+              mainUrlEl.value = subUrl;
+              if (mainPrevEl) {
+                mainPrevEl.src = resolveAdminMediaUrl(subUrl);
+                mainPrevEl.hidden = false;
+                mainPrevEl.classList.remove('image-preview-error');
+              }
+              if (oldMain && oldMain !== subUrl) {
+                urlInp.value = oldMain;
+                urlInp.dispatchEvent(new Event('input'));
+              } else {
+                row.remove();
+              }
+              showToast('Đã đặt làm ảnh chính cho món ăn.');
+            });
+          };
+          galleryContainer?.querySelectorAll('.gallery-form-row').forEach(bindGalleryRow);
+
+          document.getElementById('btn-add-gallery-row')?.addEventListener('click', () => {
+            if (!galleryContainer) return;
+            const wrapper = document.createElement('div');
+            wrapper.innerHTML = buildGalleryRowHtml('');
+            const row = wrapper.firstElementChild;
+            galleryContainer.appendChild(row);
+            bindGalleryRow(row);
+            row.querySelector('.gallery-url-input')?.focus();
+          });
+
+          document.getElementById('field-gallery-files')?.addEventListener('change', async (ev) => {
+            const files = Array.from(ev.target.files || []);
+            if (!files.length || !galleryContainer) return;
+            for (const f of files) {
+              if (f.size > 5 * 1024 * 1024) {
+                showToast(`Ảnh ${f.name} vượt quá 5 MB.`, true);
+                continue;
+              }
+              if (!['image/jpeg', 'image/png', 'image/webp'].includes(f.type)) {
+                showToast(`Ảnh ${f.name} phải là JPG, PNG hoặc WebP.`, true);
+                continue;
+              }
+              const fd = new FormData();
+              fd.append('action', 'upload_image');
+              fd.append('image', f);
+              try {
+                const resp = await fetch('api.php', { method: 'POST', body: fd });
+                const resJson = await resp.json();
+                const uploadedUrl = resJson?.data?.relative_url || resJson?.data?.url;
+                if (resp.ok && resJson?.success && uploadedUrl) {
+                  const wrapper = document.createElement('div');
+                  wrapper.innerHTML = buildGalleryRowHtml(uploadedUrl);
+                  const row = wrapper.firstElementChild;
+                  galleryContainer.appendChild(row);
+                  bindGalleryRow(row);
+                  showToast(`Đã tải lên ${f.name}`);
+                } else {
+                  showToast(resJson?.message || `Không thể tải lên ${f.name}`, true);
+                }
+              } catch (err) {
+                showToast(`Lỗi tải ${f.name}: ${err.message}`, true);
+              }
+            }
+            ev.target.value = '';
           });
         }
 
@@ -13526,11 +13722,31 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
             values.sizes = sizes;
             values.toppings = toppings;
             values.attributes = attributes;
+
+            // 4. Thu thập Bộ sưu tập ảnh (ảnh chính + ảnh phụ)
+            const primaryImg = String(values.image || '').trim();
+            const galleryUrls = [];
+            const seenGallery = new Set();
+            if (primaryImg) {
+              galleryUrls.push(primaryImg);
+              seenGallery.add(primaryImg);
+            }
+            dialog.querySelectorAll('.gallery-url-input').forEach((inp) => {
+              const u = inp.value.trim();
+              if (!u) return;
+              if (!isSafeAdminMediaUrl(u)) {
+                throw new Error(`URL ảnh phụ không hợp lệ: ${u}`);
+              }
+              if (!seenGallery.has(u)) {
+                galleryUrls.push(u);
+                seenGallery.add(u);
+              }
+            });
+            values.gallery = galleryUrls;
           }
           const imageUrl = String(values.image || '').trim();
-          if (collection === 'products' && imageUrl
-            && !(/^https?:\/\/\S+$/i.test(imageUrl) || /^\/assets\/uploads\/[a-zA-Z0-9._-]+$/.test(imageUrl))) {
-            throw new Error('URL ảnh cần bắt đầu bằng http://, https:// hoặc là ảnh đã tải lên.');
+          if (collection === 'products' && imageUrl && !isSafeAdminMediaUrl(imageUrl)) {
+            throw new Error('URL ảnh cần bắt đầu bằng http://, https:// hoặc là ảnh đã tải lên (/uploads/..., /assets/...).');
           }
           schema.fields.forEach((field) => {
             if (field.type === 'number' && values[field.key] !== '') values[field.key] = Number(values[field.key]);

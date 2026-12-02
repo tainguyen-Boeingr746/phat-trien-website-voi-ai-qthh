@@ -1175,6 +1175,177 @@
   border-color: #ef4444;
 }
 
+/* Companion Freeship Box (dùng kèm mã giảm giá món) */
+.svb-freeship-box {
+  margin: 0 0 0.9rem;
+  background: linear-gradient(180deg, #f0f9ff 0%, #ffffff 100%);
+  border: 1.5px solid #bae6fd;
+  border-radius: 14px;
+  padding: 0.8rem 0.95rem;
+  box-sizing: border-box;
+  width: 100%;
+  overflow: hidden;
+}
+
+.svb-freeship-box.is-applied {
+  border-color: #38bdf8;
+  box-shadow: 0 6px 16px -10px rgba(2, 132, 199, 0.25);
+}
+
+.svb-freeship-box.is-free-auto {
+  background: linear-gradient(180deg, #f0fdf4 0%, #ffffff 100%);
+  border-color: #bbf7d0;
+  color: #15803d;
+  font-size: 0.8rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.svb-freeship-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: #0369a1;
+  min-width: 0;
+}
+
+.svb-freeship-picker-link {
+  background: #e0f2fe;
+  border: 1px solid #7dd3fc;
+  color: #0284c7;
+  font-size: 0.74rem;
+  font-weight: 800;
+  padding: 0.22rem 0.56rem;
+  border-radius: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.16s ease;
+}
+
+.svb-freeship-picker-link:hover {
+  background: #0284c7;
+  border-color: #0284c7;
+  color: #ffffff;
+}
+
+.svb-fs-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.42rem;
+}
+
+.svb-fs-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.42rem 0.6rem;
+  background: #ffffff;
+  border: 1px solid #e0f2fe;
+  border-radius: 10px;
+  transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+}
+
+.svb-fs-row:hover {
+  transform: translateY(-1px);
+  border-color: #38bdf8;
+  background: #f8fcff;
+}
+
+.svb-fs-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 0.1rem;
+}
+
+.svb-fs-top {
+  display: flex;
+  align-items: center;
+  gap: 0.38rem;
+  flex-wrap: wrap;
+}
+
+.svb-fs-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #0369a1;
+  background: #e0f2fe;
+  border: 1px solid #bae6fd;
+  padding: 0.1rem 0.42rem;
+  border-radius: 5px;
+  white-space: nowrap;
+}
+
+.svb-fs-save {
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.svb-fs-sub {
+  font-size: 0.71rem;
+  color: #64748b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.svb-fs-btn {
+  flex-shrink: 0;
+  height: 28px;
+  padding: 0 0.65rem;
+  border-radius: 999px;
+  border: none;
+  background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%);
+  color: #ffffff;
+  font-size: 0.73rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.15s ease, background 0.18s ease, box-shadow 0.18s ease;
+}
+
+.svb-fs-btn:hover:not(:disabled) {
+  background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+  transform: scale(1.04);
+  box-shadow: 0 4px 10px -2px rgba(2, 132, 199, 0.42);
+}
+
+.svb-fs-btn:disabled {
+  background: #f1f5f9;
+  color: #94a3b8;
+  cursor: not-allowed;
+}
+
+.svb-code-pill.is-ship {
+  background: #0284c7;
+}
+
+.svb-freeship-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  margin-top: 0.58rem;
+  padding-top: 0.52rem;
+  border-top: 1px dashed #bae6fd;
+}
+
+.svb-action-change.is-ship {
+  border-color: #7dd3fc;
+  color: #0369a1;
+}
+
+.svb-action-change.is-ship:hover {
+  background: #e0f2fe;
+  border-color: #0284c7;
+}
+
 /* Birthday Exclusive Ribbon */
 .voucher-ticket-card.is-birthday-exclusive {
   border: 2px solid #f59e0b;

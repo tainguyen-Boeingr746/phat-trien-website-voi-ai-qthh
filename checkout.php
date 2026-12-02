@@ -63,25 +63,58 @@ foreach ($cart as $item) {
 }
 $shippingFee = ($subtotal > 0 && $subtotal < 100000) ? 18000 : 0;
 
-// Xử lý giảm giá từ Coupon / Voucher (Xác thực chuẩn xác 4 loại & chặn dùng lại quá 1 lần)
+// Xử lý giảm giá từ Coupon / Voucher (Hỗ trợ dùng đồng thời 1 mã giảm món + 1 mã Freeship)
 require_once ROOT_PATH . '/helpers/voucher.php';
 $appliedCoupon = $_SESSION['applied_coupon'] ?? null;
-$discount = 0;
+$appliedFreeship = $_SESSION['applied_freeship_coupon'] ?? null;
+$foodDiscount = 0.0;
+$shippingDiscount = 0.0;
+
 if ($appliedCoupon && $subtotal > 0) {
-    $vCheck = validateAndCalculateVoucher($appliedCoupon, (float)$subtotal, $userId > 0 ? $userId : null, (float)$shippingFee, array_values($cart));
-    if (!empty($vCheck['valid'])) {
-        $discount = (float)$vCheck['discount_amount'];
+    $cType = strtolower((string)($appliedCoupon['voucher_type'] ?? ($appliedCoupon['discount_type'] ?? '')));
+    if ($cType === 'free_shipping') {
+        $_SESSION['applied_freeship_coupon'] = $appliedCoupon;
+        $appliedFreeship = $appliedCoupon;
+        unset($_SESSION['applied_coupon']);
+        $appliedCoupon = null;
     } else {
-        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            $error = $vCheck['reason'] ?? 'Voucher đang áp dụng không còn hợp lệ.';
+        $vCheck = validateAndCalculateVoucher($appliedCoupon, (float)$subtotal, $userId > 0 ? $userId : null, (float)$shippingFee, array_values($cart));
+        if (!empty($vCheck['valid'])) {
+            $foodDiscount = (float)$vCheck['discount_amount'];
+        } else {
+            if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+                $error = $vCheck['reason'] ?? 'Voucher đang áp dụng không còn hợp lệ.';
+            }
+            if (empty($vCheck['missing_amount']) || !empty($vCheck['scope_mismatch'])) {
+                unset($_SESSION['applied_coupon']);
+                $appliedCoupon = null;
+            }
+            $foodDiscount = 0.0;
         }
-        if (empty($vCheck['missing_amount']) || !empty($vCheck['scope_mismatch'])) {
-            unset($_SESSION['applied_coupon']);
-            $appliedCoupon = null;
-        }
-        $discount = 0;
     }
 }
+
+if ($appliedFreeship && $subtotal > 0) {
+    if ($shippingFee > 0) {
+        $fsCheck = validateAndCalculateVoucher($appliedFreeship, (float)$subtotal, $userId > 0 ? $userId : null, (float)$shippingFee, array_values($cart));
+        if (!empty($fsCheck['valid'])) {
+            $shippingDiscount = (float)$fsCheck['discount_amount'];
+        } else {
+            if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$error) {
+                $error = $fsCheck['reason'] ?? 'Mã Freeship đang áp dụng không còn hợp lệ.';
+            }
+            if (empty($fsCheck['missing_amount'])) {
+                unset($_SESSION['applied_freeship_coupon']);
+                $appliedFreeship = null;
+            }
+            $shippingDiscount = 0.0;
+        }
+    } else {
+        $shippingDiscount = 0.0;
+    }
+}
+
+$discount = min($subtotal + $shippingFee, $foodDiscount + $shippingDiscount);
 $payableBeforePoints = max(0, $subtotal + $shippingFee - $discount);
 $maxPointsForOrder = (int)floor($payableBeforePoints / $pointRate);
 $maxUsablePoints = min($userPoints, $maxPointsForOrder);
@@ -89,6 +122,7 @@ if ($maxUsablePoints < $minRedeem) {
     $maxUsablePoints = 0;
 }
 $total = $payableBeforePoints;
+$freeshipSuggestions = getCartFreeshipRecommendations(array_values($cart), (float)$subtotal, (float)$shippingFee, $userId > 0 ? $userId : null, $db);
 
 // Xử lý gửi Form Đặt Hàng
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -168,50 +202,53 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $db->beginTransaction();
         try {
-            // Xác thực & khóa voucher trong transaction để chống dùng trùng / vượt giới hạn 1 lần/hạng
-            $couponIdForOrder = null;
-            $appliedVoucherId = 0;
-            $voucherLockedFrom = null;
-            if ($appliedCoupon && !empty($appliedCoupon['code'])) {
-                $appliedVoucherCode = strtoupper(trim((string)$appliedCoupon['code']));
+            // Xác thực & khóa cả 2 slot voucher (mã giảm món + mã Freeship) trong transaction
+            $lockAndCalcVoucher = static function (?array $sessionVoucher, string $sessionKey) use ($db, $subtotal, $userId, $shippingFee, $cart) {
+                if (!$sessionVoucher || empty($sessionVoucher['code'])) {
+                    return null;
+                }
+                $vCode = strtoupper(trim((string)$sessionVoucher['code']));
                 $vLockStmt = $db->prepare("SELECT * FROM vouchers WHERE UPPER(code) = ? LIMIT 1 FOR UPDATE");
-                $vLockStmt->execute([$appliedVoucherCode]);
+                $vLockStmt->execute([$vCode]);
                 $freshV = $vLockStmt->fetch();
-                if ($freshV) {
-                    $voucherLockedFrom = 'vouchers';
-                    $appliedVoucherId = (int)$freshV['id'];
-                } else {
-                    $cLockStmt = $db->prepare("SELECT * FROM coupons WHERE UPPER(code) = ? LIMIT 1 FOR UPDATE");
-                    $cLockStmt->execute([$appliedVoucherCode]);
-                    $freshV = $cLockStmt->fetch();
-                    if ($freshV) {
-                        $voucherLockedFrom = 'coupons';
-                        $appliedVoucherId = (int)$freshV['id'];
-                    }
-                }
-
+                $lockedFrom = $freshV ? 'vouchers' : null;
                 if (!$freshV) {
-                    unset($_SESSION['applied_coupon']);
-                    throw new Exception('Mã giảm giá "' . $appliedVoucherCode . '" không còn hiệu lực.');
+                    $cLockStmt = $db->prepare("SELECT * FROM coupons WHERE UPPER(code) = ? LIMIT 1 FOR UPDATE");
+                    $cLockStmt->execute([$vCode]);
+                    $freshV = $cLockStmt->fetch();
+                    if ($freshV) $lockedFrom = 'coupons';
                 }
-
+                if (!$freshV) {
+                    unset($_SESSION[$sessionKey]);
+                    throw new Exception('Mã ưu đãi "' . $vCode . '" không còn hiệu lực.');
+                }
                 $reCheck = validateAndCalculateVoucher($freshV, (float)$subtotal, $userId > 0 ? $userId : null, (float)$shippingFee, array_values($cart));
                 if (empty($reCheck['valid'])) {
-                    unset($_SESSION['applied_coupon']);
-                    throw new Exception($reCheck['reason'] ?? 'Voucher không còn hợp lệ để áp dụng.');
+                    unset($_SESSION[$sessionKey]);
+                    throw new Exception($reCheck['reason'] ?? 'Voucher "' . $vCode . '" không còn hợp lệ để áp dụng.');
                 }
-
-                $discount = (float)$reCheck['discount_amount'];
-                $payableBeforePoints = max(0, $subtotal + $shippingFee - $discount);
-                if ($pointsDiscount > $payableBeforePoints) {
-                    $pointsDiscount = $payableBeforePoints;
-                }
-
-                // Khớp coupon_id trong bảng coupons (nếu có) để an toàn khóa ngoại fk_orders_coupon
                 $fkStmt = $db->prepare("SELECT id FROM coupons WHERE UPPER(code) = ? LIMIT 1");
-                $fkStmt->execute([$appliedVoucherCode]);
+                $fkStmt->execute([$vCode]);
                 $fkId = $fkStmt->fetchColumn();
-                $couponIdForOrder = $fkId ? (int)$fkId : null;
+                return [
+                    'voucher_id'  => (int)$freshV['id'],
+                    'locked_from' => $lockedFrom,
+                    'coupon_id'   => $fkId ? (int)$fkId : null,
+                    'discount'    => (float)$reCheck['discount_amount'],
+                ];
+            };
+
+            $lockedFood = $lockAndCalcVoucher($appliedCoupon, 'applied_coupon');
+            $lockedShip = ($shippingFee > 0) ? $lockAndCalcVoucher($appliedFreeship, 'applied_freeship_coupon') : null;
+
+            $foodDiscount = $lockedFood ? $lockedFood['discount'] : 0.0;
+            $shippingDiscount = $lockedShip ? $lockedShip['discount'] : 0.0;
+            $discount = min($subtotal + $shippingFee, $foodDiscount + $shippingDiscount);
+            $couponIdForOrder = $lockedFood['coupon_id'] ?? ($lockedShip['coupon_id'] ?? null);
+
+            $payableBeforePoints = max(0, $subtotal + $shippingFee - $discount);
+            if ($pointsDiscount > $payableBeforePoints) {
+                $pointsDiscount = $payableBeforePoints;
             }
 
             $total = max(0, $payableBeforePoints - $pointsDiscount);
@@ -260,13 +297,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
 
-            if ($appliedVoucherId > 0) {
-                if ($voucherLockedFrom === 'vouchers') {
-                    if (!recordVoucherUsage($appliedVoucherId, $userId, $orderId, $orderCode, (float)$discount)) {
-                        throw new Exception('Không thể ghi nhận lượt sử dụng voucher.');
+            foreach ([$lockedFood, $lockedShip] as $lockedV) {
+                if ($lockedV && $lockedV['voucher_id'] > 0) {
+                    if ($lockedV['locked_from'] === 'vouchers') {
+                        if (!recordVoucherUsage($lockedV['voucher_id'], $userId, $orderId, $orderCode, (float)$lockedV['discount'])) {
+                            throw new Exception('Không thể ghi nhận lượt sử dụng voucher.');
+                        }
+                    } elseif ($lockedV['locked_from'] === 'coupons') {
+                        $db->prepare("UPDATE coupons SET usage_count = usage_count + 1 WHERE id = ?")->execute([$lockedV['voucher_id']]);
                     }
-                } elseif ($voucherLockedFrom === 'coupons') {
-                    $db->prepare("UPDATE coupons SET usage_count = usage_count + 1 WHERE id = ?")->execute([$appliedVoucherId]);
                 }
             }
 
@@ -372,7 +411,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 require_once ROOT_PATH . '/helpers/cart_storage.php';
                 saveUserCartToDB($userId, $_SESSION['cart'] ?? []);
             }
-            unset($_SESSION['applied_coupon']);
+            unset($_SESSION['applied_coupon'], $_SESSION['applied_freeship_coupon']);
 
             // Điều hướng
             if ($total > 0 && ($paymentMethodDb === 'banking' || $paymentMethodDb === 'momo')) {
@@ -386,10 +425,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $db->rollBack();
             if (empty($_SESSION['applied_coupon'])) {
                 $appliedCoupon = null;
-                $discount = 0;
-                $payableBeforePoints = max(0, $subtotal + $shippingFee);
-                $total = $payableBeforePoints;
+                $foodDiscount = 0.0;
             }
+            if (empty($_SESSION['applied_freeship_coupon'])) {
+                $appliedFreeship = null;
+                $shippingDiscount = 0.0;
+            }
+            $discount = min($subtotal + $shippingFee, $foodDiscount + $shippingDiscount);
+            $payableBeforePoints = max(0, $subtotal + $shippingFee - $discount);
+            $total = $payableBeforePoints;
             $error = 'Lỗi hệ thống khi đặt hàng: ' . $e->getMessage();
         }
     }
@@ -397,7 +441,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $pageTitle = 'Xác Nhận & Thanh Toán Đơn Hàng - FASTFOOD';
 $activeNav = 'cart';
-$extraCss  = ['css/pages.css', 'css/vouchers.css'];
+$vCssVer = @filemtime(__DIR__ . '/css/vouchers.css') ?: '20261201';
+$extraCss  = ['css/pages.css', 'css/vouchers.css?v=' . $vCssVer];
 
 require_once ROOT_PATH . '/includes/header.php';
 ?>
@@ -654,10 +699,17 @@ require_once ROOT_PATH . '/includes/header.php';
           <span style="font-weight:700;"><?= $shippingFee > 0 ? formatVND($shippingFee) : '<span style="color:var(--success);">Miễn phí</span>' ?></span>
         </div>
 
-        <?php if ($discount > 0): ?>
+        <?php if ($foodDiscount > 0): ?>
           <div class="summary-row" style="color:var(--success);">
             <span>Giảm giá khuyến mãi:</span>
-            <span style="font-weight:700;">-<?= formatVND($discount) ?></span>
+            <span style="font-weight:700;">-<?= formatVND($foodDiscount) ?></span>
+          </div>
+        <?php endif; ?>
+
+        <?php if ($shippingDiscount > 0): ?>
+          <div class="summary-row" style="color:#0284c7;">
+            <span>Giảm phí vận chuyển:</span>
+            <span style="font-weight:700;">-<?= formatVND($shippingDiscount) ?></span>
           </div>
         <?php endif; ?>
 
@@ -665,14 +717,14 @@ require_once ROOT_PATH . '/includes/header.php';
           <div id="checkout-voucher-box" class="summary-voucher-box is-applied">
             <div class="svb-applied-top">
               <span class="svb-code-pill"><?= escapeHtml($appliedCoupon['code']) ?></span>
-              <span class="svb-discount-pill">-<?= formatVND($discount) ?></span>
+              <span class="svb-discount-pill">-<?= formatVND($foodDiscount) ?></span>
             </div>
             <div class="svb-applied-title">
               <?= escapeHtml($appliedCoupon['title']) ?>
             </div>
             <div class="svb-applied-actions">
               <button type="button" class="svb-action-btn svb-action-change" onclick="openCheckoutVoucherPicker()">Đổi mã</button>
-              <button type="button" class="svb-action-btn svb-action-remove" onclick="removeCheckoutVoucher()">Gỡ bỏ</button>
+              <button type="button" class="svb-action-btn svb-action-remove" onclick="removeCheckoutVoucher('food')">Gỡ bỏ</button>
             </div>
           </div>
         <?php else: ?>
@@ -688,6 +740,52 @@ require_once ROOT_PATH . '/includes/header.php';
             </div>
           </div>
         <?php endif; ?>
+
+        <!-- Mã Freeship theo sản phẩm trong đơn (Dùng kèm mã giảm món) -->
+        <div id="checkout-freeship-box" class="svb-freeship-box <?= $appliedFreeship ? 'is-applied' : (!empty($freeshipSuggestions['already_free']) ? 'is-free-auto' : '') ?>">
+          <?php if ($appliedFreeship): ?>
+            <div class="svb-applied-top">
+              <span class="svb-code-pill is-ship"><?= escapeHtml($appliedFreeship['code']) ?></span>
+              <span class="svb-discount-pill">-<?= formatVND($shippingDiscount) ?> ship</span>
+            </div>
+            <div class="svb-applied-title">
+              <?= escapeHtml($appliedFreeship['title']) ?>
+            </div>
+            <div class="svb-freeship-actions">
+              <button type="button" class="svb-action-btn svb-action-change is-ship" onclick="openCheckoutVoucherPicker()">Đổi mã ship</button>
+              <button type="button" class="svb-action-btn svb-action-remove" onclick="removeCheckoutVoucher('freeship')">Gỡ bỏ</button>
+            </div>
+          <?php elseif (!empty($freeshipSuggestions['already_free'])): ?>
+            <?= ffIcon('truck', 15) ?>
+            <span><?= escapeHtml($freeshipSuggestions['context_label']) ?></span>
+          <?php elseif (!empty($freeshipSuggestions['vouchers'])): ?>
+            <div class="svb-header" style="margin-bottom:0.5rem;">
+              <span class="svb-freeship-label"><?= ffIcon('truck', 14) ?> <span><?= escapeHtml($freeshipSuggestions['context_label']) ?></span></span>
+              <button type="button" class="svb-freeship-picker-link" onclick="openCheckoutVoucherPicker()">Xem tất cả</button>
+            </div>
+            <div class="svb-fs-list">
+              <?php foreach ($freeshipSuggestions['vouchers'] as $fs): ?>
+                <div class="svb-fs-row">
+                  <div class="svb-fs-info">
+                    <div class="svb-fs-top">
+                      <span class="svb-fs-code"><?= escapeHtml($fs['code']) ?></span>
+                      <span class="svb-fs-save">-<?= formatVND($fs['estimated_saving']) ?> ship</span>
+                    </div>
+                    <span class="svb-fs-sub">
+                      <?= !empty($fs['is_eligible']) ? escapeHtml($fs['title']) : 'Thêm ' . formatVND($fs['missing_amount']) . ' để áp dụng' ?>
+                    </span>
+                  </div>
+                  <button type="button" class="svb-fs-btn" <?= empty($fs['is_eligible']) ? 'disabled' : 'onclick="applyCheckoutVoucherCode(\'' . escapeHtml($fs['code']) . '\')"' ?>>
+                    <?= !empty($fs['is_eligible']) ? 'Áp dụng' : 'Chưa đạt' ?>
+                  </button>
+                </div>
+              <?php endforeach; ?>
+            </div>
+          <?php else: ?>
+            <?= ffIcon('truck', 15) ?>
+            <span>Chưa có mã Freeship khả dụng.</span>
+          <?php endif; ?>
+        </div>
 
         <div id="points-discount-row" class="summary-row" style="color:#ea580c; display:none;">
           <span>Giảm giá từ điểm (<span id="points-used-text">0</span> điểm):</span>
@@ -853,21 +951,42 @@ function openCheckoutVoucherPicker() {
   }
 }
 
-async function removeCheckoutVoucher() {
-  if (typeof VoucherModal !== 'undefined') {
-    await VoucherModal.removeVoucher();
-  } else {
-    try {
-      const url = window.getApiUrl ? window.getApiUrl('api/vouchers.php') : 'api/vouchers.php';
-      await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'remove' })
-      });
+async function applyCheckoutVoucherCode(code) {
+  if (!code) return;
+  try {
+    const url = window.getApiUrl ? window.getApiUrl('api/vouchers.php') : 'api/vouchers.php';
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'apply', code: code, subtotal: <?= (float)$subtotal ?> })
+    });
+    const data = await res.json();
+    if (data && data.success) {
       window.location.reload();
-    } catch (err) {
-      console.error(err);
+    } else {
+      alert((data && data.message) || 'Không thể áp dụng mã Freeship này.');
     }
+  } catch (err) {
+    console.error(err);
+    alert('Lỗi kết nối khi áp dụng mã Freeship.');
+  }
+}
+
+async function removeCheckoutVoucher(slot = '') {
+  if (typeof VoucherModal !== 'undefined' && !slot) {
+    await VoucherModal.removeVoucher();
+    return;
+  }
+  try {
+    const url = window.getApiUrl ? window.getApiUrl('api/vouchers.php') : 'api/vouchers.php';
+    await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'remove', slot })
+    });
+    window.location.reload();
+  } catch (err) {
+    console.error(err);
   }
 }
 </script>

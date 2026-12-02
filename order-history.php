@@ -665,7 +665,7 @@ require_once ROOT_PATH . '/includes/header.php';
                     Thanh toán ngay
                   </a>
                 <?php endif; ?>
-                <?php if ($status === 'cancelled'): ?>
+                <?php if (in_array($status, ['cancelled', 'delivered', 'completed'], true)): ?>
                   <form method="POST" action="<?= getUrl('order-history.php') ?>" class="oh-reorder-form">
                     <input type="hidden" name="action_reorder" value="1">
                     <input type="hidden" name="order_code" value="<?= escapeHtml($ord['order_code']) ?>">
@@ -676,8 +676,9 @@ require_once ROOT_PATH . '/includes/header.php';
                     </button>
                   </form>
                 <?php endif; ?>
+                <?php $isFinishedOrder = in_array($status, ['cancelled', 'delivered', 'completed'], true); ?>
                 <a href="<?= getUrl('order-tracking.php?id=' . urlencode($ord['order_code'])) ?>" class="oh-track-btn">
-                  <span>Theo dõi tiến độ</span>
+                  <span class="oh-track-btn-label"><?= $isFinishedOrder ? 'Xem đơn hàng' : 'Theo dõi tiến độ' ?></span>
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
                 </a>
               </div>
@@ -737,8 +738,13 @@ require_once ROOT_PATH . '/includes/header.php';
         }
         const actionsWrap = card.querySelector('.oh-actions');
         if (actionsWrap) {
+          const canReorder = rawStatus === 'cancelled' || rawStatus === 'delivered' || rawStatus === 'completed';
+          const trackLabel = actionsWrap.querySelector('.oh-track-btn-label');
+          if (trackLabel) {
+            trackLabel.textContent = canReorder ? 'Xem đơn hàng' : 'Theo dõi tiến độ';
+          }
           const existingReorder = actionsWrap.querySelector('.oh-reorder-form');
-          if (rawStatus === 'cancelled' && !existingReorder) {
+          if (canReorder && !existingReorder) {
             const form = document.createElement('form');
             form.method = 'POST';
             form.action = <?= json_encode(getUrl('order-history.php')) ?>;
@@ -754,7 +760,7 @@ require_once ROOT_PATH . '/includes/header.php';
             `;
             form.querySelector('input[name="order_code"]').value = code;
             actionsWrap.prepend(form);
-          } else if (rawStatus !== 'cancelled' && existingReorder) {
+          } else if (!canReorder && existingReorder) {
             existingReorder.remove();
           }
         }

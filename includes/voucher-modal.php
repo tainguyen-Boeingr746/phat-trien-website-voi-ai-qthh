@@ -870,7 +870,7 @@ window.VoucherModal = (function() {
       let actionBtn = '';
       if (isApplied) {
         actionBtn = `
-          <button type="button" class="btn-picker-applied" onclick="VoucherModal.removeVoucher()" title="Đang áp dụng voucher này. Bấm để hủy dùng">
+          <button type="button" class="btn-picker-applied" onclick="VoucherModal.removeVoucher('${escapeHtml(v.code)}')" title="Đang áp dụng voucher này. Bấm để hủy dùng">
             ✓ Đang dùng
           </button>
         `;
@@ -1000,13 +1000,13 @@ window.VoucherModal = (function() {
     await applyVoucher(code);
   }
 
-  async function removeVoucher() {
+  async function removeVoucher(code = '') {
     try {
       const url = window.getApiUrl ? window.getApiUrl('api/vouchers.php') : 'api/vouchers.php';
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'remove' })
+        body: JSON.stringify({ action: 'remove', code: code || '' })
       });
       const data = await res.json();
 

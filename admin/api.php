@@ -148,8 +148,63 @@ switch ($action) {
             }
         }
 
+        $normalizeProductImg = static function (string $rawUrl): string {
+            $u = trim($rawUrl);
+            if ($u === '') return '';
+            $basePrefix = rtrim((string)BASE_URL, '/') . '/';
+            if ($basePrefix !== '/' && stripos($u, $basePrefix) === 0) {
+                $rel = '/' . ltrim(substr($u, strlen($basePrefix)), '/');
+                if (strpos($rel, '/assets/') === 0 || strpos($rel, '/uploads/') === 0) {
+                    return $rel;
+                }
+            }
+            if (preg_match('#^https?://(?:127\.0\.0\.1|localhost)(?::\d+)?(?:/phat-trien-website-voi-ai-qthh)?(/(?:assets|uploads)/.+)$#i', $u, $m)) {
+                return $m[1];
+            }
+            return $u;
+        };
+
+        $imageUrl = $normalizeProductImg($imageUrl);
+        $galleryRaw = $body['gallery'] ?? $body['images'] ?? [];
+        $galleryList = [];
+        $seenGallery = [];
+        if ($imageUrl !== '') {
+            $galleryList[] = $imageUrl;
+            $seenGallery[$imageUrl] = true;
+        }
+        if (is_array($galleryRaw)) {
+            foreach ($galleryRaw as $gUrl) {
+                if (!is_string($gUrl)) continue;
+                $cleanG = $normalizeProductImg($gUrl);
+                if ($cleanG !== '' && !isset($seenGallery[$cleanG])) {
+                    $galleryList[] = $cleanG;
+                    $seenGallery[$cleanG] = true;
+                }
+            }
+        }
+        $hasGalleryPayload = array_key_exists('gallery', $body) || array_key_exists('images', $body);
+
         $slug = strtolower(trim(preg_replace('/[^A-Za-z0-9-]+/', '-', $name), '-'));
         if (!$slug) $slug = 'mon-' . time();
+
+        $syncGallery = static function (PDO $pdo, int $productId, array $urls, bool $replaceAll) {
+            if ($productId <= 0 || empty($urls)) return;
+            if ($replaceAll) {
+                $pdo->prepare("DELETE FROM product_images WHERE product_id = ?")->execute([$productId]);
+                $ins = $pdo->prepare("INSERT INTO product_images (product_id, image_url, is_primary, display_order) VALUES (?, ?, ?, ?)");
+                foreach ($urls as $idx => $u) {
+                    $ins->execute([$productId, $u, $idx === 0 ? 1 : 0, $idx + 1]);
+                }
+            } else {
+                $primary = $urls[0];
+                $hasPi = $pdo->query("SELECT id FROM product_images WHERE product_id = $productId AND is_primary = 1 LIMIT 1")->fetchColumn();
+                if ($hasPi) {
+                    $pdo->prepare("UPDATE product_images SET image_url = ? WHERE product_id = ? AND is_primary = 1")->execute([$primary, $productId]);
+                } else {
+                    $pdo->prepare("INSERT INTO product_images (product_id, image_url, is_primary, display_order) VALUES (?, ?, 1, 1)")->execute([$productId, $primary]);
+                }
+            }
+        };
 
         if ($id > 0) {
             if ($optionsJson !== null) {
@@ -159,23 +214,14 @@ switch ($action) {
                 $stmt = $db->prepare("UPDATE products SET name = ?, base_price = ?, discount_price = ?, category_id = ?, image_url = ?, is_available = ?, updated_at = NOW() WHERE id = ?");
                 $stmt->execute([$name, $basePrice, $discountPrice, $categoryId, $imageUrl, $isAvailable, $id]);
             }
-            if (!empty($imageUrl)) {
-                $hasPi = $db->query("SELECT id FROM product_images WHERE product_id = $id AND is_primary = 1 LIMIT 1")->fetchColumn();
-                if ($hasPi) {
-                    $db->prepare("UPDATE product_images SET image_url = ? WHERE product_id = ? AND is_primary = 1")->execute([$imageUrl, $id]);
-                } else {
-                    $db->prepare("INSERT INTO product_images (product_id, image_url, is_primary) VALUES (?, ?, 1)")->execute([$id, $imageUrl]);
-                }
-            }
-            jsonSuccess('Cập nhật món ăn và biến thể tùy chọn thành công!');
+            $syncGallery($db, $id, $galleryList, $hasGalleryPayload);
+            jsonSuccess('Cập nhật món ăn và biến thể tùy chọn thành công!', ['id' => $id, 'gallery' => $galleryList]);
         } else {
             $stmt = $db->prepare("INSERT INTO products (name, slug, restaurant_id, category_id, base_price, discount_price, image_url, is_available, options, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())");
             $stmt->execute([$name, $slug, $restaurantId, $categoryId, $basePrice, $discountPrice, $imageUrl, $isAvailable, $optionsJson]);
             $newId = (int)$db->lastInsertId();
-            if ($newId > 0 && !empty($imageUrl)) {
-                $db->prepare("INSERT INTO product_images (product_id, image_url, is_primary) VALUES (?, ?, 1)")->execute([$newId, $imageUrl]);
-            }
-            jsonSuccess('Thêm món ăn mới kèm biến thể thành công!');
+            $syncGallery($db, $newId, $galleryList, true);
+            jsonSuccess('Thêm món ăn mới kèm biến thể thành công!', ['id' => $newId, 'gallery' => $galleryList]);
         }
         break;
 
@@ -239,16 +285,21 @@ switch ($action) {
             jsonError('Định dạng ảnh không được hỗ trợ. Vui lòng chọn JPG, PNG hoặc WebP.');
         }
         $newFilename = 'prod_' . time() . '_' . rand(1000, 9999) . '.' . $ext;
-        $targetDir = ROOT_PATH . '/frontend/assets/uploads';
+        $targetDir = ROOT_PATH . '/uploads/products';
         if (!is_dir($targetDir)) {
-            mkdir($targetDir, 0777, true);
+            mkdir($targetDir, 0755, true);
+        }
+        $htaccessPath = $targetDir . '/.htaccess';
+        if (!file_exists($htaccessPath)) {
+            @file_put_contents($htaccessPath, "<FilesMatch \"(?i)\\.(php|phtml|php3|php4|php5|php7|php8|phar|inc|pl|py|cgi|sh|bash|exe|bat|cmd)$\">\n    Order Deny,Allow\n    Deny from all\n</FilesMatch>\nOptions -Indexes\n");
         }
         $destPath = $targetDir . '/' . $newFilename;
         if (!move_uploaded_file($file['tmp_name'], $destPath)) {
             jsonError('Không thể lưu tệp ảnh.');
         }
-        $url = getAssetUrl('uploads/' . $newFilename);
-        jsonSuccess('Tải ảnh thành công!', ['url' => $url]);
+        $relativeUrl = '/uploads/products/' . $newFilename;
+        $url = getAssetUrl('uploads/products/' . $newFilename);
+        jsonSuccess('Tải ảnh thành công!', ['url' => $url, 'relative_url' => $relativeUrl]);
         break;
 
     case 'get_banners':

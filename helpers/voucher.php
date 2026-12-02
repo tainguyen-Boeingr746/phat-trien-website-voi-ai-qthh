@@ -1250,3 +1250,233 @@ function saveAdminVoucher(array $data, ?int $voucherId = null): array {
         return ['success' => true, 'message' => "Tạo mới voucher {$code} thành công!", 'voucher_id' => $newId];
     }
 }
+
+/**
+ * 13. Gợi ý các voucher mệnh giá thấp, % theo mức giá sản phẩm (3K / 5K / 10K)
+ *     và mã Freeship phù hợp với từng món ăn cụ thể.
+ */
+function getRecommendedVouchersForProduct(array $product, ?int $userId = null, ?PDO $db = null): array {
+    $db = $db ?: getDB();
+    $basePrice = (float)($product['base_price'] ?? ($product['price'] ?? 0));
+    $discPrice = !empty($product['discount_price']) ? (float)$product['discount_price'] : 0.0;
+    $price = ($discPrice > 0 && $discPrice < $basePrice) ? $discPrice : $basePrice;
+
+    $pid = (int)($product['id'] ?? 0);
+    $catId = (int)($product['category_id'] ?? 0);
+    $pName = trim((string)($product['name'] ?? ''));
+
+    if ($price < 35000) {
+        $tierKey = 'low';
+        $tierLabel = 'Mức giá nhẹ (< 35K) • Ưu đãi đến 3K';
+        $targetCap = 3000.0;
+    } elseif ($price < 70000) {
+        $tierKey = 'mid';
+        $tierLabel = 'Mức giá vừa (35K–69K) • Ưu đãi đến 5K';
+        $targetCap = 5000.0;
+    } else {
+        $tierKey = 'high';
+        $tierLabel = 'Mức cao cấp (≥ 70K) • Ưu đãi đến 10K';
+        $targetCap = 10000.0;
+    }
+
+    $virtualCart = [[
+        'product_id'  => $pid,
+        'category_id' => $catId,
+        'name'        => $pName,
+        'price'       => $price,
+        'qty'         => 1,
+    ]];
+    $shippingFee = ($price > 0 && $price < 100000) ? 18000.0 : 0.0;
+
+    $publicVouchers = getAllPublicVouchers($userId);
+    $discountList = [];
+    $freeshipList = [];
+
+    foreach ($publicVouchers as $v) {
+        if (empty($v['is_available']) || empty($v['tier_eligible']) || !empty($v['is_used'])) {
+            continue;
+        }
+        $vType = strtolower(trim((string)($v['voucher_type'] ?? 'percentage')));
+        $eval = validateAndCalculateVoucher($v, $price, $userId, $shippingFee, $virtualCart);
+
+        if ($vType === 'free_shipping') {
+            if (!empty($eval['valid']) && $shippingFee > 0) {
+                $v['estimated_saving'] = (float)$eval['discount_amount'];
+                $v['is_instant_eligible'] = true;
+                $freeshipList[] = $v;
+            }
+            continue;
+        }
+
+        // Bỏ qua nếu sai danh mục/từ khóa món
+        if (!empty($eval['scope_mismatch'])) {
+            continue;
+        }
+
+        $minOrder = (float)($v['min_order_value'] ?? 0);
+        if (!empty($eval['valid'])) {
+            $saving = (float)$eval['discount_amount'];
+            $v['estimated_saving'] = $saving;
+            $v['is_instant_eligible'] = true;
+            $v['need_more_amount'] = 0.0;
+
+            // Điểm ưu tiên: khớp danh mục cụ thể + có mức giảm sát nhóm 3K/5K/10K + ưu đãi %
+            $score = $saving;
+            if (($v['applicable_scope'] ?? 'all') === 'specific') {
+                $score += 6000;
+            }
+            if ($vType === 'percentage') {
+                $score += 2000;
+            }
+            if ($saving <= $targetCap && $minOrder <= max(15000, $price)) {
+                $score += 4000;
+            }
+            $v['_rec_score'] = $score;
+            $discountList[] = $v;
+        } elseif ($price > 0 && $price < 15000 && $minOrder <= 15000) {
+            // Món giá rất nhỏ (8K–14K): vẫn gợi ý mã 3K / 10% kèm ghi chú đơn từ 15K
+            $rawDisc = $vType === 'percentage'
+                ? min((float)($v['max_discount_amount'] ?: 3000), (15000 * (float)$v['discount_value']) / 100.0)
+                : (float)$v['discount_value'];
+            $v['estimated_saving'] = $rawDisc;
+            $v['is_instant_eligible'] = false;
+            $v['need_more_amount'] = max(0.0, $minOrder - $price);
+            $v['_rec_score'] = $rawDisc;
+            $discountList[] = $v;
+        }
+    }
+
+    usort($discountList, static function (array $a, array $b): int {
+        return ($b['_rec_score'] ?? 0) <=> ($a['_rec_score'] ?? 0);
+    });
+    usort($freeshipList, static function (array $a, array $b): int {
+        $saveCmp = ($b['estimated_saving'] ?? 0) <=> ($a['estimated_saving'] ?? 0);
+        if ($saveCmp !== 0) {
+            return $saveCmp;
+        }
+        return ((float)($a['min_order_value'] ?? 0)) <=> ((float)($b['min_order_value'] ?? 0));
+    });
+
+    return [
+        'tier_key'          => $tierKey,
+        'tier_label'        => $tierLabel,
+        'price'             => $price,
+        'shipping_fee'      => $shippingFee,
+        'discount_vouchers' => array_slice($discountList, 0, 3),
+        'freeship_vouchers' => array_slice($freeshipList, 0, 2),
+    ];
+}
+
+/**
+ * 14. Gợi ý các mã Freeship phù hợp dựa vào các sản phẩm và giá trị đang chọn trong giỏ hàng.
+ */
+function getCartFreeshipRecommendations(array $cartItems, float $subtotal, float $shippingFee, ?int $userId = null, ?PDO $db = null): array {
+    $db = $db ?: getDB();
+    if ($subtotal <= 0 || empty($cartItems)) {
+        return [
+            'shipping_fee'  => 0.0,
+            'already_free'  => false,
+            'context_label' => '',
+            'vouchers'      => [],
+        ];
+    }
+
+    if ($shippingFee <= 0) {
+        return [
+            'shipping_fee'  => 0.0,
+            'already_free'  => true,
+            'context_label' => 'Đơn từ 100.000đ đã được Miễn phí vận chuyển tự động',
+            'vouchers'      => [],
+        ];
+    }
+
+    // Tạo nhãn ngữ cảnh dựa theo sản phẩm trong giỏ
+    $names = [];
+    foreach ($cartItems as $it) {
+        if (!is_array($it)) continue;
+        $n = trim((string)($it['name'] ?? ''));
+        if ($n !== '' && !in_array($n, $names, true)) {
+            $names[] = $n;
+        }
+    }
+    if (count($names) === 1) {
+        $shortName = mb_strlen($names[0], 'UTF-8') > 34 ? (mb_substr($names[0], 0, 34, 'UTF-8') . '…') : $names[0];
+        $contextLabel = 'Freeship gợi ý cho ' . $shortName;
+    } else {
+        $contextLabel = 'Freeship gợi ý cho ' . count($cartItems) . ' sản phẩm (' . number_format($subtotal, 0, ',', '.') . 'đ)';
+    }
+
+    $candidates = [];
+    $seenIds = [];
+    if ($userId && $userId > 0) {
+        foreach (getUserWalletVouchers($userId, 'free_shipping') as $wv) {
+            $candidates[] = $wv;
+            $seenIds[(int)$wv['id']] = true;
+        }
+    }
+    foreach (getAllPublicVouchers($userId, 'free_shipping') as $pv) {
+        if (!isset($seenIds[(int)$pv['id']])) {
+            $candidates[] = $pv;
+            $seenIds[(int)$pv['id']] = true;
+        }
+    }
+
+    $eligible = [];
+    $nearEligible = [];
+    foreach ($candidates as $cv) {
+        if (isset($cv['is_available']) && empty($cv['is_available'])) continue;
+        if (isset($cv['tier_eligible']) && empty($cv['tier_eligible'])) continue;
+        if (!empty($cv['is_used'])) continue;
+
+        $eval = validateAndCalculateVoucher($cv, $subtotal, $userId, $shippingFee, $cartItems);
+        $minOrder = (float)($cv['min_order_value'] ?? 0);
+        if (!empty($eval['valid'])) {
+            $saving = (float)$eval['discount_amount'];
+            $eligible[] = [
+                'id'               => (int)$cv['id'],
+                'code'             => (string)$cv['code'],
+                'title'            => (string)$cv['title'],
+                'discount_value'   => (float)$cv['discount_value'],
+                'min_order_value'  => $minOrder,
+                'estimated_saving' => $saving,
+                'is_eligible'      => true,
+                'missing_amount'   => 0.0,
+                'reason'           => '',
+            ];
+        } elseif (!empty($eval['missing_amount'])) {
+            $maxShip = (float)($cv['discount_value'] ?? 0);
+            $nearEligible[] = [
+                'id'               => (int)$cv['id'],
+                'code'             => (string)$cv['code'],
+                'title'            => (string)$cv['title'],
+                'discount_value'   => $maxShip,
+                'min_order_value'  => $minOrder,
+                'estimated_saving' => min($shippingFee, $maxShip > 0 ? $maxShip : $shippingFee),
+                'is_eligible'      => false,
+                'missing_amount'   => (float)$eval['missing_amount'],
+                'reason'           => (string)($eval['reason'] ?? ''),
+            ];
+        }
+    }
+
+    usort($eligible, static function (array $a, array $b): int {
+        $saveCmp = $b['estimated_saving'] <=> $a['estimated_saving'];
+        if ($saveCmp !== 0) return $saveCmp;
+        return $a['min_order_value'] <=> $b['min_order_value'];
+    });
+    usort($nearEligible, static function (array $a, array $b): int {
+        return $a['missing_amount'] <=> $b['missing_amount'];
+    });
+
+    $picked = array_slice($eligible, 0, 3);
+    if (count($picked) < 2 && !empty($nearEligible)) {
+        $picked = array_merge($picked, array_slice($nearEligible, 0, 2 - count($picked)));
+    }
+
+    return [
+        'shipping_fee'  => $shippingFee,
+        'already_free'  => false,
+        'context_label' => $contextLabel,
+        'vouchers'      => $picked,
+    ];
+}

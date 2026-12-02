@@ -5,6 +5,7 @@
  */
 require_once __DIR__ . '/config/config.php';
 require_once ROOT_PATH . '/helpers/reviews.php';
+require_once ROOT_PATH . '/helpers/voucher.php';
 
 $db = getDB();
 ensureProductReviewsSchema($db);
@@ -258,11 +259,526 @@ if (!empty($currentUser['id'])) {
     $purchaseInfo = hasUserPurchasedProduct($db, $uid, $productIdInt);
 }
 
+$productVoucherRec = getRecommendedVouchersForProduct(
+    $product,
+    !empty($currentUser['id']) ? (int)$currentUser['id'] : null,
+    $db
+);
+$galleryImages = getProductGalleryImages($db, $productIdInt, $product['image_url'] ?? '');
+
 require_once ROOT_PATH . '/includes/header.php';
 ?>
 
 <!-- Scoped Styles for Food Variants -->
 <style>
+/* --- Sắp xếp bố cục 2 cột gọn gàng, cân đối --- */
+.food-detail-grid {
+  align-items: start;
+  gap: 2.25rem;
+  padding: 2rem;
+}
+.fd-left-col {
+  display: flex;
+  flex-direction: column;
+  gap: 1.05rem;
+  position: sticky;
+  top: 86px;
+}
+.fd-right-col {
+  min-width: 0;
+}
+.fd-meta-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.75rem;
+  margin-bottom: 0.55rem;
+}
+.fd-meta-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+@media (max-width: 960px) {
+  .food-detail-grid {
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+    padding: 1.35rem;
+  }
+  .fd-left-col {
+    position: static;
+  }
+}
+
+.fd-gallery-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+.fd-gallery-wrap .food-gallery-main {
+  position: relative;
+  height: 350px;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid #f1f5f9;
+  box-shadow: 0 10px 26px -14px rgba(15, 23, 42, 0.2);
+  cursor: zoom-in;
+}
+.fd-gallery-wrap .food-gallery-img {
+  transition: opacity 0.22s ease, transform 0.38s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.fd-gallery-wrap .food-gallery-main:hover .food-gallery-img {
+  transform: scale(1.03);
+}
+.fd-gallery-nav-btn {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  background: rgba(15, 23, 42, 0.58);
+  backdrop-filter: blur(6px);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 2;
+  transition: all 0.18s ease;
+}
+.fd-gallery-nav-btn:hover {
+  background: #ea580c;
+  border-color: #ea580c;
+  transform: translateY(-50%) scale(1.08);
+}
+.fd-gallery-nav-btn.prev { left: 12px; }
+.fd-gallery-nav-btn.next { right: 12px; }
+.fd-gallery-counter {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  padding: 0.26rem 0.65rem;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.68);
+  backdrop-filter: blur(6px);
+  color: #ffffff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  z-index: 2;
+}
+.fd-gallery-thumbs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: 0.6rem;
+}
+.fd-gallery-thumb {
+  position: relative;
+  height: 68px;
+  padding: 0;
+  border-radius: 12px;
+  border: 2px solid #e2e8f0;
+  background: #f8fafc;
+  overflow: hidden;
+  cursor: pointer;
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+.fd-gallery-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.25s ease;
+}
+.fd-gallery-thumb:hover {
+  transform: translateY(-2px);
+  border-color: #fb923c;
+}
+.fd-gallery-thumb:hover img {
+  transform: scale(1.06);
+}
+.fd-gallery-thumb.active {
+  border-color: #ea580c;
+  box-shadow: 0 6px 14px -6px rgba(234, 88, 12, 0.45);
+}
+.fd-gallery-thumb.active::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.7);
+  pointer-events: none;
+}
+.fd-gallery-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  background: rgba(15, 23, 42, 0.86);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+}
+.fd-gallery-lightbox[hidden] {
+  display: none !important;
+}
+.fd-gallery-lightbox-inner {
+  position: relative;
+  max-width: min(92vw, 820px);
+  max-height: 86vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.fd-gallery-lightbox-inner img {
+  max-width: 100%;
+  max-height: 84vh;
+  border-radius: 16px;
+  box-shadow: 0 25px 60px rgba(0, 0, 0, 0.5);
+  object-fit: contain;
+}
+.fd-gallery-lb-close {
+  position: absolute;
+  top: -14px;
+  right: -14px;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: none;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 1.1rem;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28);
+}
+.fd-gallery-lb-close:hover {
+  background: #fee2e2;
+  color: #dc2626;
+}
+.fd-voucher-rec-box {
+  background: linear-gradient(145deg, #fff9f2 0%, #ffffff 60%, #fff5eb 100%);
+  border: 1px solid #fed7aa;
+  border-radius: 14px;
+  padding: 0.85rem 0.95rem;
+  margin-bottom: 0;
+  box-shadow: 0 8px 22px -12px rgba(234, 88, 12, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+.fd-voucher-rec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.65rem;
+  padding-bottom: 0.55rem;
+  border-bottom: 1px dashed rgba(251, 146, 60, 0.35);
+}
+.fd-voucher-rec-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: #9a3412;
+}
+.fd-voucher-rec-icon-pill {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #f97316, #ea580c);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 10px -2px rgba(234, 88, 12, 0.38);
+  flex-shrink: 0;
+}
+.fd-voucher-rec-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.28rem 0.72rem;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1px solid #fed7aa;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #ea580c;
+  text-decoration: none;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.fd-voucher-rec-all:hover {
+  background: #ea580c;
+  border-color: #ea580c;
+  color: #ffffff;
+  transform: translateX(2px);
+  box-shadow: 0 4px 12px -2px rgba(234, 88, 12, 0.35);
+}
+.fd-voucher-rec-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+.fd-voucher-rec-row {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 0.75rem;
+  background: #ffffff;
+  border: 1.5px solid #ffedd5;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+              border-color 0.22s ease,
+              background 0.22s ease,
+              box-shadow 0.22s ease;
+}
+.fd-voucher-rec-row:hover {
+  transform: translateY(-2px);
+  border-color: #fb923c;
+  background: linear-gradient(135deg, #fffdf9 0%, #fff7ed 100%);
+  box-shadow: 0 8px 20px -8px rgba(234, 88, 12, 0.26);
+}
+.fd-voucher-rec-row.is-ship-row {
+  border-color: #e0f2fe;
+}
+.fd-voucher-rec-row.is-ship-row:hover {
+  border-color: #38bdf8;
+  background: linear-gradient(135deg, #fbfdff 0%, #f0f9ff 100%);
+  box-shadow: 0 8px 20px -8px rgba(2, 132, 199, 0.22);
+}
+.fd-voucher-rec-row.is-saved {
+  border-color: #86efac;
+  background: linear-gradient(135deg, #f0fdf4 0%, #ffffff 100%);
+  box-shadow: 0 4px 14px -6px rgba(22, 163, 74, 0.22);
+}
+.fd-voucher-rec-row.is-saved:hover {
+  border-color: #4ade80;
+  background: linear-gradient(135deg, #ecfdf5 0%, #f0fdf4 100%);
+}
+.fd-voucher-rec-row.is-just-claimed {
+  animation: fdVoucherClaimPop 0.42s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes fdVoucherClaimPop {
+  0%   { transform: scale(0.98); }
+  45%  { transform: scale(1.018); }
+  100% { transform: scale(1); }
+}
+.fd-voucher-rec-left {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+  flex: 1;
+}
+.fd-voucher-chip-tag {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 86px;
+  padding: 0.45rem 0.5rem;
+  font-size: 0.71rem;
+  font-weight: 900;
+  letter-spacing: -0.2px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%);
+  color: #ea580c;
+  border-right: 1.5px dashed #fdba74;
+  transition: background 0.22s ease, color 0.22s ease, border-color 0.22s ease;
+}
+.fd-voucher-chip-tag::before,
+.fd-voucher-chip-tag::after {
+  content: "";
+  position: absolute;
+  right: -6px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #fff9f2;
+  border: 1.5px solid #ffedd5;
+  transition: border-color 0.22s ease;
+}
+.fd-voucher-chip-tag::before { top: -6px; }
+.fd-voucher-chip-tag::after { bottom: -6px; }
+.fd-voucher-rec-row:hover .fd-voucher-chip-tag {
+  background: linear-gradient(135deg, #ffedd5 0%, #fed7aa 100%);
+  color: #c2410c;
+  border-right-color: #fb923c;
+}
+.fd-voucher-rec-row:hover .fd-voucher-chip-tag::before,
+.fd-voucher-rec-row:hover .fd-voucher-chip-tag::after {
+  border-color: #fb923c;
+}
+.fd-voucher-chip-tag.is-ship {
+  background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+  color: #0284c7;
+  border-right-color: #7dd3fc;
+}
+.fd-voucher-rec-row.is-ship-row:hover .fd-voucher-chip-tag.is-ship {
+  background: linear-gradient(135deg, #e0f2fe 0%, #bae6fd 100%);
+  color: #0369a1;
+  border-right-color: #38bdf8;
+}
+.fd-voucher-rec-row.is-ship-row:hover .fd-voucher-chip-tag.is-ship::before,
+.fd-voucher-rec-row.is-ship-row:hover .fd-voucher-chip-tag.is-ship::after {
+  border-color: #38bdf8;
+}
+.fd-voucher-rec-row.is-saved .fd-voucher-chip-tag {
+  background: linear-gradient(135deg, #dcfce7 0%, #bbf7d0 100%);
+  color: #15803d;
+  border-right-color: #86efac;
+}
+.fd-voucher-rec-row.is-saved .fd-voucher-chip-tag::before,
+.fd-voucher-rec-row.is-saved .fd-voucher-chip-tag::after {
+  border-color: #86efac;
+}
+.fd-voucher-rec-desc {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0.52rem 0.25rem 0.52rem 0.85rem;
+  min-width: 0;
+  gap: 0.14rem;
+}
+.fd-voucher-rec-top {
+  display: flex;
+  align-items: center;
+  gap: 0.42rem;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.fd-voucher-code-pill {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.7rem;
+  font-weight: 800;
+  padding: 0.12rem 0.42rem;
+  border-radius: 5px;
+  background: #fff7ed;
+  color: #c2410c;
+  border: 1px solid #fed7aa;
+  letter-spacing: 0.3px;
+  flex-shrink: 0;
+  transition: all 0.2s ease;
+}
+.fd-voucher-rec-row.is-ship-row .fd-voucher-code-pill {
+  background: #f0f9ff;
+  color: #0369a1;
+  border-color: #bae6fd;
+}
+.fd-voucher-rec-row.is-saved .fd-voucher-code-pill {
+  background: #ecfdf5;
+  color: #15803d;
+  border-color: #a7f3d0;
+}
+.fd-voucher-rec-desc strong {
+  font-size: 0.81rem;
+  font-weight: 800;
+  color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fd-voucher-rec-desc small {
+  font-size: 0.72rem;
+  color: #64748b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fd-voucher-rec-action {
+  display: flex;
+  align-items: center;
+  padding: 0.5rem 0.75rem 0.5rem 0;
+  flex-shrink: 0;
+}
+.fd-voucher-claim-btn {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.4rem 0.85rem;
+  border-radius: 999px;
+  border: none;
+  background: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
+  color: #ffffff;
+  font-size: 0.75rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  text-decoration: none;
+  box-shadow: 0 4px 12px -3px rgba(234, 88, 12, 0.45);
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+              background 0.22s ease,
+              box-shadow 0.22s ease,
+              color 0.22s ease;
+}
+.fd-voucher-claim-btn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 25%, rgba(255, 255, 255, 0.42) 50%, transparent 75%);
+  transform: translateX(-120%);
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.fd-voucher-claim-btn:hover:not(:disabled)::after {
+  transform: translateX(120%);
+}
+.fd-voucher-claim-btn:hover:not(:disabled) {
+  background: linear-gradient(135deg, #ea580c 0%, #c2410c 100%);
+  color: #ffffff;
+  transform: translateY(-1px) scale(1.04);
+  box-shadow: 0 7px 16px -3px rgba(194, 65, 12, 0.55);
+}
+.fd-voucher-claim-btn:active:not(:disabled) {
+  transform: translateY(0) scale(0.98);
+}
+.fd-voucher-claim-btn.is-ship-btn {
+  background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%);
+  box-shadow: 0 4px 12px -3px rgba(2, 132, 199, 0.42);
+}
+.fd-voucher-claim-btn.is-ship-btn:hover:not(:disabled) {
+  background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+  box-shadow: 0 7px 16px -3px rgba(3, 105, 161, 0.52);
+}
+.fd-voucher-claim-btn.is-saved,
+.fd-voucher-claim-btn:disabled {
+  background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
+  border: 1px solid #86efac;
+  color: #15803d;
+  box-shadow: none;
+  cursor: default;
+  transform: none;
+}
+.fd-voucher-claim-btn.is-saved::after {
+  display: none;
+}
+@media (max-width: 520px) {
+  .fd-voucher-chip-tag {
+    min-width: 78px;
+    padding: 0.45rem 0.45rem;
+    font-size: 0.68rem;
+  }
+  .fd-voucher-rec-desc {
+    padding-left: 0.65rem;
+  }
+  .fd-voucher-claim-btn {
+    padding: 0.35rem 0.68rem;
+    font-size: 0.72rem;
+  }
+}
 .fd-variant-card {
   background: #ffffff;
   border: 1px solid #e2e8f0;
@@ -1001,43 +1517,139 @@ require_once ROOT_PATH . '/includes/header.php';
 <main class="container">
   <div id="food-detail-container" style="margin-top: 2rem;">
     <div class="food-detail-grid">
-      <!-- Ảnh món ăn -->
-      <div class="food-gallery-main">
-        <img src="<?= escapeHtml(getFoodImageUrl($product['image_url'] ?? '')) ?>" 
-             alt="<?= escapeHtml($product['name']) ?>" class="food-gallery-img"
-             referrerpolicy="no-referrer"
-             onerror="this.onerror=null; this.src='<?= BASE_URL ?>/assets/images/foods/banh-mi-chao.jpg';">
+      <!-- CỘT TRÁI: Bộ sưu tập ảnh & Voucher gợi ý theo mức giá -->
+      <div class="fd-left-col">
+        <div class="fd-gallery-wrap">
+          <div class="food-gallery-main" onclick="fdOpenGalleryLightbox()">
+            <img id="fd-gallery-main-img"
+                 src="<?= escapeHtml($galleryImages[0]['url'] ?? getFoodImageUrl($product['image_url'] ?? '')) ?>"
+                 alt="<?= escapeHtml($product['name']) ?>" class="food-gallery-img"
+                 referrerpolicy="no-referrer"
+                 onerror="this.onerror=null; this.src='<?= BASE_URL ?>/assets/images/foods/banh-mi-chao.jpg';">
+            <?php if (count($galleryImages) > 1): ?>
+              <button type="button" class="fd-gallery-nav-btn prev" onclick="event.stopPropagation(); fdStepGallery(-1);" aria-label="Ảnh trước">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+              </button>
+              <button type="button" class="fd-gallery-nav-btn next" onclick="event.stopPropagation(); fdStepGallery(1);" aria-label="Ảnh tiếp theo">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+              </button>
+              <span class="fd-gallery-counter" id="fd-gallery-counter">1 / <?= count($galleryImages) ?></span>
+            <?php endif; ?>
+          </div>
+
+          <?php if (count($galleryImages) > 1): ?>
+            <div class="fd-gallery-thumbs" id="fd-gallery-thumbs">
+              <?php foreach ($galleryImages as $gIdx => $gItem): ?>
+                <button type="button"
+                        class="fd-gallery-thumb <?= $gIdx === 0 ? 'active' : '' ?>"
+                        onclick="fdSelectGalleryImage(<?= (int)$gIdx ?>)"
+                        aria-label="Xem ảnh <?= (int)$gIdx + 1 ?>">
+                  <img src="<?= escapeHtml($gItem['url']) ?>"
+                       alt="<?= escapeHtml($product['name']) ?> - ảnh <?= (int)$gIdx + 1 ?>"
+                       loading="lazy"
+                       referrerpolicy="no-referrer"
+                       onerror="this.onerror=null; this.src='<?= BASE_URL ?>/assets/images/foods/banh-mi-chao.jpg';">
+                </button>
+              <?php endforeach; ?>
+            </div>
+          <?php endif; ?>
+        </div>
+
+        <?php
+          $recDiscounts = array_slice($productVoucherRec['discount_vouchers'] ?? [], 0, 2);
+          $recShips = array_slice($productVoucherRec['freeship_vouchers'] ?? [], 0, 2);
+          $allRecVouchers = array_merge($recDiscounts, $recShips);
+        ?>
+        <?php if (!empty($allRecVouchers)): ?>
+          <div class="fd-voucher-rec-box">
+            <div class="fd-voucher-rec-head">
+              <span class="fd-voucher-rec-title">
+                <span class="fd-voucher-rec-icon-pill"><?= ffIcon('ticket', 14) ?></span>
+                <span><?= escapeHtml($productVoucherRec['tier_label'] ?? 'Voucher gợi ý cho món này') ?></span>
+              </span>
+              <a href="<?= getUrl('vouchers.php') ?>" class="fd-voucher-rec-all">
+                <span>Kho Voucher</span>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+              </a>
+            </div>
+            <div class="fd-voucher-rec-list">
+              <?php foreach ($allRecVouchers as $rv):
+                $rvType = strtolower((string)($rv['voucher_type'] ?? 'fixed'));
+                $isShip = ($rvType === 'free_shipping');
+                $rvSaving = (float)($rv['estimated_saving'] ?? 0);
+                $rvMin = (float)($rv['min_order_value'] ?? 0);
+                $rvSaved = !empty($rv['is_saved']);
+                $rvInstant = !empty($rv['is_instant_eligible']);
+                $savingLabel = $isShip
+                  ? 'Giảm ship ' . number_format($rvSaving, 0, ',', '.') . 'đ'
+                  : ($rvInstant
+                      ? 'Giảm ' . number_format($rvSaving, 0, ',', '.') . 'đ cho món này'
+                      : 'Giảm ' . number_format($rvSaving, 0, ',', '.') . 'đ (đơn từ ' . number_format($rvMin, 0, ',', '.') . 'đ)');
+              ?>
+                <div class="fd-voucher-rec-row <?= $isShip ? 'is-ship-row' : '' ?> <?= $rvSaved ? 'is-saved' : '' ?>">
+                  <div class="fd-voucher-rec-left">
+                    <span class="fd-voucher-chip-tag <?= $isShip ? 'is-ship' : '' ?>">
+                      <?= escapeHtml($rv['discount_display'] ?? $rv['code']) ?>
+                    </span>
+                    <div class="fd-voucher-rec-desc">
+                      <div class="fd-voucher-rec-top">
+                        <span class="fd-voucher-code-pill"><?= escapeHtml($rv['code']) ?></span>
+                        <strong title="<?= escapeHtml($rv['title']) ?>"><?= escapeHtml($savingLabel) ?></strong>
+                      </div>
+                      <small title="<?= escapeHtml($rv['title']) ?>"><?= escapeHtml($rv['title']) ?></small>
+                    </div>
+                  </div>
+                  <div class="fd-voucher-rec-action">
+                    <?php if (!empty($currentUser['id'])): ?>
+                      <button type="button"
+                              class="fd-voucher-claim-btn <?= $isShip ? 'is-ship-btn' : '' ?> <?= $rvSaved ? 'is-saved' : '' ?>"
+                              <?= $rvSaved ? 'disabled' : 'onclick="fdClaimVoucher(' . (int)$rv['id'] . ', this)"' ?>>
+                        <?php if ($rvSaved): ?>
+                          <?= ffIcon('check', 13) ?><span>Đã nhận</span>
+                        <?php else: ?>
+                          <?= ffIcon('plus', 13) ?><span>Nhận mã</span>
+                        <?php endif; ?>
+                      </button>
+                    <?php else: ?>
+                      <a href="<?= getUrl('login.php?redirect=' . urlencode('food-detail.php?id=' . (int)$product['id'])) ?>" class="fd-voucher-claim-btn <?= $isShip ? 'is-ship-btn' : '' ?>">
+                        <?= ffIcon('plus', 13) ?><span>Nhận mã</span>
+                      </a>
+                    <?php endif; ?>
+                  </div>
+                </div>
+              <?php endforeach; ?>
+            </div>
+          </div>
+        <?php endif; ?>
       </div>
 
-      <!-- Chi tiết thông tin & Biến thể tùy chọn -->
-      <div>
-        <div style="display:flex; align-items:center; gap:0.5rem; margin-bottom:0.5rem; flex-wrap:wrap;">
+      <!-- CỘT PHẢI: Thông tin, giá, biến thể & đặt món -->
+      <div class="fd-right-col">
+        <div class="fd-meta-bar">
           <span class="badge badge-primary">FASTFOOD Chính Hãng</span>
-          <a href="#product-reviews-section" id="fd-top-rating-link" style="color:var(--accent-gold); font-weight:700; font-size:0.9rem; text-decoration:none;">
+          <a href="#product-reviews-section" id="fd-top-rating-link" style="color:var(--accent-gold); font-weight:700; font-size:0.86rem; text-decoration:none;">
             <?php if ($reviewSummary['total'] > 0): ?>
               ★ <?= number_format($reviewSummary['avg'], 1) ?> (<?= (int)$reviewSummary['total'] ?> đánh giá)
             <?php else: ?>
               ★ Chưa có đánh giá
             <?php endif; ?>
           </a>
-          <span style="color:var(--text-muted); font-size:0.85rem; display:inline-flex; align-items:center; gap:4px;">• <?= ffIcon('clock', 14) ?> <?= (int)($product['prep_time_minutes'] ?: 15) ?> phút</span>
+          <span class="fd-meta-chip">• <?= ffIcon('clock', 14) ?> <?= (int)($product['prep_time_minutes'] ?: 15) ?> phút</span>
+          <span class="fd-meta-chip">• <?= ffIcon('truck', 14) ?> Giao nhanh 20 phút tại BMT</span>
         </div>
-        <p style="color:var(--text-muted); font-size:0.85rem; margin-bottom:0.65rem; display:inline-flex; align-items:center; gap:6px;">
-          <?= ffIcon('truck', 15) ?> Giao hàng tận nơi siêu tốc trong 20 phút tại Buôn Ma Thuột
-        </p>
 
-        <h1 style="font-size:2rem; font-weight:800; color:var(--text-main); line-height:1.25; margin-bottom:0.5rem;">
+        <h1 style="font-size:1.82rem; font-weight:800; color:var(--text-main); line-height:1.25; margin-bottom:0.45rem;">
           <?= escapeHtml($product['name']) ?>
         </h1>
         
-        <div class="detail-price-box" style="margin-bottom:0.85rem;">
+        <div class="detail-price-box" style="margin:0.5rem 0 0.9rem;">
           <span id="detail-total-price" class="detail-current-price"><?= formatVND($currentPrice) ?></span>
           <?php if ($hasDiscount): ?>
             <span class="detail-old-price"><?= formatVND($product['base_price']) ?></span>
           <?php endif; ?>
         </div>
 
-        <p style="color:var(--text-secondary); line-height:1.7; font-size:0.95rem; margin-bottom:1.5rem;">
+        <p style="color:var(--text-secondary); line-height:1.65; font-size:0.93rem; margin-bottom:1.15rem;">
           <?= nl2br(escapeHtml($product['description'] ?: 'Món ăn thơm ngon, nóng hổi, chuẩn vị chế biến từ nguyên liệu tươi sạch hàng ngày.')) ?>
         </p>
 
@@ -1940,6 +2552,107 @@ async function prToggleApprove(reviewId) {
 
 // Render danh sách đánh giá ban đầu ngay khi tải trang
 prRenderList(false);
+
+// Gallery nhiều ảnh + Lightbox
+const fdGalleryUrls = <?= json_encode(array_values(array_map(fn($g) => $g['url'], $galleryImages)), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?>;
+let fdGalleryIndex = 0;
+
+function fdSelectGalleryImage(index) {
+  if (!fdGalleryUrls.length) return;
+  fdGalleryIndex = ((index % fdGalleryUrls.length) + fdGalleryUrls.length) % fdGalleryUrls.length;
+  const mainImg = document.getElementById('fd-gallery-main-img');
+  const lbImg = document.getElementById('fd-gallery-lb-img');
+  const counterEl = document.getElementById('fd-gallery-counter');
+  const nextSrc = fdGalleryUrls[fdGalleryIndex];
+  if (mainImg && nextSrc) {
+    mainImg.style.opacity = '0.55';
+    mainImg.src = nextSrc;
+    window.setTimeout(() => { mainImg.style.opacity = '1'; }, 90);
+  }
+  if (lbImg && nextSrc) lbImg.src = nextSrc;
+  if (counterEl) counterEl.textContent = `${fdGalleryIndex + 1} / ${fdGalleryUrls.length}`;
+  document.querySelectorAll('#fd-gallery-thumbs .fd-gallery-thumb').forEach((btn, idx) => {
+    btn.classList.toggle('active', idx === fdGalleryIndex);
+  });
+}
+
+function fdStepGallery(delta) {
+  fdSelectGalleryImage(fdGalleryIndex + delta);
+}
+
+function fdOpenGalleryLightbox() {
+  const modal = document.getElementById('fd-gallery-lightbox');
+  const lbImg = document.getElementById('fd-gallery-lb-img');
+  if (!modal || !fdGalleryUrls.length) return;
+  if (lbImg) lbImg.src = fdGalleryUrls[fdGalleryIndex];
+  modal.hidden = false;
+}
+
+function fdCloseGalleryLightbox() {
+  const modal = document.getElementById('fd-gallery-lightbox');
+  if (modal) modal.hidden = true;
+}
+
+document.addEventListener('keydown', (e) => {
+  const modal = document.getElementById('fd-gallery-lightbox');
+  if (!modal || modal.hidden) return;
+  if (e.key === 'Escape') fdCloseGalleryLightbox();
+  else if (e.key === 'ArrowLeft') fdStepGallery(-1);
+  else if (e.key === 'ArrowRight') fdStepGallery(1);
+});
+
+async function fdClaimVoucher(voucherId, btnEl) {
+  if (!btnEl || btnEl.disabled) return;
+  const origHtml = btnEl.innerHTML;
+  const rowEl = btnEl.closest('.fd-voucher-rec-row');
+  btnEl.disabled = true;
+  btnEl.textContent = 'Đang nhận...';
+  try {
+    const res = await fetch('<?= getUrl('api/vouchers.php') ?>', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'claim', voucher_id: voucherId })
+    });
+    const json = await res.json();
+    if (json && json.success) {
+      btnEl.classList.add('is-saved');
+      btnEl.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span>Đã nhận</span>';
+      if (rowEl) {
+        rowEl.classList.add('is-saved', 'is-just-claimed');
+      }
+      if (typeof prNotify === 'function') {
+        prNotify(json.message || 'Đã lưu voucher vào ví!', 'success');
+      }
+    } else {
+      btnEl.disabled = false;
+      btnEl.innerHTML = origHtml;
+      if (typeof prNotify === 'function') {
+        prNotify((json && json.message) || 'Không thể lưu voucher.', 'error');
+      }
+    }
+  } catch (err) {
+    btnEl.disabled = false;
+    btnEl.innerHTML = origHtml;
+    if (typeof prNotify === 'function') {
+      prNotify('Lỗi kết nối: ' + err.message, 'error');
+    }
+  }
+}
 </script>
+
+<div id="fd-gallery-lightbox" class="fd-gallery-lightbox" hidden role="dialog" aria-modal="true" aria-label="Xem phóng to ảnh món ăn" onclick="if (event.target === this) fdCloseGalleryLightbox()">
+  <div class="fd-gallery-lightbox-inner">
+    <img id="fd-gallery-lb-img" src="" alt="<?= escapeHtml($product['name']) ?>">
+    <?php if (count($galleryImages) > 1): ?>
+      <button type="button" class="fd-gallery-nav-btn prev" onclick="fdStepGallery(-1)" aria-label="Ảnh trước">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+      </button>
+      <button type="button" class="fd-gallery-nav-btn next" onclick="fdStepGallery(1)" aria-label="Ảnh tiếp theo">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+      </button>
+    <?php endif; ?>
+    <button type="button" class="fd-gallery-lb-close" onclick="fdCloseGalleryLightbox()" aria-label="Đóng">✕</button>
+  </div>
+</div>
 
 <?php require_once ROOT_PATH . '/includes/footer.php'; ?>
