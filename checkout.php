@@ -519,28 +519,22 @@ require_once ROOT_PATH . '/includes/header.php';
         <div class="form-group" style="margin-bottom:1rem;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.4rem; gap:8px; flex-wrap:wrap;">
             <label class="form-label" for="customer-address" style="margin-bottom:0;">Địa chỉ nhận món chi tiết *</label>
-            <button type="button" id="btn-detect-gps" style="display:inline-flex; align-items:center; gap:5px; padding:5px 12px; border-radius:999px; border:1px solid #00b14f; background:#ecfdf5; color:#047857; font-size:0.8rem; font-weight:700; cursor:pointer;">
-              📍 Lấy vị trí hiện tại (GPS)
+            <button type="button" id="btn-detect-gps" style="display:inline-flex; align-items:center; gap:6px; padding:5px 12px; border-radius:999px; border:1px solid #00b14f; background:#ecfdf5; color:#047857; font-size:0.8rem; font-weight:700; cursor:pointer; transition:all .16s ease;">
+              <?= ffIcon('pin', 14) ?><span>Lấy vị trí hiện tại (GPS)</span>
             </button>
           </div>
           <input type="text" name="customer_address" id="customer-address" class="form-control" 
-                 value="<?= escapeHtml($_POST['customer_address'] ?? $defaultAddress) ?>" placeholder="Số nhà, tên đường, phường/xã (VD: 43 Nguyễn Lâm, Buôn Ma Thuột)..." required>
+                 value="<?= escapeHtml($_POST['customer_address'] ?? $defaultAddress) ?>" placeholder="Số nhà, tên đường, phường/xã" required>
           <input type="hidden" name="delivery_latitude" id="delivery-latitude" value="<?= $shippingInfo['customer_lat'] !== null ? escapeHtml((string)$shippingInfo['customer_lat']) : '' ?>">
           <input type="hidden" name="delivery_longitude" id="delivery-longitude" value="<?= $shippingInfo['customer_lng'] !== null ? escapeHtml((string)$shippingInfo['customer_lng']) : '' ?>">
         </div>
 
-        <div class="form-group" style="margin-bottom:1rem;">
-          <label class="form-label" for="customer-notes">Ghi chú đơn hàng (cho tài xế/bếp làm món)</label>
-          <input type="text" name="customer_notes" id="customer-notes" class="form-control" 
-                 value="<?= escapeHtml($_POST['customer_notes'] ?? $defaultNotes) ?>" placeholder="Ví dụ: Gọi trước khi giao 5 phút, ít đá...">
-        </div>
-
-        <!-- Thẻ Khoảng cách & Giá ship theo km -->
-        <div id="grab-distance-card" style="background:linear-gradient(135deg, #f0fdf4 0%, #ecfdf5 100%); border:1.5px solid #a7f3d0; border-radius:12px; padding:0.9rem 1.05rem; margin-bottom:0;">
+        <!-- Thẻ Khoảng cách & Giá ship theo km (đặt ngay dưới ô địa chỉ để định vị trực tiếp) -->
+        <div id="grab-distance-card" style="background:linear-gradient(135deg, #f0fdf4 0%, #ecfdf5 100%); border:1.5px solid #a7f3d0; border-radius:12px; padding:0.9rem 1.05rem; margin-bottom:1rem;">
           <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px;">
             <div style="flex:1; min-width:0;">
               <div style="font-size:0.86rem; font-weight:800; color:#047857; display:flex; align-items:center; gap:6px;">
-                <span>🛵 Khoảng cách &amp; Thời gian giao hàng</span>
+                <?= ffIcon('truck', 16) ?><span>Khoảng cách &amp; Thời gian giao hàng</span>
               </div>
               <div style="font-size:0.8rem; color:#065f46; margin-top:4px; line-height:1.4;">
                 Từ quán: <strong><?= escapeHtml($shippingInfo['restaurant_name'] ?? 'FASTFOOD') ?></strong><br>
@@ -556,6 +550,12 @@ require_once ROOT_PATH . '/includes/header.php';
               </div>
             </div>
           </div>
+        </div>
+
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label" for="customer-notes">Ghi chú đơn hàng (cho tài xế/bếp làm món)</label>
+          <input type="text" name="customer_notes" id="customer-notes" class="form-control" 
+                 value="<?= escapeHtml($_POST['customer_notes'] ?? $defaultNotes) ?>" placeholder="Ví dụ: Gọi trước khi giao 5 phút, ít đá...">
         </div>
       </div>
 
@@ -938,13 +938,17 @@ document.addEventListener('DOMContentLoaded', function() {
     addrDebounce = setTimeout(() => recalcGrabShipping(null, null), 450);
   });
 
+  const GPS_PIN_HTML = <?= json_encode(ffIcon('pin', 14) . '<span>Lấy vị trí hiện tại (GPS)</span>') ?>;
+  const GPS_WAIT_HTML = <?= json_encode(ffIcon('clock', 14) . '<span>Đang định vị...</span>') ?>;
+  const GPS_DONE_HTML = <?= json_encode(ffIcon('check', 14) . '<span>Đã định vị GPS</span>') ?>;
+
   gpsBtn?.addEventListener('click', () => {
     if (!navigator.geolocation) {
       alert('Trình duyệt của bạn không hỗ trợ định vị GPS.');
       return;
     }
     gpsBtn.disabled = true;
-    gpsBtn.textContent = '⏳ Đang định vị...';
+    gpsBtn.innerHTML = GPS_WAIT_HTML;
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
         const lat = Number(pos.coords.latitude.toFixed(6));
@@ -963,12 +967,12 @@ document.addEventListener('DOMContentLoaded', function() {
         }
         await recalcGrabShipping(lat, lng);
         gpsBtn.disabled = false;
-        gpsBtn.textContent = '✅ Đã định vị GPS';
-        setTimeout(() => { gpsBtn.textContent = '📍 Lấy vị trí hiện tại (GPS)'; }, 2500);
+        gpsBtn.innerHTML = GPS_DONE_HTML;
+        setTimeout(() => { gpsBtn.innerHTML = GPS_PIN_HTML; }, 2500);
       },
       () => {
         gpsBtn.disabled = false;
-        gpsBtn.textContent = '📍 Lấy vị trí hiện tại (GPS)';
+        gpsBtn.innerHTML = GPS_PIN_HTML;
         alert('Không thể lấy vị trí GPS. Hệ thống sẽ tự tính khoảng cách theo địa chỉ bạn nhập.');
       },
       { enableHighAccuracy: true, timeout: 8000 }

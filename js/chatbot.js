@@ -119,7 +119,7 @@
             return;
           }
         }
-      } catch (_) {}
+      } catch (_) { }
       this.injectFallbackHtml();
     },
 
@@ -382,7 +382,7 @@
         }
         const u = window.StorageManager?.getUser?.();
         if (u?.full_name || u?.name) return u.full_name || u.name;
-      } catch (_) {}
+      } catch (_) { }
       return 'Khách hàng';
     },
 
@@ -393,7 +393,7 @@
         }
         const u = window.StorageManager?.getUser?.();
         if (u?.id) return parseInt(u.id, 10);
-      } catch (_) {}
+      } catch (_) { }
       return null;
     },
 
@@ -629,7 +629,7 @@
             }
           };
         }
-      } catch (_) {}
+      } catch (_) { }
 
       window.addEventListener('storage', (e) => {
         if (e.key === 'fastfood_chat_sync' && e.newValue) {
@@ -646,7 +646,7 @@
                 this.syncLatestMessages();
               }
             }
-          } catch (_) {}
+          } catch (_) { }
         }
       });
     },
@@ -726,7 +726,7 @@
             }
           }
         }
-      } catch (_) {}
+      } catch (_) { }
     },
 
     toggleChat(forceState) {
@@ -1055,7 +1055,7 @@
               this.broadcastChannel.postMessage(syncPayload);
             }
             localStorage.setItem('fastfood_chat_sync', JSON.stringify(syncPayload));
-          } catch (_) {}
+          } catch (_) { }
         }
 
         const headers = { 'Content-Type': 'application/json' };
@@ -1173,14 +1173,14 @@
       const targetBody = (channel === 'admin') ? this.elements.bodyAdmin : this.elements.bodyAi;
 
       const isImageMsg = msgData.messageType === 'image' ||
-                         msgData.metadata?.type === 'image' ||
-                         Boolean(msgData.metadata?.imageUrl) ||
-                         Boolean(msgData.imageUrl);
+        msgData.metadata?.type === 'image' ||
+        Boolean(msgData.metadata?.imageUrl) ||
+        Boolean(msgData.imageUrl);
       const imageUrl = msgData.metadata?.imageUrl || msgData.imageUrl || '';
 
       const isProductCard = msgData.messageType === 'product_card' ||
-                            msgData.metadata?.type === 'product_card' ||
-                            Boolean(msgData.metadata?.product);
+        msgData.metadata?.type === 'product_card' ||
+        Boolean(msgData.metadata?.product);
 
       // Chỉ ghép ID thật vào bong bóng đang chờ (tmp_*) để tránh trùng với syncLatestMessages;
       // không bao giờ nuốt tin nhắn mới chỉ vì trùng chữ hoặc là chuỗi con của tin cũ
@@ -1348,7 +1348,7 @@
       const oldPriceFmt = (oldPrice > curPrice) ? new Intl.NumberFormat('vi-VN').format(oldPrice) + 'đ' : '';
       const discountPercent = p.discountPercent || (oldPrice > curPrice ? Math.round(((oldPrice - curPrice) / oldPrice) * 100) : 0);
       const discountBadge = discountPercent > 0 ? `<span class="ff-card-discount-tag">-${discountPercent}%</span>` : '';
-      
+
       const detailUrl = this.resolveFrontendPath(`food-detail.php?id=${encodeURIComponent(p.id)}`);
       const imgSrc = this.normalizeImageUrl(p.image);
 

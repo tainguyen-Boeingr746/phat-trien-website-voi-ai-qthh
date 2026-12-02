@@ -1267,15 +1267,15 @@ function getRecommendedVouchersForProduct(array $product, ?int $userId = null, ?
 
     if ($price < 35000) {
         $tierKey = 'low';
-        $tierLabel = 'Mức giá nhẹ (< 35K) • Ưu đãi đến 3K';
+        $tierLabel = 'Voucher ưu đãi cho món này • Đến 3K';
         $targetCap = 3000.0;
     } elseif ($price < 70000) {
         $tierKey = 'mid';
-        $tierLabel = 'Mức giá vừa (35K–69K) • Ưu đãi đến 5K';
+        $tierLabel = 'Voucher ưu đãi cho món này • Đến 5K';
         $targetCap = 5000.0;
     } else {
         $tierKey = 'high';
-        $tierLabel = 'Mức cao cấp (≥ 70K) • Ưu đãi đến 10K';
+        $tierLabel = 'Voucher ưu đãi cho món này • Đến 10K';
         $targetCap = 10000.0;
     }
 

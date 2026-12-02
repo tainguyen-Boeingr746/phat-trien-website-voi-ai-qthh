@@ -240,6 +240,10 @@ require_once ROOT_PATH . '/includes/header.php';
               <?= ffIcon('clock', 14) ?> Ưu đãi kết thúc:
             </span>
             <div class="bestseller-countdown" data-end="<?= escapeHtml($bsConfig['end_time'] ?? '') ?>">
+              <span class="bs-day-group">
+                <span class="bs-timer-unit bs-days">00</span>
+                <span class="bs-timer-day-text">ngày</span>
+              </span>
               <span class="bs-timer-unit bs-hours">00</span> :
               <span class="bs-timer-unit bs-minutes">00</span> :
               <span class="bs-timer-unit bs-seconds">00</span>
@@ -354,17 +358,21 @@ require_once ROOT_PATH . '/includes/header.php';
             ? Math.max(0, Math.floor((targetMs - now) / 1000))
             : 0;
 
-          const hours = Math.floor(diff / 3600);
+          const days = Math.floor(diff / 86400);
+          const hours = Math.floor((diff % 86400) / 3600);
           const minutes = Math.floor((diff % 3600) / 60);
           const seconds = diff % 60;
 
+          const strD = String(days).padStart(2, '0');
           const strH = String(hours).padStart(2, '0');
           const strM = String(minutes).padStart(2, '0');
           const strS = String(seconds).padStart(2, '0');
 
+          const bD = box.querySelector('.bs-days');
           const bH = box.querySelector('.bs-hours');
           const bM = box.querySelector('.bs-minutes');
           const bS = box.querySelector('.bs-seconds');
+          if (bD) bD.textContent = strD;
           if (bH) bH.textContent = strH;
           if (bM) bM.textContent = strM;
           if (bS) bS.textContent = strS;
