@@ -170,6 +170,9 @@ $fPolicyLinks  = !empty($footerData['policy_links']) && is_array($footerData['po
     <script src="<?= getAssetUrl('js/auth.js') ?>"></script>
   <?php endif; ?>
 
+  <!-- Tích hợp 2 Pop-up Quảng Cáo Sản Phẩm cho Tài Khoản Khách Hàng -->
+  <?php require_once __DIR__ . '/ad-popups-modal.php'; ?>
+
   <!-- Scripts dùng chung -->
   <script src="<?= getAssetUrl('js/storage.js') ?>"></script>
   <script src="<?= getAssetUrl('js/components.js') ?>"></script>

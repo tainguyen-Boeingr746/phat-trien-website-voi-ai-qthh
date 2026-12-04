@@ -4,6 +4,7 @@
  */
 require_once dirname(__DIR__) . '/config/config.php';
 require_once ROOT_PATH . '/helpers/response.php';
+require_once ROOT_PATH . '/helpers/ad_popups.php';
 
 requireAdminOrStaff();
 $currentUser = currentUser();
@@ -471,6 +472,37 @@ switch ($action) {
                              ON DUPLICATE KEY UPDATE content = VALUES(content), updated_at = NOW()");
         $stmt->execute([$jsonStr]);
         jsonSuccess('Đã lưu cấu hình banner và tốc độ chuyển slide thành công!', $saveData);
+        break;
+
+    case 'get_ad_popups':
+        $popupData = getAdPopupsConfig($db);
+        jsonSuccess('Lấy danh sách pop-up quảng cáo thành công!', $popupData);
+        break;
+
+    case 'save_ad_popups':
+        $popups = $body['popups'] ?? [];
+        if (!is_array($popups)) $popups = [];
+        $frequency = $body['frequency'] ?? 'session';
+        if (!in_array($frequency, ['session', 'daily', 'always'], true)) {
+            $frequency = 'session';
+        }
+        $delayMs = (int)($body['delay_ms'] ?? 1200);
+        if ($delayMs < 300) $delayMs = 300;
+        if ($delayMs > 30000) $delayMs = 30000;
+
+        $saveData = [
+            'frequency'  => $frequency,
+            'delay_ms'   => $delayMs,
+            'popups'     => array_values($popups),
+            'updated_at' => date('Y-m-d H:i:s'),
+        ];
+        $jsonStr = json_encode($saveData, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+
+        $stmt = $db->prepare("INSERT INTO website_content (collection_name, content, updated_at)
+                             VALUES ('ad_popups', ?, NOW())
+                             ON DUPLICATE KEY UPDATE content = VALUES(content), updated_at = NOW()");
+        $stmt->execute([$jsonStr]);
+        jsonSuccess('Đã lưu cấu hình pop-up quảng cáo thành công!', $saveData);
         break;
 
     // =========================================================================

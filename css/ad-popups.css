@@ -1,0 +1,297 @@
+/* FASTFOOD - Customer Product Ad Pop-ups */
+.ff-ad-popup-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9998;
+  background: rgba(15, 23, 42, 0.65);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.28s ease, visibility 0.28s ease;
+}
+
+.ff-ad-popup-overlay[hidden] {
+  display: none !important;
+}
+
+.ff-ad-popup-overlay.is-open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.ff-ad-popup-card {
+  position: relative;
+  width: 100%;
+  max-width: 440px;
+  background: #ffffff;
+  border-radius: 22px;
+  overflow: hidden;
+  box-shadow: 0 25px 60px -12px rgba(0, 0, 0, 0.38);
+  transform: translateY(18px) scale(0.95);
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ff-ad-popup-overlay.is-open .ff-ad-popup-card {
+  transform: translateY(0) scale(1);
+}
+
+.ff-ad-popup-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 10;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(15, 23, 42, 0.62);
+  color: #ffffff;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.ff-ad-popup-close:hover {
+  background: #ea580c;
+  transform: scale(1.06);
+}
+
+.ff-ad-popup-media {
+  position: relative;
+  width: 100%;
+  height: 220px;
+  background: linear-gradient(135deg, #fff7ed, #ffedd5);
+  overflow: hidden;
+}
+
+.ff-ad-popup-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.45s ease;
+}
+
+.ff-ad-popup-card:hover .ff-ad-popup-media img {
+  transform: scale(1.04);
+}
+
+.ff-ad-popup-badges {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  right: 54px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.ff-ad-popup-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #f97316, #dc2626);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  box-shadow: 0 4px 12px rgba(234, 88, 12, 0.35);
+}
+
+.ff-ad-popup-step {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.68);
+  color: #f8fafc;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.ff-ad-popup-discount-tag {
+  position: absolute;
+  bottom: 12px;
+  right: 12px;
+  padding: 5px 10px;
+  border-radius: 10px;
+  background: #dc2626;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 800;
+  box-shadow: 0 4px 10px rgba(220, 38, 38, 0.35);
+}
+
+.ff-ad-popup-body {
+  padding: 20px 22px 22px;
+}
+
+.ff-ad-popup-title {
+  margin: 0 0 6px;
+  font-size: 1.22rem;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.3;
+}
+
+.ff-ad-popup-subtitle {
+  margin: 0 0 14px;
+  font-size: 0.88rem;
+  color: #475569;
+  line-height: 1.5;
+}
+
+.ff-ad-popup-product-box {
+  background: #fff7ed;
+  border: 1px solid #fed7aa;
+  border-radius: 14px;
+  padding: 12px 14px;
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ff-ad-popup-product-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.ff-ad-popup-product-cat {
+  font-size: 11px;
+  font-weight: 700;
+  color: #ea580c;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  margin-bottom: 2px;
+}
+
+.ff-ad-popup-product-name {
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: #0f172a;
+  margin: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.ff-ad-popup-price-wrap {
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.ff-ad-popup-price {
+  display: block;
+  font-size: 1.08rem;
+  font-weight: 800;
+  color: #ea580c;
+}
+
+.ff-ad-popup-original-price {
+  display: block;
+  font-size: 0.78rem;
+  color: #94a3b8;
+  text-decoration: line-through;
+}
+
+.ff-ad-popup-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ff-ad-popup-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 12px 18px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #f97316, #ea580c);
+  color: #ffffff;
+  font-size: 0.95rem;
+  font-weight: 800;
+  text-decoration: none;
+  border: none;
+  cursor: pointer;
+  box-shadow: 0 8px 20px -4px rgba(234, 88, 12, 0.45);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+}
+
+.ff-ad-popup-cta:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.05);
+  box-shadow: 0 12px 24px -4px rgba(234, 88, 12, 0.55);
+  color: #ffffff;
+}
+
+.ff-ad-popup-secondary-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 2px;
+}
+
+.ff-ad-popup-skip-btn {
+  background: transparent;
+  border: none;
+  color: #64748b;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 6px 4px;
+  transition: color 0.18s ease;
+}
+
+.ff-ad-popup-skip-btn:hover {
+  color: #0f172a;
+}
+
+.ff-ad-popup-next-btn {
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  color: #334155;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 6px 12px;
+  border-radius: 999px;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+.ff-ad-popup-next-btn:hover {
+  background: #ffedd5;
+  color: #ea580c;
+  border-color: #fed7aa;
+}
+
+@media (max-width: 480px) {
+  .ff-ad-popup-media {
+    height: 185px;
+  }
+  .ff-ad-popup-body {
+    padding: 16px 18px 18px;
+  }
+  .ff-ad-popup-title {
+    font-size: 1.1rem;
+  }
+}
