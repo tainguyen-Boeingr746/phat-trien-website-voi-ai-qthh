@@ -87,6 +87,7 @@ $products = array_map(function($p) use ($productGalleryMap) {
         'image' => $primaryResolved,
         'gallery' => array_values($gallery),
         'price' => (int)$p['price'],
+        'discountPrice' => (int)($p['discount_price'] ?? 0),
         'status' => $p['is_available'] ? 'Đang bán' : 'Tạm hết',
         'options' => $opts,
         'sizes' => $opts['sizes'] ?? [],
@@ -1669,6 +1670,13 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
       background: #fff7ed;
     }
 
+    .gallery-primary-btn:active {
+      border-color: #c2410c;
+      color: #ffffff;
+      background: #ea580c;
+      transform: scale(0.96);
+    }
+
     .size-form-row input,
     .topping-form-row input,
     .attr-form-row input,
@@ -1738,7 +1746,28 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
     .topping-del-btn:hover {
       background: #ffe4e6;
       border-color: #fda4af;
+      color: #be123c;
       transform: translateY(-1px);
+    }
+
+    .topping-del-btn:active {
+      background: #e11d48;
+      border-color: #be123c;
+      color: #ffffff;
+      transform: scale(0.92);
+    }
+
+    .btn-add-topping:hover {
+      background: #fff7ed;
+      border-color: #f97316;
+      color: #c2410c;
+    }
+
+    .btn-add-topping:active {
+      background: #ffedd5;
+      border-color: #ea580c;
+      color: #9a3412;
+      transform: scale(0.98);
     }
 
     .modal-actions {
@@ -2574,13 +2603,19 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
       animation: modal-enter .22s ease both;
     }
 
+    @keyframes rdModalPop {
+      from { opacity: 0; transform: translateY(10px) scale(0.985); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
     #record-dialog {
-      width: min(680px, calc(100vw - 32px));
+      width: min(740px, calc(100vw - 32px));
       max-height: min(90vh, 840px);
-      border-radius: 20px;
-      border: 1px solid #fed7aa;
-      box-shadow: 0 25px 70px rgba(15, 23, 42, 0.24);
+      border-radius: 22px;
+      border: 1px solid rgba(251, 146, 60, 0.35);
+      box-shadow: 0 28px 80px rgba(15, 23, 42, 0.28), 0 0 0 1px rgba(255, 255, 255, 0.65) inset;
       overflow: hidden;
+      animation: rdModalPop 0.2s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     #record-dialog[open] {
@@ -2589,9 +2624,29 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
     }
 
     #record-dialog .modal-head {
-      padding: 18px 24px 15px;
-      background: linear-gradient(135deg, #fffaf5 0%, #ffffff 85%);
-      border-bottom: 1px solid #f1f5f9;
+      padding: 18px 24px 16px;
+      background: linear-gradient(135deg, #fff7ed 0%, #fffaf5 55%, #ffffff 100%);
+      border-bottom: 1px solid #ffedd5;
+      flex-shrink: 0;
+    }
+
+    .rd-head-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 13px;
+      min-width: 0;
+    }
+
+    .rd-head-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 6px 16px rgba(234, 88, 12, 0.28);
       flex-shrink: 0;
     }
 
@@ -2599,12 +2654,13 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
       font-size: 18px;
       font-weight: 800;
       color: #0f172a;
+      line-height: 1.25;
     }
 
     #record-dialog .modal-head p {
-      font-size: 12px;
+      font-size: 12.5px;
       color: #64748b;
-      margin-top: 4px;
+      margin-top: 3px;
     }
 
     #record-dialog .modal-form {
@@ -2620,10 +2676,37 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
       overflow-y: auto;
       overflow-x: hidden;
       flex: 1;
-      gap: 14px;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px 16px;
+      align-content: start;
+      background: #ffffff;
+    }
+
+    #record-dialog .form-fields::-webkit-scrollbar {
+      width: 7px;
+    }
+
+    #record-dialog .form-fields::-webkit-scrollbar-track {
+      background: #fffaf5;
+    }
+
+    #record-dialog .form-fields::-webkit-scrollbar-thumb {
+      background: #fed7aa;
+      border-radius: 999px;
+    }
+
+    #record-dialog .form-fields::-webkit-scrollbar-thumb:hover {
+      background: #fb923c;
+    }
+
+    #record-dialog .field.field-span-full,
+    #record-dialog .options-master-box {
+      grid-column: 1 / -1;
     }
 
     #record-dialog .field label {
+      display: block;
       font-size: 12px;
       font-weight: 700;
       color: #334155;
@@ -2633,29 +2716,34 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
     #record-dialog .field input,
     #record-dialog .field select,
     #record-dialog .field textarea {
+      width: 100%;
       border: 1.5px solid #e2e8f0;
-      border-radius: 10px;
+      border-radius: 11px;
+      background: #ffffff;
       font-size: 13px;
       color: #0f172a;
-      transition: border-color .18s ease, box-shadow .18s ease;
+      transition: border-color .18s ease, background-color .18s ease, box-shadow .18s ease;
     }
 
     #record-dialog .field input:hover,
     #record-dialog .field select:hover,
     #record-dialog .field textarea:hover {
-      border-color: #cbd5e1;
+      border-color: #fdba74;
+      background: #fffdfb;
     }
 
     #record-dialog .field input:focus,
     #record-dialog .field select:focus,
     #record-dialog .field textarea:focus {
+      outline: none;
       border-color: #f97316;
-      box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.14);
+      background: #ffffff;
+      box-shadow: 0 0 0 3.5px rgba(249, 115, 22, 0.16);
     }
 
     #record-dialog .modal-actions {
       padding: 14px 24px;
-      background: #f8fafc;
+      background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
       border-top: 1px solid #e2e8f0;
       margin-top: 0;
       flex-shrink: 0;
@@ -2664,39 +2752,124 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
 
     #record-dialog .modal-actions .secondary-button,
     #record-dialog .modal-actions .primary-button {
-      height: 40px;
-      padding: 0 20px;
-      border-radius: 10px;
-      font-size: 13px;
+      height: 41px;
+      padding: 0 22px;
+      border-radius: 11px;
+      font-size: 13.5px;
       font-weight: 700;
-      transition: all .18s ease;
+      cursor: pointer;
+      user-select: none;
+      transition: background .16s ease, border-color .16s ease, color .16s ease, box-shadow .16s ease, transform .12s ease;
     }
 
-    #record-dialog .modal-actions .primary-button:hover {
+    #record-dialog .modal-actions .primary-button {
+      background: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
+      border: 1px solid #ea580c;
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(234, 88, 12, 0.24);
+    }
+
+    #record-dialog .modal-actions .primary-button:hover:not(:disabled) {
+      background: linear-gradient(135deg, #ea580c 0%, #c2410c 100%);
+      border-color: #c2410c;
       transform: translateY(-1.5px);
-      box-shadow: 0 8px 18px rgba(234, 88, 12, 0.3);
+      box-shadow: 0 8px 20px rgba(194, 65, 12, 0.34);
+    }
+
+    #record-dialog .modal-actions .primary-button:active:not(:disabled) {
+      background: linear-gradient(135deg, #9a3412 0%, #7c2d12 100%);
+      border-color: #7c2d12;
+      transform: translateY(1px) scale(0.97);
+      box-shadow: 0 2px 6px rgba(124, 45, 18, 0.35);
     }
 
     .modal-close,
     .secondary-button {
-      transition: background .18s ease, border-color .18s ease, color .18s ease, transform .18s ease;
+      cursor: pointer;
+      transition: background .16s ease, border-color .16s ease, color .16s ease, box-shadow .16s ease, transform .14s ease;
+    }
+
+    .modal-close {
+      border: 1.5px solid #e2e8f0;
+      background: #ffffff;
+      color: #64748b;
     }
 
     .modal-close:hover {
-      background: #fff1e5;
-      color: var(--orange-dark);
+      background: #fee2e2;
+      border-color: #fca5a5;
+      color: #dc2626;
       transform: rotate(90deg);
     }
 
+    .modal-close:active {
+      background: #fecaca;
+      border-color: #f87171;
+      color: #b91c1c;
+      transform: rotate(90deg) scale(0.9);
+    }
+
+    .secondary-button {
+      background: #ffffff;
+      border: 1.5px solid #e2e8f0;
+      color: #334155;
+    }
+
     .secondary-button:hover {
-      border-color: #fdba74;
-      background: #fffaf5;
+      border-color: #fb923c;
+      background: #fff7ed;
       color: #c2410c;
       transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(249, 115, 22, 0.14);
+    }
+
+    .secondary-button:active {
+      border-color: #ea580c;
+      background: #ffedd5;
+      color: #9a3412;
+      transform: translateY(1px) scale(0.97);
+      box-shadow: none;
+    }
+
+    .rd-media-card {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 210px;
+      gap: 16px;
+      align-items: stretch;
+      padding: 14px;
+      border-radius: 14px;
+      border: 1.5px solid #fed7aa;
+      background: linear-gradient(135deg, #fffaf5 0%, #ffffff 100%);
+      transition: border-color .18s ease, box-shadow .18s ease;
+    }
+
+    .rd-media-card:hover {
+      border-color: #fb923c;
+      box-shadow: 0 8px 22px rgba(249, 115, 22, 0.08);
+    }
+
+    .rd-media-inputs {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .rd-media-preview-wrap {
+      border-radius: 12px;
+      border: 1px solid #e2e8f0;
+      background: #f8fafc;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 142px;
+      max-height: 175px;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
     }
 
     .image-upload {
-      margin-top: 12px;
+      margin-top: 10px;
     }
 
     .image-upload input[type="file"] {
@@ -2705,28 +2878,46 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
       background: #fffaf5;
       border: 1.5px dashed #fdba74;
       border-radius: 10px;
-      font-size: 12.5px;
+      font-size: 12px;
       color: #475569;
       cursor: pointer;
+      transition: background .16s ease, border-color .16s ease;
+    }
+
+    .image-upload input[type="file"]:hover {
+      background: #fff7ed;
+      border-color: #f97316;
+    }
+
+    .image-upload input[type="file"]:active {
+      background: #ffedd5;
+      border-color: #ea580c;
     }
 
     .image-upload input[type="file"]::file-selector-button {
-      margin-right: 12px;
-      padding: 6px 14px;
-      border: 1px solid #fed7aa;
+      margin-right: 10px;
+      padding: 6px 13px;
+      border: 1px solid #fdba74;
       border-radius: 8px;
-      background: #fff;
+      background: #ffffff;
       color: #ea580c;
       font-weight: 700;
       font-size: 12px;
       cursor: pointer;
-      transition: all .16s ease;
+      transition: background .16s ease, border-color .16s ease, color .16s ease, transform .12s ease;
     }
 
     .image-upload input[type="file"]::file-selector-button:hover {
       background: #ea580c;
       border-color: #ea580c;
-      color: #fff;
+      color: #ffffff;
+    }
+
+    .image-upload input[type="file"]::file-selector-button:active {
+      background: #9a3412;
+      border-color: #9a3412;
+      color: #ffffff;
+      transform: scale(0.96);
     }
 
     .image-upload-hint {
@@ -2734,21 +2925,50 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
       margin-top: 6px;
       color: #64748b;
       font-size: 11px;
-      line-height: 1.5;
+      line-height: 1.45;
     }
 
     .image-preview {
       display: block;
       width: 100%;
+      height: 100%;
+      min-height: 142px;
       max-height: 175px;
-      margin-top: 12px;
-      border: 1px solid #e2e8f0;
-      border-radius: 12px;
+      margin-top: 0;
+      border: 0;
+      border-radius: 0;
       object-fit: cover;
-      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+      transition: transform .25s ease;
+    }
+
+    .rd-media-preview-wrap:hover .image-preview {
+      transform: scale(1.03);
     }
 
     .image-preview[hidden] {
+      display: none;
+    }
+
+    #image-preview:not([hidden]) + span {
+      display: none;
+    }
+
+    @media (max-width: 620px) {
+      #record-dialog .form-fields {
+        grid-template-columns: 1fr;
+        padding: 16px;
+      }
+
+      .rd-media-card {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .image-preview[hidden] {
+      display: none;
+    }
+
+    #image-preview:not([hidden]) + span {
       display: none;
     }
 
@@ -6176,6 +6396,201 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
       .bs-search-box input {
         width: 100%;
       }
+    }
+
+    /* === Bulk Original-Price Discount Controls in Admin === */
+    .bulk-discount-panel {
+      background: linear-gradient(135deg, #fffaf5 0%, #ffffff 70%);
+      border: 1.5px solid #fed7aa;
+      border-radius: 14px;
+      padding: 14px 18px;
+      margin: 14px 0 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px 16px;
+      box-shadow: 0 4px 14px rgba(234, 88, 12, 0.06);
+    }
+
+    .table-panel .bulk-discount-panel {
+      margin: 0 20px 14px;
+    }
+
+    .bulk-discount-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 220px;
+    }
+
+    .bulk-discount-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #f97316, #ea580c);
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 4px 10px rgba(234, 88, 12, 0.24);
+    }
+
+    .bulk-discount-info strong {
+      display: block;
+      font-size: 13.5px;
+      font-weight: 800;
+      color: #0f172a;
+    }
+
+    .bulk-discount-info span {
+      display: block;
+      font-size: 12px;
+      color: #64748b;
+      margin-top: 2px;
+    }
+
+    .bulk-discount-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .bulk-preset-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: #fff;
+      border: 1px solid #fed7aa;
+      border-radius: 10px;
+      padding: 3px;
+    }
+
+    .bulk-preset-pill {
+      height: 28px;
+      padding: 0 9px;
+      border: 0;
+      border-radius: 7px;
+      background: transparent;
+      color: #475569;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background .15s ease, color .15s ease, transform .12s ease;
+    }
+
+    .bulk-preset-pill:hover {
+      background: #fff7ed;
+      color: #ea580c;
+    }
+
+    .bulk-preset-pill.is-active,
+    .bulk-preset-pill:active {
+      background: #ea580c;
+      color: #ffffff;
+      transform: scale(0.96);
+    }
+
+    .bulk-pct-input {
+      width: 68px;
+      height: 34px;
+      padding: 0 8px;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 9px;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #0f172a;
+      background: #ffffff;
+    }
+
+    .bulk-pct-input:focus {
+      outline: none;
+      border-color: #f97316;
+      box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.14);
+    }
+
+    .bulk-select {
+      height: 34px;
+      padding: 0 10px;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 9px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #334155;
+      background: #ffffff;
+      cursor: pointer;
+    }
+
+    .bulk-select:hover {
+      border-color: #fdba74;
+    }
+
+    .bulk-apply-btn {
+      height: 34px;
+      padding: 0 14px;
+      border: 1px solid #ea580c;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #f97316, #ea580c);
+      color: #ffffff;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 3px 10px rgba(234, 88, 12, 0.22);
+      transition: background .15s ease, transform .12s ease, box-shadow .15s ease;
+    }
+
+    .bulk-apply-btn:hover:not(:disabled) {
+      background: linear-gradient(135deg, #ea580c, #c2410c);
+      transform: translateY(-1px);
+      box-shadow: 0 6px 14px rgba(194, 65, 12, 0.3);
+    }
+
+    .bulk-apply-btn:active:not(:disabled) {
+      background: #9a3412;
+      border-color: #9a3412;
+      transform: translateY(1px) scale(0.97);
+    }
+
+    .bulk-clear-btn {
+      height: 34px;
+      padding: 0 12px;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 9px;
+      background: #ffffff;
+      color: #64748b;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all .15s ease;
+    }
+
+    .bulk-clear-btn:hover:not(:disabled) {
+      border-color: #fca5a5;
+      background: #fef2f2;
+      color: #dc2626;
+    }
+
+    .bulk-clear-btn:active:not(:disabled) {
+      background: #fee2e2;
+      transform: scale(0.97);
+    }
+
+    .cell-discount-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: #fff7ed;
+      border: 1px solid #fdba74;
+      color: #ea580c;
+      font-size: 10.5px;
+      font-weight: 800;
+      line-height: 1.4;
     }
 
     /* === Milestone 4: Membership & Dynamic Loyalty Styles === */
@@ -9705,11 +10120,41 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
               <h2 class="panel-title" id="table-title">Sản phẩm gần đây</h2>
               <p class="panel-subtitle" id="table-subtitle">Danh sách sản phẩm được cập nhật mới nhất</p>
             </div>
-            <div class="panel-filters">
+            <div class="panel-filters" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="secondary-button" id="toggle-bulk-discount-btn" hidden style="display:none;align-items:center;gap:6px;height:38px;padding:0 14px;border-radius:10px;font-size:12.5px;font-weight:700;">
+                <?= ffIcon('sparkles', 14) ?><span>Giảm giá gốc hàng loạt</span>
+              </button>
               <label class="sr-only" for="status-filter">Lọc theo trạng thái</label>
               <select class="filter-select" id="status-filter">
                 <option value="">Tất cả trạng thái</option>
               </select>
+            </div>
+          </div>
+          <div class="bulk-discount-panel" id="products-bulk-discount-bar" hidden data-default-scope="all">
+            <div class="bulk-discount-info">
+              <span class="bulk-discount-icon"><?= ffIcon('sparkles', 17) ?></span>
+              <div>
+                <strong>Thiết lập giảm giá gốc hàng loạt</strong>
+                <span>Áp dụng giá gốc gạch ngang &amp; mức giảm % cho tất cả sản phẩm</span>
+              </div>
+            </div>
+            <div class="bulk-discount-controls">
+              <div class="bulk-preset-group" role="group" aria-label="Chọn nhanh % giảm">
+                <button type="button" class="bulk-preset-pill" data-pct="10">-10%</button>
+                <button type="button" class="bulk-preset-pill" data-pct="15">-15%</button>
+                <button type="button" class="bulk-preset-pill is-active" data-pct="20">-20%</button>
+                <button type="button" class="bulk-preset-pill" data-pct="25">-25%</button>
+                <button type="button" class="bulk-preset-pill" data-pct="30">-30%</button>
+              </div>
+              <input type="number" class="bulk-pct-input" id="prod-bulk-pct" min="1" max="70" value="20" aria-label="Phần trăm giảm">
+              <select class="bulk-select" id="prod-bulk-mode" aria-label="Cách tính giá">
+                <option value="markup">Giữ giá bán, nâng giá gốc</option>
+                <option value="discount">Giảm % từ giá gốc hiện tại</option>
+              </select>
+              <button type="button" class="bulk-apply-btn" id="prod-bulk-apply-btn">
+                <?= ffIcon('check', 14) ?><span>Áp dụng tất cả</span>
+              </button>
+              <button type="button" class="bulk-clear-btn" id="prod-bulk-clear-btn">Gỡ giảm giá</button>
             </div>
           </div>
           <div class="table-wrap">
@@ -10085,6 +10530,8 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
 
                   <div class="bs-preview-timer" id="preview-bs-timer" style="<?= empty($bsConfig['timer_enabled']) ? 'display:none;' : '' ?>">
                     <span style="display:inline-flex;align-items:center;gap:4px;"><?= ffIcon('clock', 13) ?> Kết thúc:</span>
+                    <span class="bs-preview-digit" id="preview-bs-days">00</span>
+                    <span style="font-size:11px;font-weight:700;opacity:0.95;margin-right:2px;">ngày</span>
                     <span class="bs-preview-digit" id="preview-bs-hours">00</span> :
                     <span class="bs-preview-digit" id="preview-bs-minutes">00</span> :
                     <span class="bs-preview-digit" id="preview-bs-seconds">00</span>
@@ -10098,6 +10545,38 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
                   <span class="bs-preview-count-pill">Đã chọn <b id="preview-selected-count"><?= count($bsConfig['product_ids'] ?? [1,2,3,5]) ?></b> món</span>
                 </div>
               </div>
+            </div>
+          </div>
+
+          <!-- THIẾT LẬP GIẢM GIÁ GỐC CHO CÁC MÓN ƯU ĐÃI -->
+          <div class="bulk-discount-panel" id="bs-bulk-discount-bar" data-default-scope="bestseller">
+            <div class="bulk-discount-info">
+              <span class="bulk-discount-icon"><?= ffIcon('flame', 17) ?></span>
+              <div>
+                <strong>Giảm giá gốc cho các món ưu đãi</strong>
+                <span>Thiết lập đồng loạt % giảm &amp; giá gốc gạch ngang cho Best Sellers hoặc toàn bộ menu</span>
+              </div>
+            </div>
+            <div class="bulk-discount-controls">
+              <div class="bulk-preset-group" role="group" aria-label="Chọn nhanh % giảm">
+                <button type="button" class="bulk-preset-pill" data-pct="15">-15%</button>
+                <button type="button" class="bulk-preset-pill is-active" data-pct="20">-20%</button>
+                <button type="button" class="bulk-preset-pill" data-pct="25">-25%</button>
+                <button type="button" class="bulk-preset-pill" data-pct="30">-30%</button>
+              </div>
+              <input type="number" class="bulk-pct-input" id="bs-bulk-pct" min="1" max="70" value="20" aria-label="Phần trăm giảm">
+              <select class="bulk-select" id="bs-bulk-scope" aria-label="Phạm vi áp dụng">
+                <option value="bestseller">Các món Best Seller đã chọn</option>
+                <option value="all">Toàn bộ sản phẩm</option>
+              </select>
+              <select class="bulk-select" id="bs-bulk-mode" aria-label="Cách tính giá">
+                <option value="markup">Giữ giá bán, nâng giá gốc</option>
+                <option value="discount">Giảm % từ giá gốc hiện tại</option>
+              </select>
+              <button type="button" class="bulk-apply-btn" id="bs-bulk-apply-btn">
+                <?= ffIcon('check', 14) ?><span>Áp dụng ưu đãi</span>
+              </button>
+              <button type="button" class="bulk-clear-btn" id="bs-bulk-clear-btn">Gỡ giảm giá</button>
             </div>
           </div>
 
@@ -10130,14 +10609,19 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
                   foreach ($productsRaw as $p): 
                     $pId = (int)$p['id'];
                     $pImg = getFoodImageUrl($p['image'] ?? ($p['image_url'] ?? ''));
+                    $pBase = (int)$p['price'];
+                    $pDisc = (int)($p['discount_price'] ?? 0);
+                    $pHasDisc = ($pDisc > 0 && $pDisc < $pBase);
+                    $pSell = $pHasDisc ? $pDisc : $pBase;
+                    $pDiscPct = $pHasDisc ? (int)round((($pBase - $pDisc) / $pBase) * 100) : 0;
                     $isChecked = in_array($pId, $selectedIds);
                 ?>
-                  <label class="bs-prod-card<?= $isChecked ? ' is-selected' : '' ?>" data-name="<?= escapeHtml(mb_strtolower($p['name'])) ?>" data-title="<?= escapeHtml($p['name']) ?>" data-price="<?= escapeHtml(formatVND($p['price'])) ?>" data-img="<?= escapeHtml($pImg) ?>">
+                  <label class="bs-prod-card<?= $isChecked ? ' is-selected' : '' ?>" data-id="<?= $pId ?>" data-name="<?= escapeHtml(mb_strtolower($p['name'])) ?>" data-title="<?= escapeHtml($p['name']) ?>" data-price="<?= escapeHtml(formatVND($pSell)) ?>" data-old-price="<?= $pHasDisc ? escapeHtml(formatVND($pBase)) : '' ?>" data-discount-pct="<?= $pDiscPct ?>" data-img="<?= escapeHtml($pImg) ?>">
                     <input type="checkbox" class="bs-prod-checkbox" value="<?= $pId ?>" <?= $isChecked ? 'checked' : '' ?>>
                     <img class="bs-prod-thumb" src="<?= escapeHtml($pImg) ?>" alt="<?= escapeHtml($p['name']) ?>" onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=160&auto=format&fit=crop&q=80';">
                     <div class="bs-prod-info">
                       <strong class="bs-prod-name" title="<?= escapeHtml($p['name']) ?>"><?= escapeHtml($p['name']) ?></strong>
-                      <span class="bs-prod-price"><?= formatVND($p['price']) ?></span>
+                      <span class="bs-prod-price"><?= formatVND($pSell) ?><?php if ($pHasDisc): ?> <del style="color:#94a3b8;font-weight:500;font-size:11px;"><?= formatVND($pBase) ?></del> <span class="cell-discount-badge">-<?= $pDiscPct ?>%</span><?php endif; ?></span>
                     </div>
                   </label>
                 <?php endforeach; ?>
@@ -11092,9 +11576,12 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
 
   <dialog id="record-dialog" aria-labelledby="dialog-title">
     <div class="modal-head">
-      <div>
-        <h2 id="dialog-title">Thêm mới</h2>
-        <p id="dialog-description">Điền thông tin để cập nhật dữ liệu.</p>
+      <div class="rd-head-title-wrap">
+        <span class="rd-head-icon" id="dialog-head-icon" aria-hidden="true"><?= ffIcon('edit', 18) ?></span>
+        <div>
+          <h2 id="dialog-title">Thêm mới</h2>
+          <p id="dialog-description">Điền thông tin để cập nhật dữ liệu.</p>
+        </div>
       </div>
       <button class="modal-close" type="button" id="dialog-close" aria-label="Đóng">×</button>
     </div>
@@ -11649,7 +12136,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         products: {
           singular: 'sản phẩm', statusOptions: ['Đang bán', 'Tạm hết'],
           columns: [{ key: 'name', label: 'Sản phẩm' }, { key: 'category', label: 'Danh mục' }, { key: 'restaurant', label: 'Cửa hàng' }, { key: 'price', label: 'Giá bán' }, { key: 'toppings', label: 'Tùy chọn' }, { key: 'status', label: 'Trạng thái' }],
-          fields: [{ key: 'name', label: 'Tên sản phẩm', required: true }, { key: 'category', label: 'Danh mục', required: true }, { key: 'restaurant', label: 'Nhà hàng', required: true }, { key: 'address', label: 'Địa chỉ món ăn', required: true }, { key: 'image', label: 'URL ảnh món ăn', type: 'image' }, { key: 'price', label: 'Giá bán (đ)', type: 'number', min: 0, required: true }, { key: 'status', label: 'Trạng thái', type: 'status' }],
+          fields: [{ key: 'name', label: 'Tên sản phẩm', required: true }, { key: 'category', label: 'Danh mục', required: true }, { key: 'restaurant', label: 'Nhà hàng', required: true }, { key: 'address', label: 'Địa chỉ món ăn', required: true }, { key: 'image', label: 'URL ảnh món ăn', type: 'image' }, { key: 'price', label: 'Giá gốc (đ)', type: 'number', min: 0, required: true }, { key: 'discountPrice', label: 'Giá ưu đãi (đ, 0 = không giảm)', type: 'number', min: 0 }, { key: 'status', label: 'Trạng thái', type: 'status' }],
         },
         restaurants: {
           singular: 'quán ăn', statusOptions: ['Đang hoạt động', 'Đã ẩn'],
@@ -12530,6 +13017,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
                   id: numId,
                   name: currentRecord.name,
                   price: currentRecord.price,
+                  discountPrice: Number(currentRecord.discountPrice) || 0,
                   categoryId: currentRecord.categoryId || 1,
                   image: currentRecord.image,
                   gallery: Array.isArray(currentRecord.gallery) ? currentRecord.gallery : (currentRecord.image ? [currentRecord.image] : []),
@@ -12994,7 +13482,13 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
                 const label = parts.length ? parts.join(' • ') : 'Mặc định';
                 return `<td><span class="topping-pill${parts.length ? '' : ' is-empty'}">${parts.length ? `${ffIcon('sliders', 12)} ` : ''}${escapeHtml(label)}</span></td>`;
               }
-              if (column.key === 'price' || column.key === 'total') return `<td><span class="cell-money">${escapeHtml(money(value))}</span></td>`;
+              if (column.key === 'price' || column.key === 'total') {
+                if (collection === 'products' && Number(record.discountPrice) > 0 && Number(record.discountPrice) < Number(value)) {
+                  const pct = Math.round(((Number(value) - Number(record.discountPrice)) / Number(value)) * 100);
+                  return `<td><div style="display:flex;flex-direction:column;gap:2px;"><div style="display:inline-flex;align-items:center;gap:5px;"><span class="cell-money">${escapeHtml(money(record.discountPrice))}</span><span class="cell-discount-badge">-${pct}%</span></div><span style="font-size:11px;color:#94a3b8;text-decoration:line-through;">${escapeHtml(money(value))}</span></div></td>`;
+                }
+                return `<td><span class="cell-money">${escapeHtml(money(value))}</span></td>`;
+              }
               if (column.key === 'image' && value) {
                 const resolved = resolveAdminMediaUrl(value);
                 const gCount = Array.isArray(record.gallery) ? record.gallery.length : 1;
@@ -13191,6 +13685,14 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         document.querySelector('#add-button span').textContent = `Thêm ${schemas[collection].singular}`;
         addButton.hidden = collection === 'orders';
         addButton.style.display = collection === 'orders' ? 'none' : '';
+        const toggleBulkBtn = document.getElementById('toggle-bulk-discount-btn');
+        const bulkBar = document.getElementById('products-bulk-discount-bar');
+        if (toggleBulkBtn) {
+          const showBulkBtn = activeSection === 'products';
+          toggleBulkBtn.hidden = !showBulkBtn;
+          toggleBulkBtn.style.display = showBulkBtn ? 'inline-flex' : 'none';
+          if (!showBulkBtn && bulkBar) bulkBar.hidden = true;
+        }
         document.getElementById('dashboard-stats').hidden = activeSection !== 'dashboard';
         document.getElementById('section-purpose').hidden = activeSection !== 'dashboard';
         document.getElementById('sales-analytics').hidden = activeSection !== 'dashboard';
@@ -13213,32 +13715,47 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         const schema = schemas[collection];
         editingId = record ? record.id : null;
         document.getElementById('save-button').disabled = false;
+        const headIconEl = document.getElementById('dialog-head-icon');
+        if (headIconEl) {
+          headIconEl.innerHTML = record
+            ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>'
+            : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>';
+        }
         document.getElementById('dialog-title').textContent = `${record ? 'Chỉnh sửa' : 'Thêm'} ${schema.singular}`;
         document.getElementById('dialog-description').textContent = record ? 'Cập nhật thông tin bên dưới.' : 'Điền thông tin để thêm dữ liệu mới.';
         document.getElementById('save-button').textContent = record ? 'Lưu thay đổi' : 'Thêm mới';
+        const fullWidthKeys = new Set(['name', 'address', 'description', 'email', 'url', 'image']);
         document.getElementById('form-fields').innerHTML = schema.fields.map((field) => {
           const value = record ? (field.key === 'image' ? record.image || '' : record[field.key] ?? '') : (field.type === 'status' ? schema.statusOptions[0] : '');
           const required = field.required ? 'required' : '';
+          const spanClass = (fullWidthKeys.has(field.key) || schema.fields.length === 1) ? ' field-span-full' : '';
           const inputType = field.type === 'status' ? 'select' : 'input';
           if (inputType === 'select') {
             const options = schema.statusOptions.map((option) => `<option value="${escapeHtml(option)}" ${value === option ? 'selected' : ''}>${escapeHtml(option)}</option>`).join('');
-            return `<div class="field"><label for="field-${field.key}">${escapeHtml(field.label)}</label><select id="field-${field.key}" name="${field.key}" ${required}>${options}</select></div>`;
+            return `<div class="field${spanClass}"><label for="field-${field.key}">${escapeHtml(field.label)}</label><select id="field-${field.key}" name="${field.key}" ${required}>${options}</select></div>`;
           }
           if (field.type === 'image') {
-            return `<div class="field image-field">
-              <label for="field-image">URL ảnh món ăn</label>
-              <input id="field-image" name="image" type="text" maxlength="500" value="${escapeHtml(value)}" placeholder="https://..." required>
-              <div class="image-upload">
-                <label for="field-image-file">Hoặc tải ảnh từ thiết bị</label>
-                <input id="field-image-file" type="file" accept="image/jpeg,image/png,image/webp">
-                <span class="image-upload-hint">Hỗ trợ JPG, PNG, WebP; dung lượng tối đa 5 MB. Ảnh tải lên sẽ thay URL hiện tại.</span>
+            return `<div class="field image-field field-span-full">
+              <div class="rd-media-card">
+                <div class="rd-media-inputs">
+                  <label for="field-image">URL ảnh món ăn</label>
+                  <input id="field-image" name="image" type="text" maxlength="500" value="${escapeHtml(value)}" placeholder="https://..." required>
+                  <div class="image-upload">
+                    <label for="field-image-file">Hoặc tải ảnh từ thiết bị</label>
+                    <input id="field-image-file" type="file" accept="image/jpeg,image/png,image/webp">
+                    <span class="image-upload-hint">Hỗ trợ JPG, PNG, WebP; tối đa 5 MB. Ảnh tải lên sẽ thay URL hiện tại.</span>
+                  </div>
+                </div>
+                <div class="rd-media-preview-wrap">
+                  <img class="image-preview" id="image-preview" alt="Xem trước ảnh món ăn" ${value ? `src="${escapeHtml(value)}"` : 'hidden'}>
+                  <span style="font-size:12px;color:#94a3b8;font-weight:600;padding:12px;text-align:center;">Chưa có ảnh xem trước</span>
+                </div>
               </div>
-              <img class="image-preview" id="image-preview" alt="Xem trước ảnh món ăn" ${value ? `src="${escapeHtml(value)}"` : 'hidden'}>
             </div>`;
           }
           const type = field.type || 'text';
           const numericAttributes = type === 'number' ? `min="${field.min ?? 0}" step="1"` : '';
-          return `<div class="field"><label for="field-${field.key}">${escapeHtml(field.label)}</label><input id="field-${field.key}" name="${field.key}" type="${type}" value="${escapeHtml(value)}" ${numericAttributes} ${required}></div>`;
+          return `<div class="field${spanClass}"><label for="field-${field.key}">${escapeHtml(field.label)}</label><input id="field-${field.key}" name="${field.key}" type="${type}" value="${escapeHtml(value)}" ${numericAttributes} ${required}></div>`;
         }).join('');
 
         if (collection === 'products') {
@@ -14129,6 +14646,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
       const prevSubtitle = document.getElementById('preview-bs-subtitle');
       const prevBadge = document.getElementById('preview-bs-badge');
       const prevTimer = document.getElementById('preview-bs-timer');
+      const prevDays = document.getElementById('preview-bs-days');
       const prevHours = document.getElementById('preview-bs-hours');
       const prevMinutes = document.getElementById('preview-bs-minutes');
       const prevSeconds = document.getElementById('preview-bs-seconds');
@@ -14149,6 +14667,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         if (!prevHours || !prevMinutes || !prevSeconds) return;
         const raw = bsEndTimeInput?.value || '';
         if (!raw) {
+          if (prevDays) prevDays.textContent = '00';
           prevHours.textContent = '00';
           prevMinutes.textContent = '00';
           prevSeconds.textContent = '00';
@@ -14156,10 +14675,13 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         }
         const targetMs = new Date(raw.replace('T', ' ').replace(/-/g, '/') + ':00').getTime();
         let diff = Number.isFinite(targetMs) ? Math.max(0, Math.floor((targetMs - Date.now()) / 1000)) : 0;
+        const days = Math.floor(diff / 86400);
+        diff %= 86400;
         const hrs = Math.floor(diff / 3600);
         diff %= 3600;
         const mins = Math.floor(diff / 60);
         const secs = diff % 60;
+        if (prevDays) prevDays.textContent = String(days).padStart(2, '0');
         prevHours.textContent = String(hrs).padStart(2, '0');
         prevMinutes.textContent = String(mins).padStart(2, '0');
         prevSeconds.textContent = String(secs).padStart(2, '0');
@@ -14186,13 +14708,17 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           const card = cb.closest('.bs-prod-card');
           const title = card?.dataset.title || '';
           const price = card?.dataset.price || '';
+          const oldPrice = card?.dataset.oldPrice || '';
+          const discPct = Number(card?.dataset.discountPct || 0);
           const img = card?.dataset.img || '';
+          const oldHtml = oldPrice ? ` <del style="color:#94a3b8;font-weight:500;font-size:10px;">${escapeHtml(oldPrice)}</del>` : '';
+          const pctHtml = discPct > 0 ? ` <span class="cell-discount-badge">-${discPct}%</span>` : '';
           return `
             <div class="bs-preview-mini-card">
               <img src="${escapeHtml(img)}" alt="${escapeHtml(title)}">
               <div class="bs-preview-mini-info">
                 <strong class="bs-preview-mini-name">${escapeHtml(title)}</strong>
-                <span class="bs-preview-mini-price">${escapeHtml(price)}</span>
+                <span class="bs-preview-mini-price">${escapeHtml(price)}${oldHtml}${pctHtml}</span>
               </div>
             </div>
           `;
@@ -14320,6 +14846,143 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
       renderPreviewProducts();
       updatePreviewCountdown();
       setInterval(updatePreviewCountdown, 1000);
+
+      // Toggle bulk original-price discount bar on Products section
+      document.getElementById('toggle-bulk-discount-btn')?.addEventListener('click', () => {
+        const bar = document.getElementById('products-bulk-discount-bar');
+        if (bar) bar.hidden = !bar.hidden;
+      });
+
+      function syncUpdatedProductPrices(updatedList) {
+        if (!Array.isArray(updatedList) || !updatedList.length) return;
+        const mapById = new Map(updatedList.map(item => [Number(item.id), item]));
+        data.products = data.products.map((prod) => {
+          const u = mapById.get(Number(prod.id));
+          if (!u) return prod;
+          return { ...prod, price: Number(u.base_price), discountPrice: Number(u.discount_price) };
+        });
+        document.querySelectorAll('.bs-prod-card').forEach((card) => {
+          const pid = Number(card.dataset.id || card.querySelector('.bs-prod-checkbox')?.value || 0);
+          const u = mapById.get(pid);
+          if (!u) return;
+          const baseP = Number(u.base_price);
+          const discP = Number(u.discount_price);
+          const hasDisc = discP > 0 && discP < baseP;
+          const sellP = hasDisc ? discP : baseP;
+          const pct = hasDisc ? Math.round(((baseP - discP) / baseP) * 100) : 0;
+          const sellStr = money(sellP);
+          const oldStr = hasDisc ? money(baseP) : '';
+          card.dataset.price = sellStr;
+          card.dataset.oldPrice = oldStr;
+          card.dataset.discountPct = String(pct);
+          const priceEl = card.querySelector('.bs-prod-price');
+          if (priceEl) {
+            priceEl.innerHTML = hasDisc
+              ? `${escapeHtml(sellStr)} <del style="color:#94a3b8;font-weight:500;font-size:11px;">${escapeHtml(oldStr)}</del> <span class="cell-discount-badge">-${pct}%</span>`
+              : escapeHtml(sellStr);
+          }
+        });
+        renderPreviewProducts();
+        if (typeof renderTable === 'function' && sections[activeSection]?.collection === 'products') {
+          renderTable();
+        }
+      }
+
+      async function applyBulkOriginalDiscount({ scope, mode, percent, button }) {
+        let productIds = [];
+        if (scope === 'bestseller') {
+          productIds = Array.from(document.querySelectorAll('.bs-prod-checkbox:checked'))
+            .map(cb => Number(cb.value))
+            .filter(v => v > 0);
+          if (!productIds.length) {
+            showToast('Vui lòng chọn ít nhất 1 món Best Seller trước khi áp dụng.', true);
+            return;
+          }
+        }
+        const origHtml = button ? button.innerHTML : '';
+        if (button) {
+          button.disabled = true;
+          button.innerHTML = '<span>Đang áp dụng...</span>';
+        }
+        try {
+          const res = await fetch('api.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'apply_bulk_discount',
+              scope,
+              mode,
+              percent,
+              productIds
+            })
+          });
+          const json = await res.json();
+          if (!res.ok || !json.success) {
+            throw new Error(json?.message || 'Không thể cập nhật giảm giá gốc hàng loạt.');
+          }
+          syncUpdatedProductPrices(json.data?.products || []);
+          showToast(json.message || 'Đã cập nhật giảm giá gốc thành công!');
+        } catch (err) {
+          showToast(err.message || 'Lỗi khi cập nhật giá ưu đãi.', true);
+        } finally {
+          if (button) {
+            button.disabled = false;
+            button.innerHTML = origHtml;
+          }
+        }
+      }
+
+      function setupBulkDiscountBar(barId, { pctInputId, modeSelectId, scopeSelectId, applyBtnId, clearBtnId }) {
+        const bar = document.getElementById(barId);
+        if (!bar) return;
+        const pctInput = document.getElementById(pctInputId);
+        const modeSelect = document.getElementById(modeSelectId);
+        const scopeSelect = scopeSelectId ? document.getElementById(scopeSelectId) : null;
+        const applyBtn = document.getElementById(applyBtnId);
+        const clearBtn = document.getElementById(clearBtnId);
+
+        bar.querySelectorAll('.bulk-preset-pill').forEach((pill) => {
+          pill.addEventListener('click', () => {
+            const pct = Number(pill.dataset.pct || 20);
+            if (pctInput) pctInput.value = String(pct);
+            bar.querySelectorAll('.bulk-preset-pill').forEach(p => p.classList.toggle('is-active', p === pill));
+          });
+        });
+
+        pctInput?.addEventListener('input', () => {
+          const cur = Number(pctInput.value || 0);
+          bar.querySelectorAll('.bulk-preset-pill').forEach(p => p.classList.toggle('is-active', Number(p.dataset.pct) === cur));
+        });
+
+        applyBtn?.addEventListener('click', () => {
+          const pct = Math.max(1, Math.min(70, Math.round(Number(pctInput?.value || 20))));
+          if (pctInput) pctInput.value = String(pct);
+          const scope = scopeSelect ? scopeSelect.value : (bar.dataset.defaultScope || 'all');
+          const mode = modeSelect ? modeSelect.value : 'markup';
+          applyBulkOriginalDiscount({ scope, mode, percent: pct, button: applyBtn });
+        });
+
+        clearBtn?.addEventListener('click', () => {
+          const scope = scopeSelect ? scopeSelect.value : (bar.dataset.defaultScope || 'all');
+          applyBulkOriginalDiscount({ scope, mode: 'markup', percent: 0, button: clearBtn });
+        });
+      }
+
+      setupBulkDiscountBar('products-bulk-discount-bar', {
+        pctInputId: 'prod-bulk-pct',
+        modeSelectId: 'prod-bulk-mode',
+        scopeSelectId: null,
+        applyBtnId: 'prod-bulk-apply-btn',
+        clearBtnId: 'prod-bulk-clear-btn'
+      });
+
+      setupBulkDiscountBar('bs-bulk-discount-bar', {
+        pctInputId: 'bs-bulk-pct',
+        modeSelectId: 'bs-bulk-mode',
+        scopeSelectId: 'bs-bulk-scope',
+        applyBtnId: 'bs-bulk-apply-btn',
+        clearBtnId: 'bs-bulk-clear-btn'
+      });
 
       // Save Best Seller configuration
       document.getElementById('btn-save-bestseller')?.addEventListener('click', async () => {

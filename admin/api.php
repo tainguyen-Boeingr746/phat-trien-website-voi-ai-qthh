@@ -233,6 +233,100 @@ switch ($action) {
         jsonSuccess('Đã xóa món ăn thành công!');
         break;
 
+    case 'apply_bulk_discount':
+        $scope = ($body['scope'] ?? 'bestseller') === 'all' ? 'all' : 'bestseller';
+        $mode = ($body['mode'] ?? 'markup') === 'discount' ? 'discount' : 'markup';
+        $percent = (int)round((float)($body['percent'] ?? 20));
+        if ($percent < 0 || $percent > 70) {
+            jsonError('Tỷ lệ giảm giá phải từ 0% đến 70%.');
+        }
+
+        $targetIds = [];
+        if ($scope === 'bestseller') {
+            $rawIds = $body['productIds'] ?? [];
+            if (is_array($rawIds)) {
+                $targetIds = array_values(array_unique(array_filter(array_map('intval', $rawIds), fn($v) => $v > 0)));
+            }
+            if (empty($targetIds)) {
+                $bsContent = $db->query("SELECT content FROM website_content WHERE collection_name = 'bestseller' LIMIT 1")->fetchColumn();
+                $bsCfg = $bsContent ? json_decode($bsContent, true) : null;
+                if (!empty($bsCfg['product_ids']) && is_array($bsCfg['product_ids'])) {
+                    $targetIds = array_values(array_unique(array_filter(array_map('intval', $bsCfg['product_ids']), fn($v) => $v > 0)));
+                }
+            }
+            if (empty($targetIds)) {
+                jsonError('Chưa có món ăn Best Seller nào được chọn.');
+            }
+        }
+
+        if ($scope === 'all') {
+            $rows = $db->query("SELECT id, base_price, discount_price FROM products ORDER BY id ASC")->fetchAll();
+        } else {
+            $placeholders = implode(',', array_fill(0, count($targetIds), '?'));
+            $selStmt = $db->prepare("SELECT id, base_price, discount_price FROM products WHERE id IN ($placeholders)");
+            $selStmt->execute($targetIds);
+            $rows = $selStmt->fetchAll();
+        }
+
+        if (empty($rows)) {
+            jsonError('Không tìm thấy sản phẩm phù hợp để cập nhật.');
+        }
+
+        $updStmt = $db->prepare("UPDATE products SET base_price = ?, discount_price = ?, updated_at = NOW() WHERE id = ?");
+        $updatedList = [];
+
+        $db->beginTransaction();
+        try {
+            foreach ($rows as $row) {
+                $pid = (int)$row['id'];
+                $curBase = (int)round((float)$row['base_price']);
+                $curDisc = (int)round((float)($row['discount_price'] ?? 0));
+                $sellPrice = ($curDisc > 0 && $curDisc < $curBase) ? $curDisc : ($curDisc > 0 ? $curDisc : $curBase);
+                if ($sellPrice <= 0 && $curBase <= 0) continue;
+
+                if ($percent === 0) {
+                    $newBase = $sellPrice > 0 ? $sellPrice : $curBase;
+                    $newDisc = $newBase;
+                } elseif ($mode === 'discount') {
+                    $refBase = max($curBase, $sellPrice);
+                    $newDisc = (int)(round(($refBase * (100 - $percent) / 100) / 1000) * 1000);
+                    $newDisc = max(1000, min($refBase - 1000, $newDisc));
+                    $newBase = $refBase;
+                } else {
+                    $newBase = (int)(ceil(($sellPrice / (1 - $percent / 100)) / 1000) * 1000);
+                    $minGap = $sellPrice < 25000 ? 3000 : 5000;
+                    if ($newBase - $sellPrice < $minGap) {
+                        $newBase = (int)(ceil(($sellPrice + $minGap) / 1000) * 1000);
+                    }
+                    $newDisc = $sellPrice;
+                }
+
+                $updStmt->execute([$newBase, $newDisc, $pid]);
+                $updatedList[] = [
+                    'id' => $pid,
+                    'base_price' => $newBase,
+                    'discount_price' => $newDisc,
+                ];
+            }
+            $db->commit();
+        } catch (Throwable $e) {
+            if ($db->inTransaction()) $db->rollBack();
+            jsonError('Không thể cập nhật giá ưu đãi hàng loạt: ' . $e->getMessage());
+        }
+
+        $msg = $percent === 0
+            ? 'Đã gỡ giảm giá gốc cho ' . count($updatedList) . ' sản phẩm.'
+            : 'Đã áp dụng mức giảm ' . $percent . '% cho ' . count($updatedList) . ' sản phẩm.';
+
+        jsonSuccess($msg, [
+            'updated' => count($updatedList),
+            'percent' => $percent,
+            'scope' => $scope,
+            'mode' => $mode,
+            'products' => $updatedList,
+        ]);
+        break;
+
     case 'save_category':
         $id   = (int)($body['id'] ?? 0);
         $name = trim($body['name'] ?? '');

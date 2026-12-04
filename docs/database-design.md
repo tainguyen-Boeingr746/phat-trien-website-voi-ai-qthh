@@ -1,4 +1,4 @@
-# THIẾT KẾ CƠ SỞ DỮ LIỆU FASTFOOD (16 BẢNG)
+N# THIẾT KẾ CƠ SỞ DỮ LIỆU FASTFOOD (16 BẢNG)
 
 Hệ thống cơ sở dữ liệu MySQL chuẩn hóa dạng chuẩn 3NF, sử dụng `InnoDB`, bộ mã `utf8mb4_unicode_ci`.
 

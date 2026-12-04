@@ -1,0 +1,185 @@
+<?php
+/**
+ * FASTFOOD - Grab-style Distance & Shipping Fee Calculator
+ */
+
+/**
+ * Tính khoảng cách đường đi thực tế (km) từ 2 tọa độ bằng công thức Haversine (nhân hệ số đường phố 1.25)
+ */
+function haversineDistanceKm(float $lat1, float $lng1, float $lat2, float $lng2): float {
+    $earthRadiusKm = 6371.0;
+    $dLat = deg2rad($lat2 - $lat1);
+    $dLng = deg2rad($lng2 - $lng1);
+    $a = sin($dLat / 2) * sin($dLat / 2)
+       + cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * sin($dLng / 2) * sin($dLng / 2);
+    $c = 2 * atan2(sqrt($a), sqrt(1 - $a));
+    $straightKm = $earthRadiusKm * $c;
+    $roadKm = $straightKm * 1.25;
+    return max(0.1, round($roadKm, 1));
+}
+
+/**
+ * Tính giá ship theo bậc thang giống GrabFood:
+ * - 0 - 2.0 km: 14.000 đ (giá mở cửa)
+ * - > 2.0 - 5.0 km: +4.000 đ / km
+ * - > 5.0 km: +5.000 đ / km
+ */
+function calculateGrabShippingFee(float $distanceKm): float {
+    if ($distanceKm <= 2.0) {
+        return 14000.0;
+    }
+    if ($distanceKm <= 5.0) {
+        $extraKm = ceil($distanceKm - 2.0);
+        return 14000.0 + ($extraKm * 4000.0);
+    }
+    $extraBeyond5 = ceil($distanceKm - 5.0);
+    return 26000.0 + ($extraBeyond5 * 5000.0);
+}
+
+/**
+ * Ước tính thời gian giao hàng dự kiến (phút)
+ */
+function estimateDeliveryMinutes(float $distanceKm): int {
+    return 12 + (int)ceil($distanceKm * 3);
+}
+
+/**
+ * Ước lượng tọa độ GPS tại Buôn Ma Thuột theo tên đường trong địa chỉ (fallback khi không bật GPS)
+ */
+function estimateCoordinatesFromAddress(string $address): ?array {
+    $addr = mb_strtolower(trim($address), 'UTF-8');
+    if ($addr === '') return null;
+
+    $streets = [
+        'nguyễn tất thành' => [12.6810, 108.0518],
+        'phan chu trinh'   => [12.6680, 108.0448],
+        'lê duẩn'          => [12.6625, 108.0345],
+        'hoàng diệu'       => [12.6821, 108.0385],
+        'y jút'            => [12.6785, 108.0370],
+        'lý thường kiệt'   => [12.6805, 108.0398],
+        'nguyễn công trứ'  => [12.6762, 108.0431],
+        'y moan'           => [12.6952, 108.0528],
+        'ama khê'          => [12.6924, 108.0467],
+        'lê thánh tông'    => [12.6812, 108.0428],
+        'nguyễn lâm'       => [12.6745, 108.0412],
+        'giải phóng'       => [12.6980, 108.0610],
+        'hùng vương'       => [12.6845, 108.0450],
+        'ngô quyền'        => [12.6838, 108.0415],
+        'trần phú'         => [12.6750, 108.0365],
+        'mai hắc đế'       => [12.6690, 108.0310],
+        'điện biên phủ'    => [12.6860, 108.0355],
+        'hà huy tập'       => [12.7040, 108.0580],
+        'phạm ngũ lão'     => [12.6890, 108.0285],
+        'phan bội châu'    => [12.6798, 108.0352],
+        'trường chinh'     => [12.6675, 108.0510],
+        'nguyễn văn cừ'    => [12.6945, 108.0680],
+        'tân lợi'          => [12.7010, 108.0490],
+        'tân an'           => [12.7080, 108.0630],
+        'tự an'            => [12.6710, 108.0520],
+        'khánh xuân'       => [12.6420, 108.0210],
+        'hòa thắng'        => [12.6680, 108.1120],
+        'ea tam'           => [12.6520, 108.0260],
+    ];
+
+    foreach ($streets as $keyword => $coords) {
+        if (mb_strpos($addr, $keyword) !== false) {
+            return ['lat' => $coords[0], 'lng' => $coords[1], 'matched_street' => $keyword];
+        }
+    }
+
+    // Nếu địa chỉ ở Buôn Ma Thuột / Đắk Lắk nhưng chưa khớp tên đường cụ thể -> tạo offset ổn định quanh trung tâm BMT
+    $hash = crc32($addr);
+    $latOffset = (($hash % 40) - 20) * 0.0012; // ~ ±2.5km
+    $lngOffset = ((($hash >> 6) % 40) - 20) * 0.0012;
+    return [
+        'lat' => 12.6795 + $latOffset,
+        'lng' => 108.0435 + $lngOffset,
+        'matched_street' => 'area_estimate'
+    ];
+}
+
+/**
+ * Lấy thông tin quán ăn chính của giỏ hàng (kèm tọa độ)
+ */
+function getCartPrimaryRestaurant(PDO $db, array $cart): array {
+    $restaurantId = 1;
+    foreach ($cart as $id => $item) {
+        $prodId = !empty($item['productId']) ? (int)$item['productId'] : (int)preg_replace('/\D/', '', (string)$id);
+        if ($prodId > 0) {
+            $stmt = $db->prepare("SELECT restaurant_id FROM products WHERE id = ? LIMIT 1");
+            $stmt->execute([$prodId]);
+            $rid = (int)($stmt->fetchColumn() ?: 0);
+            if ($rid > 0) {
+                $restaurantId = $rid;
+                break;
+            }
+        }
+    }
+
+    $rStmt = $db->prepare("SELECT id, name, address, latitude, longitude FROM restaurants WHERE id = ? LIMIT 1");
+    $rStmt->execute([$restaurantId]);
+    $rest = $rStmt->fetch(PDO::FETCH_ASSOC);
+
+    if (!$rest) {
+        return [
+            'id'        => 1,
+            'name'      => 'Burger King Station - Buôn Ma Thuột',
+            'address'   => '25 Nguyễn Tất Thành, Buôn Ma Thuột, Đắk Lắk',
+            'latitude'  => 12.6795,
+            'longitude' => 108.0505,
+        ];
+    }
+
+    if (empty($rest['latitude']) || empty($rest['longitude'])) {
+        $rest['latitude'] = 12.6795;
+        $rest['longitude'] = 108.0505;
+    } else {
+        $rest['latitude'] = (float)$rest['latitude'];
+        $rest['longitude'] = (float)$rest['longitude'];
+    }
+    return $rest;
+}
+
+/**
+ * Tính toàn bộ thông tin giao hàng chuẩn Grab cho giỏ hàng
+ */
+function computeOrderShipping(PDO $db, array $cart, ?float $customerLat = null, ?float $customerLng = null, string $address = ''): array {
+    $rest = getCartPrimaryRestaurant($db, $cart);
+    $source = 'default';
+
+    if ($customerLat !== null && $customerLng !== null && abs($customerLat) > 0.001 && abs($customerLng) > 0.001) {
+        $source = 'gps';
+    } elseif (trim($address) !== '') {
+        $est = estimateCoordinatesFromAddress($address);
+        if ($est) {
+            $customerLat = $est['lat'];
+            $customerLng = $est['lng'];
+            $source = 'address';
+        }
+    }
+
+    if ($customerLat !== null && $customerLng !== null && abs($customerLat) > 0.001 && abs($customerLng) > 0.001) {
+        $distanceKm = haversineDistanceKm((float)$rest['latitude'], (float)$rest['longitude'], $customerLat, $customerLng);
+        $fee = calculateGrabShippingFee($distanceKm);
+        $eta = estimateDeliveryMinutes($distanceKm);
+    } else {
+        $distanceKm = null;
+        $fee = 14000.0; // Giá mở cửa 2km đầu mặc định khi chưa chọn địa chỉ
+        $eta = 18;
+    }
+
+    return [
+        'restaurant_id'      => (int)$rest['id'],
+        'restaurant_name'    => $rest['name'],
+        'restaurant_address' => $rest['address'],
+        'restaurant_lat'     => (float)$rest['latitude'],
+        'restaurant_lng'     => (float)$rest['longitude'],
+        'customer_lat'       => $customerLat,
+        'customer_lng'       => $customerLng,
+        'distance_km'        => $distanceKm,
+        'eta_minutes'        => $eta,
+        'shipping_fee'       => $fee,
+        'source'             => $source,
+    ];
+}
+

@@ -904,10 +904,24 @@
 .bestseller-countdown {
   display: inline-flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 4px;
   font-weight: 900;
   color: #ffffff;
   font-size: 0.92rem;
+}
+
+.bs-day-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-right: 4px;
+}
+
+.bs-timer-day-text {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.95);
 }
 
 .bs-timer-unit {
