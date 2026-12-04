@@ -14,19 +14,26 @@ $body = json_decode($raw, true) ?: [];
 $lat = isset($body['lat']) && $body['lat'] !== '' && $body['lat'] !== null ? (float)$body['lat'] : null;
 $lng = isset($body['lng']) && $body['lng'] !== '' && $body['lng'] !== null ? (float)$body['lng'] : null;
 $address = trim((string)($body['address'] ?? $_GET['address'] ?? ''));
+$productId = (int)($body['product_id'] ?? $_GET['product_id'] ?? 0);
 
-$cart = $_SESSION['cart'] ?? [];
-$selectedCart = array_filter($cart, function ($item) {
-    return !isset($item['selected']) || !empty($item['selected']);
-});
+if ($productId > 0) {
+    $targetCart = [['productId' => $productId]];
+} else {
+    $cart = $_SESSION['cart'] ?? [];
+    $selectedCart = array_filter($cart, function ($item) {
+        return !isset($item['selected']) || !empty($item['selected']);
+    });
+    $targetCart = $selectedCart ?: $cart;
+}
 
-$shipInfo = computeOrderShipping($db, $selectedCart ?: $cart, $lat, $lng, $address);
+$shipInfo = computeOrderShipping($db, $targetCart, $lat, $lng, $address);
 
 if ($shipInfo['customer_lat'] !== null && $shipInfo['customer_lng'] !== null) {
+    $savedPrev = $_SESSION['delivery_location'] ?? [];
     $_SESSION['delivery_location'] = [
         'lat'     => $shipInfo['customer_lat'],
         'lng'     => $shipInfo['customer_lng'],
-        'address' => $address,
+        'address' => $address !== '' ? $address : (string)($savedPrev['address'] ?? ''),
     ];
 }
 

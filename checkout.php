@@ -755,35 +755,7 @@ require_once ROOT_PATH . '/includes/header.php';
           </div>
         <?php endif; ?>
 
-        <?php if ($appliedCoupon): ?>
-          <div id="checkout-voucher-box" class="summary-voucher-box is-applied">
-            <div class="svb-applied-top">
-              <span class="svb-code-pill"><?= escapeHtml($appliedCoupon['code']) ?></span>
-              <span class="svb-discount-pill">-<?= formatVND($foodDiscount) ?></span>
-            </div>
-            <div class="svb-applied-title">
-              <?= escapeHtml($appliedCoupon['title']) ?>
-            </div>
-            <div class="svb-applied-actions">
-              <button type="button" class="svb-action-btn svb-action-change" onclick="openCheckoutVoucherPicker()">Đổi mã</button>
-              <button type="button" class="svb-action-btn svb-action-remove" onclick="removeCheckoutVoucher('food')">Gỡ bỏ</button>
-            </div>
-          </div>
-        <?php else: ?>
-          <div id="checkout-voucher-box" class="summary-voucher-box">
-            <div class="svb-header" style="margin-bottom:0;">
-              <div>
-                <div class="svb-label">Voucher Giảm Giá</div>
-                <div style="font-size:0.75rem; color:#64748b; margin-top:2px;">Chọn hoặc nhập mã để giảm chi phí</div>
-              </div>
-              <button type="button" class="svb-picker-link" onclick="openCheckoutVoucherPicker()">
-                Chọn Voucher ➔
-              </button>
-            </div>
-          </div>
-        <?php endif; ?>
-
-        <!-- Mã Freeship theo sản phẩm trong đơn (Dùng kèm mã giảm món) -->
+        <!-- Mã Freeship theo sản phẩm trong đơn (Ưu tiên hiển thị trên cùng) -->
         <div id="checkout-freeship-box" class="svb-freeship-box <?= $appliedFreeship ? 'is-applied' : (!empty($freeshipSuggestions['already_free']) ? 'is-free-auto' : '') ?>">
           <?php if ($appliedFreeship): ?>
             <div class="svb-applied-top">
@@ -828,6 +800,34 @@ require_once ROOT_PATH . '/includes/header.php';
             <span>Chưa có mã Freeship khả dụng.</span>
           <?php endif; ?>
         </div>
+
+        <?php if ($appliedCoupon): ?>
+          <div id="checkout-voucher-box" class="summary-voucher-box is-applied">
+            <div class="svb-applied-top">
+              <span class="svb-code-pill"><?= escapeHtml($appliedCoupon['code']) ?></span>
+              <span class="svb-discount-pill">-<?= formatVND($foodDiscount) ?></span>
+            </div>
+            <div class="svb-applied-title">
+              <?= escapeHtml($appliedCoupon['title']) ?>
+            </div>
+            <div class="svb-applied-actions">
+              <button type="button" class="svb-action-btn svb-action-change" onclick="openCheckoutVoucherPicker()">Đổi mã</button>
+              <button type="button" class="svb-action-btn svb-action-remove" onclick="removeCheckoutVoucher('food')">Gỡ bỏ</button>
+            </div>
+          </div>
+        <?php else: ?>
+          <div id="checkout-voucher-box" class="summary-voucher-box">
+            <div class="svb-header" style="margin-bottom:0;">
+              <div>
+                <div class="svb-label">Voucher Giảm Giá</div>
+                <div style="font-size:0.75rem; color:#64748b; margin-top:2px;">Chọn hoặc nhập mã để giảm chi phí</div>
+              </div>
+              <button type="button" class="svb-picker-link" onclick="openCheckoutVoucherPicker()">
+                Chọn Voucher ➔
+              </button>
+            </div>
+          </div>
+        <?php endif; ?>
 
         <div id="points-discount-row" class="summary-row" style="color:#ea580c; display:none;">
           <span>Giảm giá từ điểm (<span id="points-used-text">0</span> điểm):</span>
@@ -955,6 +955,9 @@ document.addEventListener('DOMContentLoaded', function() {
         const lng = Number(pos.coords.longitude.toFixed(6));
         if (latInput) latInput.value = String(lat);
         if (lngInput) lngInput.value = String(lng);
+        try {
+          localStorage.setItem('ff_delivery_loc', JSON.stringify({ lat, lng, ts: Date.now() }));
+        } catch (e) {}
         // Reverse geocode nhẹ qua OpenStreetMap nếu ô địa chỉ đang trống
         if (addrInput && !addrInput.value.trim()) {
           try {

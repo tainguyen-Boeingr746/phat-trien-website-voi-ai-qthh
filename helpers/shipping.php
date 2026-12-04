@@ -37,10 +37,10 @@ function calculateGrabShippingFee(float $distanceKm): float {
 }
 
 /**
- * Ước tính thời gian giao hàng dự kiến (phút)
+ * Ước tính thời gian giao hàng dự kiến (phút) = thời gian chuẩn bị món + thời gian di chuyển (~3 phút/km)
  */
-function estimateDeliveryMinutes(float $distanceKm): int {
-    return 12 + (int)ceil($distanceKm * 3);
+function estimateDeliveryMinutes(float $distanceKm, int $prepMinutes = 12): int {
+    return max(10, $prepMinutes + (int)ceil($distanceKm * 3));
 }
 
 /**
@@ -99,18 +99,67 @@ function estimateCoordinatesFromAddress(string $address): ?array {
 }
 
 /**
- * Lấy thông tin quán ăn chính của giỏ hàng (kèm tọa độ)
+ * Suy ra tọa độ quán ăn từ DB hoặc ước lượng theo tên đường tại BMT
+ */
+function resolveRestaurantCoordinates(array $rest): array {
+    if (!empty($rest['latitude']) && !empty($rest['longitude'])) {
+        $rest['latitude'] = (float)$rest['latitude'];
+        $rest['longitude'] = (float)$rest['longitude'];
+        return $rest;
+    }
+
+    $addr = trim((string)($rest['address'] ?? ''));
+    if ($addr !== '') {
+        $est = estimateCoordinatesFromAddress($addr);
+        if ($est) {
+            $rest['latitude'] = (float)$est['lat'];
+            $rest['longitude'] = (float)$est['lng'];
+            return $rest;
+        }
+    }
+
+    $rest['latitude'] = 12.6795;
+    $rest['longitude'] = 108.0505;
+    return $rest;
+}
+
+/**
+ * Lấy tọa độ/địa chỉ định vị đã lưu trong Session hoặc hồ sơ người dùng
+ */
+function getSavedDeliveryLocation(?array $currentUser = null): array {
+    $saved = $_SESSION['delivery_location'] ?? [];
+    $lat = (isset($saved['lat']) && is_numeric($saved['lat']) && abs((float)$saved['lat']) > 0.001)
+        ? (float)$saved['lat']
+        : null;
+    $lng = (isset($saved['lng']) && is_numeric($saved['lng']) && abs((float)$saved['lng']) > 0.001)
+        ? (float)$saved['lng']
+        : null;
+    $address = trim((string)($saved['address'] ?? ($currentUser['address'] ?? '')));
+
+    return [
+        'lat'     => $lat,
+        'lng'     => $lng,
+        'address' => $address,
+    ];
+}
+
+/**
+ * Lấy thông tin quán ăn chính của giỏ hàng / món ăn (kèm tọa độ & thời gian chuẩn bị)
  */
 function getCartPrimaryRestaurant(PDO $db, array $cart): array {
     $restaurantId = 1;
+    $prepMinutes = 12;
     foreach ($cart as $id => $item) {
         $prodId = !empty($item['productId']) ? (int)$item['productId'] : (int)preg_replace('/\D/', '', (string)$id);
         if ($prodId > 0) {
-            $stmt = $db->prepare("SELECT restaurant_id FROM products WHERE id = ? LIMIT 1");
+            $stmt = $db->prepare("SELECT restaurant_id, prep_time_minutes FROM products WHERE id = ? LIMIT 1");
             $stmt->execute([$prodId]);
-            $rid = (int)($stmt->fetchColumn() ?: 0);
-            if ($rid > 0) {
-                $restaurantId = $rid;
+            $pRow = $stmt->fetch(PDO::FETCH_ASSOC);
+            if ($pRow) {
+                $rid = (int)($pRow['restaurant_id'] ?? 0);
+                if ($rid > 0) $restaurantId = $rid;
+                $pt = (int)($pRow['prep_time_minutes'] ?? 0);
+                if ($pt > 0) $prepMinutes = $pt;
                 break;
             }
         }
@@ -121,7 +170,7 @@ function getCartPrimaryRestaurant(PDO $db, array $cart): array {
     $rest = $rStmt->fetch(PDO::FETCH_ASSOC);
 
     if (!$rest) {
-        return [
+        $rest = [
             'id'        => 1,
             'name'      => 'Burger King Station - Buôn Ma Thuột',
             'address'   => '25 Nguyễn Tất Thành, Buôn Ma Thuột, Đắk Lắk',
@@ -130,21 +179,17 @@ function getCartPrimaryRestaurant(PDO $db, array $cart): array {
         ];
     }
 
-    if (empty($rest['latitude']) || empty($rest['longitude'])) {
-        $rest['latitude'] = 12.6795;
-        $rest['longitude'] = 108.0505;
-    } else {
-        $rest['latitude'] = (float)$rest['latitude'];
-        $rest['longitude'] = (float)$rest['longitude'];
-    }
+    $rest = resolveRestaurantCoordinates($rest);
+    $rest['prep_minutes'] = $prepMinutes;
     return $rest;
 }
 
 /**
- * Tính toàn bộ thông tin giao hàng chuẩn Grab cho giỏ hàng
+ * Tính toàn bộ thông tin giao hàng chuẩn Grab cho giỏ hàng / sản phẩm
  */
 function computeOrderShipping(PDO $db, array $cart, ?float $customerLat = null, ?float $customerLng = null, string $address = ''): array {
     $rest = getCartPrimaryRestaurant($db, $cart);
+    $prepMinutes = max(8, (int)($rest['prep_minutes'] ?? 12));
     $source = 'default';
 
     if ($customerLat !== null && $customerLng !== null && abs($customerLat) > 0.001 && abs($customerLng) > 0.001) {
@@ -161,11 +206,11 @@ function computeOrderShipping(PDO $db, array $cart, ?float $customerLat = null, 
     if ($customerLat !== null && $customerLng !== null && abs($customerLat) > 0.001 && abs($customerLng) > 0.001) {
         $distanceKm = haversineDistanceKm((float)$rest['latitude'], (float)$rest['longitude'], $customerLat, $customerLng);
         $fee = calculateGrabShippingFee($distanceKm);
-        $eta = estimateDeliveryMinutes($distanceKm);
+        $eta = estimateDeliveryMinutes($distanceKm, $prepMinutes);
     } else {
         $distanceKm = null;
         $fee = 14000.0; // Giá mở cửa 2km đầu mặc định khi chưa chọn địa chỉ
-        $eta = 18;
+        $eta = $prepMinutes + 6;
     }
 
     return [
@@ -177,6 +222,7 @@ function computeOrderShipping(PDO $db, array $cart, ?float $customerLat = null, 
         'customer_lat'       => $customerLat,
         'customer_lng'       => $customerLng,
         'distance_km'        => $distanceKm,
+        'prep_minutes'       => $prepMinutes,
         'eta_minutes'        => $eta,
         'shipping_fee'       => $fee,
         'source'             => $source,

@@ -245,33 +245,7 @@ require_once ROOT_PATH . '/includes/header.php';
           <span id="cart-ship-discount-amount" style="font-weight:700;">-<?= formatVND($shippingDiscount) ?></span>
         </div>
 
-        <!-- Mã Giảm Giá / Voucher Box -->
-        <div id="cart-voucher-box" class="summary-voucher-box <?= $appliedCoupon ? 'is-applied' : '' ?>">
-          <?php if ($appliedCoupon): ?>
-            <div class="svb-applied-top">
-              <span class="svb-code-pill"><?= escapeHtml($appliedCoupon['code']) ?></span>
-              <span class="svb-discount-pill">-<?= formatVND($foodDiscount) ?></span>
-            </div>
-            <div class="svb-applied-title">
-              <?= escapeHtml($appliedCoupon['title']) ?>
-            </div>
-            <div class="svb-applied-actions">
-              <button type="button" class="svb-action-btn svb-action-change" onclick="openCartVoucherPicker()">Đổi mã</button>
-              <button type="button" class="svb-action-btn svb-action-remove" onclick="removeCoupon('food')">Gỡ bỏ</button>
-            </div>
-          <?php else: ?>
-            <div class="svb-header">
-              <label for="cart-coupon-input" class="svb-label">Mã Giảm Giá / Voucher</label>
-              <button type="button" class="svb-picker-link" onclick="openCartVoucherPicker()">Chọn từ Ví ➔</button>
-            </div>
-            <div class="svb-input-row">
-              <input type="text" id="cart-coupon-input" placeholder="Nhập mã (GIAM5K, DEAL10P3K...)" onkeydown="if(event.key==='Enter'){event.preventDefault();applyCoupon();}">
-              <button type="button" class="svb-apply-btn" onclick="applyCoupon()">Áp dụng</button>
-            </div>
-          <?php endif; ?>
-        </div>
-
-        <!-- Mã Freeship theo sản phẩm trong giỏ (Dùng kèm mã giảm món) -->
+        <!-- Mã Freeship theo sản phẩm trong giỏ (Ưu tiên hiển thị trên cùng) -->
         <div id="cart-freeship-box" class="svb-freeship-box <?= $appliedFreeship ? 'is-applied' : (!empty($freeshipSuggestions['already_free']) ? 'is-free-auto' : '') ?>">
           <?php if ($appliedFreeship): ?>
             <div class="svb-applied-top">
@@ -314,6 +288,32 @@ require_once ROOT_PATH . '/includes/header.php';
           <?php else: ?>
             <?= ffIcon('truck', 15) ?>
             <span>Chọn sản phẩm để xem gợi ý mã Freeship phù hợp.</span>
+          <?php endif; ?>
+        </div>
+
+        <!-- Mã Giảm Giá / Voucher Box -->
+        <div id="cart-voucher-box" class="summary-voucher-box <?= $appliedCoupon ? 'is-applied' : '' ?>">
+          <?php if ($appliedCoupon): ?>
+            <div class="svb-applied-top">
+              <span class="svb-code-pill"><?= escapeHtml($appliedCoupon['code']) ?></span>
+              <span class="svb-discount-pill">-<?= formatVND($foodDiscount) ?></span>
+            </div>
+            <div class="svb-applied-title">
+              <?= escapeHtml($appliedCoupon['title']) ?>
+            </div>
+            <div class="svb-applied-actions">
+              <button type="button" class="svb-action-btn svb-action-change" onclick="openCartVoucherPicker()">Đổi mã</button>
+              <button type="button" class="svb-action-btn svb-action-remove" onclick="removeCoupon('food')">Gỡ bỏ</button>
+            </div>
+          <?php else: ?>
+            <div class="svb-header">
+              <label for="cart-coupon-input" class="svb-label">Mã Giảm Giá / Voucher</label>
+              <button type="button" class="svb-picker-link" onclick="openCartVoucherPicker()">Chọn từ Ví ➔</button>
+            </div>
+            <div class="svb-input-row">
+              <input type="text" id="cart-coupon-input" placeholder="Nhập mã (GIAM5K, DEAL10P3K...)" onkeydown="if(event.key==='Enter'){event.preventDefault();applyCoupon();}">
+              <button type="button" class="svb-apply-btn" onclick="applyCoupon()">Áp dụng</button>
+            </div>
           <?php endif; ?>
         </div>
 

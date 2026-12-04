@@ -456,65 +456,77 @@ const UIComponents = {
       const product = result.data;
       this._currentModalProduct = product;
       const toppings = Array.isArray(product.toppings) ? product.toppings : [];
+      const hasDiscount = Number(product.oldPrice) > 0 && Number(product.oldPrice) > Number(product.price);
+      const discountPct = hasDiscount
+        ? Math.round(((Number(product.oldPrice) - Number(product.price)) / Number(product.oldPrice)) * 100)
+        : 0;
 
       overlay.innerHTML = `
-        <div class="modal-card">
-          <!-- Hero Image Header with Close Button -->
+        <div class="modal-card modal-card-split">
+          <button class="modal-close-btn" type="button" title="Đóng cửa sổ" aria-label="Đóng" onclick="UIComponents.closeFoodModal()">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+
+          <!-- Cột ảnh nổi bật bên trái -->
           <div class="modal-hero-wrap">
             <img src="${product.image}" alt="${this.escapeHtml(product.name)}" class="modal-hero-img" onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=600&auto=format&fit=crop&q=80';">
             <div class="modal-hero-overlay"></div>
-            <button class="modal-close-btn" type="button" title="Đóng cửa sổ" onclick="UIComponents.closeFoodModal()">✕</button>
+            <div class="modal-hero-tags">
+              ${discountPct > 0 ? `<span class="modal-hero-discount">-${discountPct}%</span>` : ''}
+              ${product.prepTime ? `<span class="modal-hero-time">${typeof window.ffIcon === 'function' ? window.ffIcon('clock', 12) : ''} <span>${this.escapeHtml(product.prepTime)}</span></span>` : ''}
+            </div>
           </div>
 
-          <!-- Scrollable Modal Body -->
-          <div class="modal-body-scroll">
-            <div class="modal-restaurant-badge">
-              ${typeof window.ffIcon === 'function' ? window.ffIcon('store', 14) : ''}
-              <span>${this.escapeHtml(product.restaurantName || 'FASTFOOD')}</span>
-            </div>
-
-            <h3 class="modal-food-title">${this.escapeHtml(product.name)}</h3>
-            <p class="modal-food-desc">${this.escapeHtml(product.description || 'Món ăn chuẩn vị thơm ngon, chế biến nóng hổi ngay khi nhận đơn.')}</p>
-            
-            <div class="modal-price-row">
-              <span class="modal-current-price" id="modal-base-price-display">${UIComponents.formatVND(product.price)}</span>
-              ${product.oldPrice && product.oldPrice > product.price ? `<span class="modal-old-price">${UIComponents.formatVND(product.oldPrice)}</span>` : ''}
-            </div>
-
-            <!-- Toppings Selection Area -->
-            ${toppings.length ? `
-              <div class="modal-toppings-card">
-                <div class="modal-toppings-title">
-                  <span style="display:inline-flex; align-items:center; gap:6px;">${typeof window.ffIcon === 'function' ? window.ffIcon('sparkles', 15) : ''} Tùy chọn thêm (Toppings):</span>
-                  <small>${toppings.length} tùy chọn</small>
-                </div>
-                <div class="modal-toppings-list">
-                  ${toppings.map((t, idx) => `
-                    <label class="modal-topping-item" id="topping-item-${idx}">
-                      <span class="modal-topping-left">
-                        <input type="checkbox" class="modal-topping-cb" data-name="${this.escapeHtml(t.name)}" data-price="${t.price}" onchange="UIComponents.onToppingToggle(this, 'topping-item-${idx}', '${product.id}')">
-                        <span>${this.escapeHtml(t.name)}</span>
-                      </span>
-                      <span class="modal-topping-price">+${UIComponents.formatVND(t.price)}</span>
-                    </label>
-                  `).join('')}
-                </div>
+          <!-- Cột thông tin & tùy chọn bên phải -->
+          <div class="modal-right-col">
+            <div class="modal-body-scroll">
+              <div class="modal-restaurant-badge">
+                ${typeof window.ffIcon === 'function' ? window.ffIcon('store', 14) : ''}
+                <span>${this.escapeHtml(product.restaurantName || 'FASTFOOD')}</span>
               </div>
-            ` : ''}
-          </div>
 
-          <!-- Sticky Bottom Actions Toolbar -->
-          <div class="modal-footer-toolbar">
-            <div class="modal-quantity-control quantity-control">
-              <button class="modal-qty-btn qty-btn" type="button" title="Giảm số lượng" onclick="UIComponents.adjustModalQty(-1, '${product.id}')">−</button>
-              <input type="text" id="modal-qty-input" class="modal-qty-input qty-input" value="1" readonly>
-              <button class="modal-qty-btn qty-btn" type="button" title="Tăng số lượng" onclick="UIComponents.adjustModalQty(1, '${product.id}')">+</button>
+              <h3 class="modal-food-title">${this.escapeHtml(product.name)}</h3>
+              <p class="modal-food-desc">${this.escapeHtml(product.description || 'Món ăn chuẩn vị thơm ngon, chế biến nóng hổi ngay khi nhận đơn.')}</p>
+
+              <div class="modal-price-row">
+                <span class="modal-current-price" id="modal-base-price-display">${UIComponents.formatVND(product.price)}</span>
+                ${hasDiscount ? `<span class="modal-old-price">${UIComponents.formatVND(product.oldPrice)}</span>` : ''}
+                ${hasDiscount ? `<span class="modal-price-off-pill">Tiết kiệm ${UIComponents.formatVND(product.oldPrice - product.price)}</span>` : ''}
+              </div>
+
+              ${toppings.length ? `
+                <div class="modal-toppings-card">
+                  <div class="modal-toppings-title">
+                    <span style="display:inline-flex; align-items:center; gap:6px;">${typeof window.ffIcon === 'function' ? window.ffIcon('sparkles', 15) : ''} Tùy chọn thêm (Toppings)</span>
+                    <small>${toppings.length} tùy chọn</small>
+                  </div>
+                  <div class="modal-toppings-list">
+                    ${toppings.map((t, idx) => `
+                      <label class="modal-topping-item" id="topping-item-${idx}">
+                        <span class="modal-topping-left">
+                          <input type="checkbox" class="modal-topping-cb" data-name="${this.escapeHtml(t.name)}" data-price="${t.price}" onchange="UIComponents.onToppingToggle(this, 'topping-item-${idx}', '${product.id}')">
+                          <span class="modal-topping-name">${this.escapeHtml(t.name)}</span>
+                        </span>
+                        <span class="modal-topping-price">+${UIComponents.formatVND(t.price)}</span>
+                      </label>
+                    `).join('')}
+                  </div>
+                </div>
+              ` : ''}
             </div>
 
-            <button class="modal-add-btn" type="button" id="modal-submit-add-btn" onclick="UIComponents.confirmAddToCart('${product.id}')">
-              <span>Thêm Vào Giỏ Hàng</span>
-              <span id="modal-btn-total-price" class="modal-btn-price-badge">${UIComponents.formatVND(product.price)}</span>
-            </button>
+            <div class="modal-footer-toolbar">
+              <div class="modal-quantity-control quantity-control">
+                <button class="modal-qty-btn qty-btn" type="button" title="Giảm số lượng" onclick="UIComponents.adjustModalQty(-1, '${product.id}')">−</button>
+                <input type="text" id="modal-qty-input" class="modal-qty-input qty-input" value="1" readonly>
+                <button class="modal-qty-btn qty-btn" type="button" title="Tăng số lượng" onclick="UIComponents.adjustModalQty(1, '${product.id}')">+</button>
+              </div>
+
+              <button class="modal-add-btn" type="button" id="modal-submit-add-btn" onclick="UIComponents.confirmAddToCart('${product.id}')">
+                <span>Thêm Vào Giỏ Hàng</span>
+                <span id="modal-btn-total-price" class="modal-btn-price-badge">${UIComponents.formatVND(product.price)}</span>
+              </button>
+            </div>
           </div>
         </div>
       `;

@@ -6,6 +6,7 @@
 require_once __DIR__ . '/config/config.php';
 require_once ROOT_PATH . '/helpers/reviews.php';
 require_once ROOT_PATH . '/helpers/voucher.php';
+require_once ROOT_PATH . '/helpers/shipping.php';
 
 $db = getDB();
 ensureProductReviewsSchema($db);
@@ -266,6 +267,17 @@ $productVoucherRec = getRecommendedVouchersForProduct(
 );
 $galleryImages = getProductGalleryImages($db, $productIdInt, $product['image_url'] ?? '');
 
+$savedDeliveryLoc = getSavedDeliveryLocation($currentUser);
+$deliveryEst = computeOrderShipping(
+    $db,
+    [['productId' => $productIdInt]],
+    $savedDeliveryLoc['lat'],
+    $savedDeliveryLoc['lng'],
+    $savedDeliveryLoc['address']
+);
+$etaMinutes = (int)($deliveryEst['eta_minutes'] ?? 20);
+$distanceKm = $deliveryEst['distance_km'] ?? null;
+
 require_once ROOT_PATH . '/includes/header.php';
 ?>
 
@@ -301,6 +313,33 @@ require_once ROOT_PATH . '/includes/header.php';
   font-size: 0.82rem;
   color: var(--text-muted);
   font-weight: 500;
+}
+.fd-eta-chip {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 999px;
+  padding: 3px 10px;
+  cursor: pointer;
+  color: #334155;
+  font-weight: 650;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.12s ease;
+}
+.fd-eta-chip.is-located {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #047857;
+}
+.fd-eta-chip:hover {
+  background: #fff7ed;
+  border-color: #fdba74;
+  color: #ea580c;
+  transform: translateY(-1px);
+}
+.fd-eta-chip:active {
+  background: #ffedd5;
+  border-color: #ea580c;
+  color: #9a3412;
+  transform: scale(0.97);
 }
 @media (max-width: 960px) {
   .food-detail-grid {
@@ -1634,8 +1673,17 @@ require_once ROOT_PATH . '/includes/header.php';
               ★ Chưa có đánh giá
             <?php endif; ?>
           </a>
-          <span class="fd-meta-chip">• <?= ffIcon('clock', 14) ?> <?= (int)($product['prep_time_minutes'] ?: 15) ?> phút</span>
-          <span class="fd-meta-chip">• <?= ffIcon('truck', 14) ?> Giao nhanh 20 phút tại BMT</span>
+          <span class="fd-meta-chip">• <?= ffIcon('clock', 14) ?> <?= (int)($product['prep_time_minutes'] ?: 15) ?> phút chuẩn bị</span>
+          <button type="button" id="fd-delivery-eta-btn" class="fd-meta-chip fd-eta-chip<?= $distanceKm !== null ? ' is-located' : '' ?>" title="Nhấn để định vị vị trí của bạn và tính thời gian giao dự kiến">
+            <?= ffIcon('truck', 14) ?>
+            <span id="fd-delivery-eta-text">
+              <?php if ($distanceKm !== null): ?>
+                Giao nhanh ~<?= $etaMinutes ?> phút (<?= number_format((float)$distanceKm, 1) ?> km)
+              <?php else: ?>
+                Giao dự kiến ~<?= $etaMinutes ?> phút • Định vị
+              <?php endif; ?>
+            </span>
+          </button>
         </div>
 
         <h1 style="font-size:1.82rem; font-weight:800; color:var(--text-main); line-height:1.25; margin-bottom:0.45rem;">
@@ -2638,6 +2686,101 @@ async function fdClaimVoucher(voucherId, btnEl) {
     }
   }
 }
+
+(function initFoodDetailEta() {
+  const etaBtn = document.getElementById('fd-delivery-eta-btn');
+  const etaText = document.getElementById('fd-delivery-eta-text');
+  if (!etaBtn || !etaText) return;
+
+  const productId = <?= (int)$productIdInt ?>;
+  const shipApiUrl = '<?= getUrl('api/shipping.php') ?>';
+  const hasServerDistance = <?= $distanceKm !== null ? 'true' : 'false' ?>;
+
+  async function updateEtaFromCoords(lat, lng, showNotice = false) {
+    try {
+      const res = await fetch(shipApiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ product_id: productId, lat, lng })
+      });
+      const json = await res.json();
+      if (json && json.success && json.data) {
+        const d = json.data;
+        const eta = Number(d.eta_minutes || 20);
+        const km = d.distance_km !== null && d.distance_km !== undefined ? Number(d.distance_km).toFixed(1) : null;
+        etaText.textContent = km
+          ? `Giao nhanh ~${eta} phút (${km} km)`
+          : `Giao dự kiến ~${eta} phút • Định vị`;
+        etaBtn.classList.toggle('is-located', Boolean(km));
+        try {
+          localStorage.setItem('ff_delivery_loc', JSON.stringify({ lat, lng, ts: Date.now() }));
+        } catch (e) {}
+        if (showNotice && typeof prNotify === 'function') {
+          prNotify(`Đã định vị: cách quán ${km} km • dự kiến giao ~${eta} phút.`, 'success');
+        }
+      }
+    } catch (e) {
+      if (showNotice && typeof prNotify === 'function') {
+        prNotify('Không thể tính khoảng cách giao hàng lúc này.', 'error');
+      }
+    }
+  }
+
+  function detectGpsAndUpdate(userTriggered = false) {
+    if (!navigator.geolocation) {
+      if (userTriggered && typeof prNotify === 'function') {
+        prNotify('Trình duyệt của bạn chưa hỗ trợ định vị GPS.', 'error');
+      }
+      return;
+    }
+    const prevText = etaText.textContent;
+    if (userTriggered) {
+      etaBtn.disabled = true;
+      etaText.textContent = 'Đang định vị vị trí...';
+    }
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const lat = Number(pos.coords.latitude.toFixed(6));
+        const lng = Number(pos.coords.longitude.toFixed(6));
+        await updateEtaFromCoords(lat, lng, userTriggered);
+        etaBtn.disabled = false;
+      },
+      () => {
+        etaBtn.disabled = false;
+        if (userTriggered) {
+          etaText.textContent = prevText;
+          if (typeof prNotify === 'function') {
+            prNotify('Bạn chưa cấp quyền vị trí, tạm giữ thời gian dự kiến mặc định.', 'error');
+          }
+        }
+      },
+      { enableHighAccuracy: true, timeout: 7000 }
+    );
+  }
+
+  etaBtn.addEventListener('click', () => detectGpsAndUpdate(true));
+
+  if (!hasServerDistance) {
+    try {
+      const raw = localStorage.getItem('ff_delivery_loc');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && Number.isFinite(parsed.lat) && Number.isFinite(parsed.lng) && (Date.now() - (parsed.ts || 0)) < 30 * 60 * 1000) {
+          updateEtaFromCoords(parsed.lat, parsed.lng, false);
+          return;
+        }
+      }
+    } catch (e) {}
+
+    if (navigator.permissions && navigator.permissions.query) {
+      navigator.permissions.query({ name: 'geolocation' }).then((status) => {
+        if (status && status.state === 'granted') {
+          detectGpsAndUpdate(false);
+        }
+      }).catch(() => {});
+    }
+  }
+})();
 </script>
 
 <div id="fd-gallery-lightbox" class="fd-gallery-lightbox" hidden role="dialog" aria-modal="true" aria-label="Xem phóng to ảnh món ăn" onclick="if (event.target === this) fdCloseGalleryLightbox()">

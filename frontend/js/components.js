@@ -624,7 +624,7 @@ const UIComponents = {
       if (result.success) {
         const toppingText = selectedToppings.length ? ` (kèm ${selectedToppings.length} topping)` : '';
         this.showToast(`Đã thêm ${qty} phần "${product.name}"${toppingText} vào giỏ hàng!`, 'success');
-        
+
         const badge = document.getElementById('nav-cart-badge');
         if (badge && result.data?.totalCount !== undefined) {
           badge.textContent = result.data.totalCount;
@@ -664,6 +664,6 @@ if (document.readyState === 'loading') {
 }
 
 window.UIComponents = UIComponents;
-window.openFoodModal = function(id) {
+window.openFoodModal = function (id) {
   return UIComponents.openFoodModal(id);
 };
