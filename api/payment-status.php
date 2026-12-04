@@ -23,7 +23,7 @@ if (!$order) {
     jsonError('Không tìm thấy đơn hàng.', 404);
 }
 
-$isPaid = ($order['payment_status'] === 'completed' || $order['realtime_payment_status'] === 'completed');
+$isPaid = (in_array(strtolower((string)$order['payment_status']), ['completed', 'paid'], true) || $order['realtime_payment_status'] === 'completed');
 
 jsonSuccess('Lấy trạng thái thành công', [
     'orderCode'     => $order['order_code'],

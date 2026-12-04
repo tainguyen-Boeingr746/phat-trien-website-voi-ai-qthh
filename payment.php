@@ -24,11 +24,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['switch_to_cod'])) {
 
 // Xử lý xác nhận khách đã hoàn tất chuyển tiền (hỗ trợ tức thì cho VietQR & MoMo)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_paid'])) {
-    $upStmt = $db->prepare("UPDATE orders SET payment_status = 'paid', order_status = 'placed' WHERE order_code = ?");
+    $upStmt = $db->prepare("UPDATE orders SET payment_status = 'completed', order_status = CASE WHEN order_status IN ('awaiting_payment', 'pending', 'placed') THEN 'preparing' ELSE order_status END, confirmed_at = COALESCE(confirmed_at, NOW()), updated_at = NOW() WHERE order_code = ?");
     $upStmt->execute([$orderCode]);
-    $upRt = $db->prepare("UPDATE realtime_orders SET status = 'pending' WHERE order_code = ?");
+    $upRt = $db->prepare("UPDATE realtime_orders SET status = 'preparing', updated_at = NOW() WHERE order_code = ?");
     $upRt->execute([$orderCode]);
-    $upRp = $db->prepare("UPDATE realtime_payments SET status = 'completed', paid_at = NOW() WHERE order_code = ?");
+    $upRp = $db->prepare("UPDATE realtime_payments SET status = 'completed', paid_at = NOW(), updated_at = NOW() WHERE order_code = ?");
     $upRp->execute([$orderCode]);
     header('Location: ' . getUrl("order-tracking.php?id=" . urlencode($orderCode)));
     exit;
@@ -45,7 +45,7 @@ if (!$order) {
     die("Không tìm thấy thông tin đơn hàng $orderCode.");
 }
 
-$isPaid = ($order['payment_status'] === 'completed' || ($order['realtime_payment_status'] ?? '') === 'completed');
+$isPaid = (in_array(strtolower((string)$order['payment_status']), ['completed', 'paid'], true) || ($order['realtime_payment_status'] ?? '') === 'completed');
 
 if ($isPaid) {
     header('Location: ' . getUrl("order-tracking.php?id=" . urlencode($orderCode)));
@@ -56,10 +56,23 @@ $pageTitle = "Thanh toán đơn hàng $orderCode - FASTFOOD";
 $activeNav = 'orders';
 $extraCss  = ['css/pages.css'];
 
-$qrUrl = $order['qr_url'];
-if (!$qrUrl) {
-    $qrUrl = "https://qr.sepay.vn/img?acc=" . SEPAY_ACCOUNT_NUMBER . "&bank=" . SEPAY_BANK_CODE . "&amount=" . (float)$order['total_amount'] . "&des=" . $orderCode . "&template=compact";
+$qrUrl = $order['qr_url'] ?? '';
+if (!$qrUrl || strpos($qrUrl, SEPAY_ACCOUNT_NUMBER) === false) {
+    $qrUrl = buildSepayQrUrl($orderCode, (float)$order['total_amount']);
 }
+$qrFallbackUrl = buildVietQrFallbackUrl($orderCode, (float)$order['total_amount']);
+
+// Tính thời gian còn lại theo expires_at trong DB (mặc định 15 phút)
+$remainingSeconds = 15 * 60;
+if (!empty($order['expires_at'])) {
+    $expTs = strtotime((string)$order['expires_at']);
+    if ($expTs !== false) {
+        $remainingSeconds = max(0, $expTs - time());
+    }
+}
+$initMin = floor($remainingSeconds / 60);
+$initSec = $remainingSeconds % 60;
+$initTimerText = $remainingSeconds > 0 ? sprintf('%02d:%02d', $initMin, $initSec) : 'Hết hạn';
 
 require_once ROOT_PATH . '/includes/header.php';
 ?>
@@ -91,11 +104,14 @@ require_once ROOT_PATH . '/includes/header.php';
     </p>
 
     <div class="payment-countdown" id="payment-countdown">
-      Thời gian thanh toán còn <span id="timer">14:59</span>
+      Thời gian thanh toán còn <span id="timer"><?= $initTimerText ?></span>
     </div>
 
     <!-- VietQR Image -->
-    <img src="<?= escapeHtml($qrUrl) ?>" alt="Mã VietQR thanh toán SePay" class="payment-qr">
+    <img src="<?= escapeHtml($qrUrl) ?>"
+         alt="Mã VietQR thanh toán SePay"
+         class="payment-qr"
+         onerror="this.onerror=null; this.src='<?= escapeHtml($qrFallbackUrl) ?>';">
 
     <!-- Thông tin chuyển khoản chi tiết -->
     <div class="payment-details-box">
@@ -105,19 +121,28 @@ require_once ROOT_PATH . '/includes/header.php';
       </div>
       <div class="payment-details-row">
         <span style="color:#64748b;"><?= $isMomo ? 'STK / Ví MoMo:' : 'Số tài khoản:' ?></span>
-        <strong style="color:#0f172a; font-size:1.05rem; font-weight:700; letter-spacing:0.5px;"><?= SEPAY_ACCOUNT_NUMBER ?></strong>
+        <span style="display:inline-flex; align-items:center; gap:8px;">
+          <strong style="color:#0f172a; font-size:1.05rem; font-weight:700; letter-spacing:0.5px;"><?= escapeHtml(SEPAY_ACCOUNT_NUMBER) ?></strong>
+          <button type="button" onclick="copyPaymentText('<?= escapeHtml(SEPAY_ACCOUNT_NUMBER) ?>', this)" style="border:1px solid #cbd5e1; background:#fff; color:#475569; font-size:0.75rem; padding:2px 8px; border-radius:6px; cursor:pointer;">Copy</button>
+        </span>
       </div>
       <div class="payment-details-row">
         <span style="color:#64748b;">Chủ tài khoản:</span>
-        <strong style="color:#0f172a; font-weight:700;"><?= SEPAY_ACCOUNT_NAME ?></strong>
+        <strong style="color:#0f172a; font-weight:700;"><?= escapeHtml(SEPAY_ACCOUNT_NAME) ?></strong>
       </div>
       <div class="payment-details-row">
         <span style="color:#64748b;">Số tiền:</span>
-        <strong style="color:#ea580c; font-size:1.15rem; font-weight:800;"><?= formatVND($order['total_amount']) ?></strong>
+        <span style="display:inline-flex; align-items:center; gap:8px;">
+          <strong style="color:#ea580c; font-size:1.15rem; font-weight:800;"><?= formatVND($order['total_amount']) ?></strong>
+          <button type="button" onclick="copyPaymentText('<?= (int)round((float)$order['total_amount']) ?>', this)" style="border:1px solid #cbd5e1; background:#fff; color:#475569; font-size:0.75rem; padding:2px 8px; border-radius:6px; cursor:pointer;">Copy</button>
+        </span>
       </div>
       <div class="payment-details-row">
         <span style="color:#64748b;">Nội dung CK:</span>
-        <strong style="color:#ea580c; font-size:1.15rem; font-weight:800; background:#ffedd5; padding:2px 8px; border-radius:6px; letter-spacing:0.5px;"><?= escapeHtml($orderCode) ?></strong>
+        <span style="display:inline-flex; align-items:center; gap:8px;">
+          <strong style="color:#ea580c; font-size:1.15rem; font-weight:800; background:#ffedd5; padding:2px 8px; border-radius:6px; letter-spacing:0.5px;"><?= escapeHtml($orderCode) ?></strong>
+          <button type="button" onclick="copyPaymentText('<?= escapeHtml($orderCode) ?>', this)" style="border:1px solid #cbd5e1; background:#fff; color:#475569; font-size:0.75rem; padding:2px 8px; border-radius:6px; cursor:pointer;">Copy</button>
+        </span>
       </div>
     </div>
 
@@ -138,7 +163,7 @@ require_once ROOT_PATH . '/includes/header.php';
         </button>
       </form>
 
-      <button type="button" class="btn btn-primary" id="btn-check-payment" onclick="checkPaymentStatus()" style="display:inline-flex; align-items:center; gap:6px;">
+      <button type="button" class="btn btn-primary" id="btn-check-payment" style="display:inline-flex; align-items:center; gap:6px;">
         <?= ffIcon('refresh', 15) ?><span>Kiểm tra giao dịch</span>
       </button>
 
@@ -154,7 +179,15 @@ require_once ROOT_PATH . '/includes/header.php';
 
 <script>
 const orderCode = '<?= escapeHtml($orderCode) ?>';
-let totalSeconds = 15 * 60;
+let totalSeconds = <?= (int)$remainingSeconds ?>;
+
+function copyPaymentText(text, btn) {
+  navigator.clipboard?.writeText(text).then(() => {
+    const old = btn.textContent;
+    btn.textContent = 'Đã copy';
+    setTimeout(() => { btn.textContent = old; }, 1500);
+  }).catch(() => {});
+}
 
 // Báo sang Tab Admin qua BroadcastChannel nếu vừa đặt xong
 <?php if (!empty($_GET['just_ordered'])): ?>
@@ -246,8 +279,8 @@ async function checkPaymentStatus(isManual = false) {
 // Bắt sự kiện click nút kiểm tra
 document.getElementById('btn-check-payment')?.addEventListener('click', () => checkPaymentStatus(true));
 
-// Tự động Polling kiểm tra mỗi 5 giây
-setInterval(() => checkPaymentStatus(false), 5000);
+// Tự động Polling kiểm tra mỗi 3 giây
+setInterval(() => checkPaymentStatus(false), 3000);
 </script>
 
 <?php require_once ROOT_PATH . '/includes/footer.php'; ?>
