@@ -69,6 +69,7 @@ if (
 }
 
 define('ROOT_PATH', dirname(__DIR__));
+require_once ROOT_PATH . '/config/env.php';
 
 // Tự động tính BASE_URL chuẩn
 $protocol = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' || ($_SERVER['SERVER_PORT'] ?? 80) == 443) ? "https://" : "http://";
@@ -90,12 +91,15 @@ if ($cleanDir !== '' && $cleanDir[0] !== '/') {
 }
 define('BASE_URL', rtrim($protocol . $host . $cleanDir, '/'));
 
-// Cấu hình ngân hàng SePay / VietQR
-define('SEPAY_BANK_CODE', 'BIDV');
-define('SEPAY_ACCOUNT_NUMBER', '8855033140');
-define('SEPAY_ACCOUNT_NAME', 'NGUYEN HIEN TAI');
+// Cấu hình ngân hàng SePay / VietQR (lấy từ .env)
+define('SEPAY_BANK_CODE', getenv('SEPAY_BANK_CODE') ?: 'BIDV');
+define('SEPAY_ACCOUNT_NUMBER', getenv('SEPAY_ACCOUNT_NUMBER') ?: '96247X3SEC');
+define('SEPAY_ACCOUNT_NAME', getenv('SEPAY_ACCOUNT_NAME') ?: 'NGUYEN HIEN TAI');
+define('SEPAY_API_KEY', getenv('SEPAY_API_KEY') ?: '');
+define('SEPAY_WEBHOOK_AUTH', filter_var(getenv('SEPAY_WEBHOOK_AUTH') ?: 'false', FILTER_VALIDATE_BOOLEAN));
 
 require_once ROOT_PATH . '/config/database.php';
 require_once ROOT_PATH . '/helpers/functions.php';
 require_once ROOT_PATH . '/helpers/icons.php';
 require_once ROOT_PATH . '/helpers/auth.php';
+require_once ROOT_PATH . '/helpers/sepay.php';

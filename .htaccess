@@ -1,6 +1,10 @@
 <IfModule mod_rewrite.c>
     RewriteEngine On
 
+    # Đảm bảo Apache truyền header Authorization (cho SePay Webhook & API) vào PHP
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
     # Điều hướng trang đăng nhập admin cũ sang login.php chung (giữ đúng base path)
     RewriteCond %{REQUEST_URI} ^(.*)/admin/login\.php$ [NC]
     RewriteRule ^admin/login\.php$ %1/login.php?for=admin [R=302,L,QSA]

@@ -403,11 +403,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             // 4. Nếu thanh toán Online (VietQR / MoMo / SePay), tạo realtime_payments (nếu còn số tiền cần trả)
             if ($total > 0 && ($paymentMethodDb === 'banking' || $paymentMethodDb === 'momo')) {
-                $qrUrl = "https://qr.sepay.vn/img?acc=" . SEPAY_ACCOUNT_NUMBER . "&bank=" . SEPAY_BANK_CODE . "&amount=" . $total . "&des=" . $orderCode . "&template=compact";
+                $qrUrl = buildSepayQrUrl($orderCode, (float)$total);
+                $requestId = $orderCode . '_' . time();
                 $rpStmt = $db->prepare("INSERT INTO realtime_payments 
-                    (order_code, payment_method, amount, status, qr_url, expires_at, created_at)
-                    VALUES (?, ?, ?, 'pending', ?, DATE_ADD(NOW(), INTERVAL 15 MINUTE), NOW())");
-                $rpStmt->execute([$orderCode, $paymentMethodDb, $total, $qrUrl]);
+                    (order_code, payment_method, request_id, amount, status, qr_url, expires_at, created_at)
+                    VALUES (?, ?, ?, ?, 'pending', ?, DATE_ADD(NOW(), INTERVAL 15 MINUTE), NOW())");
+                $rpStmt->execute([$orderCode, $paymentMethodDb, $requestId, $total, $qrUrl]);
             }
 
             $db->commit();
