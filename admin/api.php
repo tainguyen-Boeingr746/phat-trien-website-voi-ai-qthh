@@ -22,7 +22,7 @@ switch ($action) {
 
     case 'get_all_data':
         $categories = $db->query("SELECT id, name, slug, icon_url, display_order, is_active FROM categories ORDER BY display_order ASC, id ASC")->fetchAll();
-        $products = $db->query("SELECT p.id, p.name, p.slug, p.base_price, p.discount_price, p.is_available, p.image_url, p.category_id, p.restaurant_id, p.options, c.name AS category_name, r.name AS restaurant_name 
+        $products = $db->query("SELECT p.id, p.product_code, p.name, p.slug, p.description, p.base_price, p.discount_price, p.is_available, p.is_featured, p.prep_time_minutes, p.image_url, p.category_id, p.restaurant_id, p.options, c.name AS category_name, r.name AS restaurant_name 
                                 FROM products p 
                                 LEFT JOIN categories c ON p.category_id = c.id 
                                 LEFT JOIN restaurants r ON p.restaurant_id = r.id 
