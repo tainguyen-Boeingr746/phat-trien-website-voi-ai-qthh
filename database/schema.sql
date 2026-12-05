@@ -26,6 +26,7 @@ DROP TABLE IF EXISTS `notifications`;
 DROP TABLE IF EXISTS `staff_assignments`;
 DROP TABLE IF EXISTS `cart_items`;
 DROP TABLE IF EXISTS `carts`;
+DROP TABLE IF EXISTS `shipper_reviews`;
 DROP TABLE IF EXISTS `reviews`;
 DROP TABLE IF EXISTS `payments`;
 DROP TABLE IF EXISTS `order_items`;
@@ -239,6 +240,9 @@ CREATE TABLE `orders` (
   `recipient_phone` VARCHAR(20) NOT NULL COMMENT 'SĐT người nhận',
   `delivery_latitude` DECIMAL(10, 8) NULL COMMENT 'Tọa độ giao hàng',
   `delivery_longitude` DECIMAL(11, 8) NULL COMMENT 'Tọa độ giao hàng',
+  `delivery_distance_km` DECIMAL(8, 2) NULL COMMENT 'Quãng đường giao ước tính theo km',
+  `shipper_rate_per_km` INT UNSIGNED NULL DEFAULT NULL COMMENT 'Đơn giá tài xế tại thời điểm giao',
+  `shipper_earning` DECIMAL(12, 2) NULL DEFAULT NULL COMMENT 'Thu nhập tài xế đã chốt',
   `subtotal` DECIMAL(12, 2) NOT NULL COMMENT 'Tổng tiền món ăn',
   `shipping_fee` DECIMAL(12, 2) NOT NULL DEFAULT 0.00 COMMENT 'Phí giao hàng',
   `discount_amount` DECIMAL(12, 2) NOT NULL DEFAULT 0.00 COMMENT 'Số tiền được giảm',
@@ -333,6 +337,22 @@ CREATE TABLE `reviews` (
   CONSTRAINT `chk_reviews_rating` CHECK (`rating` >= 1 AND `rating` <= 5),
   INDEX `idx_reviews_restaurant` (`restaurant_id`),
   INDEX `idx_reviews_rating` (`rating`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `shipper_reviews` (
+  `id` BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `order_id` BIGINT UNSIGNED NOT NULL UNIQUE,
+  `user_id` BIGINT UNSIGNED NOT NULL,
+  `shipper_id` BIGINT UNSIGNED NOT NULL,
+  `rating` TINYINT UNSIGNED NOT NULL COMMENT 'Điểm tài xế từ 1 đến 5 sao',
+  `comment` TEXT NULL,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  KEY `idx_shipper_reviews_shipper_rating` (`shipper_id`, `rating`),
+  CONSTRAINT `fk_shipper_reviews_order` FOREIGN KEY (`order_id`) REFERENCES `orders` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_shipper_reviews_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_shipper_reviews_shipper` FOREIGN KEY (`shipper_id`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `chk_shipper_reviews_rating` CHECK (`rating` >= 1 AND `rating` <= 5)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ===================================================================

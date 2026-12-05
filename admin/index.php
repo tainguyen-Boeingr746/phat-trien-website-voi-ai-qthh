@@ -183,6 +183,7 @@ $footerConfig = $footerRaw ? json_decode($footerRaw, true) : [
 
 // 3. Orders
 $ordersRaw = $db->query("SELECT o.order_code, o.total_amount, o.order_status, o.shipper_id,
+                                o.delivery_distance_km, o.shipper_rate_per_km, o.shipper_earning,
                                 shipper.full_name AS shipper_name, shipper.phone AS shipper_phone,
                                 o.created_at, o.recipient_name, o.recipient_phone, o.delivery_address AS recipient_address,
                                 ro.order_data, ro.status AS rt_status,
@@ -230,6 +231,9 @@ foreach ($ordersRaw as $row) {
         'shipperId' => $row['shipper_id'] ? (int)$row['shipper_id'] : null,
         'shipperName' => $row['shipper_name'] ?? '',
         'shipperPhone' => $row['shipper_phone'] ?? '',
+        'deliveryDistanceKm' => $row['delivery_distance_km'] !== null ? (float)$row['delivery_distance_km'] : null,
+        'shipperRatePerKm' => $row['shipper_rate_per_km'] !== null ? (int)$row['shipper_rate_per_km'] : null,
+        'shipperEarning' => $row['shipper_earning'] !== null ? (float)$row['shipper_earning'] : null,
         'items' => $data['items'] ?? []
     ];
 }
@@ -10718,6 +10722,25 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           </article>
         </section>
 
+        <section id="shipper-earnings-settings" hidden aria-label="Cấu hình thu nhập tài xế" style="margin-bottom:16px; padding:16px 18px; border:1px solid #fed7aa; border-radius:14px; background:linear-gradient(135deg,#fffaf5,#fff);">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap;">
+            <div>
+              <strong style="display:block; color:#172033; font-size:15px;">Thu nhập tài xế theo quãng đường</strong>
+              <span style="display:block; margin-top:4px; color:#64748b; font-size:12px;">Mức áp dụng được chốt theo từng đơn khi giao thành công.</span>
+            </div>
+            <label style="display:flex; align-items:center; gap:8px; color:#334155; font-size:13px; font-weight:700;">
+              <span>Đơn giá</span>
+              <input id="shipper-rate-per-km" type="number" min="1" max="100000" step="100" inputmode="numeric" value="5000" <?= isAdmin() ? '' : 'disabled' ?> style="width:132px; height:40px; padding:0 10px; border:1px solid #fdba74; border-radius:9px; color:#9a3412; font:inherit;">
+              <span>đ/km</span>
+            </label>
+            <span id="shipper-rate-save-status" role="status" style="min-width:120px; color:#64748b; font-size:12px;">Đang tải cấu hình...</span>
+          </div>
+          <div style="display:flex; gap:22px; flex-wrap:wrap; margin-top:14px; padding-top:12px; border-top:1px solid #ffedd5; font-size:12px; color:#64748b;">
+            <span>Đơn đã chốt thu nhập: <strong id="shipper-earnings-completed-orders" style="color:#334155;">0</strong></span>
+            <span>Tổng thu nhập đã ghi nhận: <strong id="shipper-earnings-total" style="color:#c2410c;">0 đ</strong></span>
+          </div>
+        </section>
+
         <section class="table-panel" aria-labelledby="table-title">
           <div class="panel-heading">
             <div>
@@ -14160,7 +14183,10 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         const hasShipperUpdate = Object.prototype.hasOwnProperty.call(update, 'shipperId')
           || Object.prototype.hasOwnProperty.call(update, 'shipperName')
           || Object.prototype.hasOwnProperty.call(update, 'shipperPhone');
-        if (!displayStatus && !hasShipperUpdate) return;
+        const hasEarningsUpdate = Object.prototype.hasOwnProperty.call(update, 'deliveryDistanceKm')
+          || Object.prototype.hasOwnProperty.call(update, 'shipperRatePerKm')
+          || Object.prototype.hasOwnProperty.call(update, 'shipperEarning');
+        if (!displayStatus && !hasShipperUpdate && !hasEarningsUpdate) return;
 
         const record = data.orders.find((item) => String(item.id).replace(/^#/, '') === code);
         if (!record) {
@@ -14173,9 +14199,13 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           && (Number(record.shipperId || 0) !== Number(nextShipperId || 0)
             || (update.shipperName !== undefined && record.shipperName !== update.shipperName)
             || (update.shipperPhone !== undefined && record.shipperPhone !== update.shipperPhone));
+        const earningsChanged = hasEarningsUpdate
+          && ((update.deliveryDistanceKm !== undefined && Number(record.deliveryDistanceKm || 0) !== Number(update.deliveryDistanceKm || 0))
+            || (update.shipperRatePerKm !== undefined && Number(record.shipperRatePerKm || 0) !== Number(update.shipperRatePerKm || 0))
+            || (update.shipperEarning !== undefined && Number(record.shipperEarning || 0) !== Number(update.shipperEarning || 0)));
         if ((!displayStatus || record.status === displayStatus)
           && (!update.paymentStatus || record.paymentStatus === update.paymentStatus)
-          && !shipperChanged) return;
+          && !shipperChanged && !earningsChanged) return;
         if (displayStatus) {
           record.status = displayStatus;
           record.statusText = displayStatus;
@@ -14184,6 +14214,11 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           record.shipperId = nextShipperId;
           record.shipperName = update.shipperName || '';
           record.shipperPhone = update.shipperPhone || '';
+        }
+        if (hasEarningsUpdate) {
+          if (update.deliveryDistanceKm !== undefined) record.deliveryDistanceKm = update.deliveryDistanceKm === null ? null : Number(update.deliveryDistanceKm);
+          if (update.shipperRatePerKm !== undefined) record.shipperRatePerKm = update.shipperRatePerKm === null ? null : Number(update.shipperRatePerKm);
+          if (update.shipperEarning !== undefined) record.shipperEarning = update.shipperEarning === null ? null : Number(update.shipperEarning);
         }
         if (update.paymentStatus === 'completed') {
           record.paymentStatus = 'completed';
@@ -14194,7 +14229,9 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         if (displayStatus === 'Đã giao' || displayStatus === 'Đã hủy') {
           refreshLifetimeOrderStats();
         }
-        showToast(shipperChanged
+        showToast(earningsChanged
+          ? `Thu nhập đơn #${code} đã được cập nhật.`
+          : shipperChanged
           ? `Đơn #${code} đã cập nhật phân công tài xế.`
           : `Đơn #${code} đã cập nhật: ${displayStatus}.`);
       }
@@ -14294,8 +14331,9 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
                 'Đã hủy': 'cancelled'
               };
               const rawStatus = statusMapReverse[currentRecord.status] || currentRecord.status;
-              await fetch('api.php', {
+              const statusResponse = await fetch('api.php', {
                 method: 'POST',
+                credentials: 'same-origin',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                   action: 'update_order_status',
@@ -14303,6 +14341,15 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
                   status: rawStatus
                 })
               });
+              const statusResult = await statusResponse.json();
+              if (!statusResponse.ok || !statusResult.success) {
+                throw new Error(statusResult.message || 'Không thể cập nhật trạng thái đơn hàng.');
+              }
+              if (statusResult.data?.delivery_distance_km !== undefined) {
+                currentRecord.deliveryDistanceKm = statusResult.data.delivery_distance_km;
+                currentRecord.shipperRatePerKm = statusResult.data.shipper_rate_per_km;
+                currentRecord.shipperEarning = statusResult.data.shipper_earning;
+              }
               refreshLifetimeOrderStats();
 
               // Bắn broadcast trực tiếp tới các tab khách hàng ngay lập tức
@@ -14354,6 +14401,10 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           return true;
         } catch (error) {
           console.warn('[Persist] Error:', error);
+          if (collection === 'orders') {
+            showToast(error.message || 'Không thể cập nhật trạng thái đơn hàng.', true);
+            return false;
+          }
           return true;
         }
       }
@@ -14942,7 +14993,72 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         document.getElementById('section-purpose-caption').textContent = section.metricLabel;
       }
 
+      let shipperRateSaveTimer = null;
+      let shipperRateSaveRevision = 0;
+      async function loadShipperEarningsSettings() {
+        const status = document.getElementById('shipper-rate-save-status');
+        try {
+          const response = await fetch('api.php?action=get_shipper_earnings_settings', {
+            credentials: 'same-origin',
+            headers: { 'Accept': 'application/json' }
+          });
+          const result = await response.json();
+          if (!response.ok || !result.success) throw new Error(result.message || 'Không thể tải cấu hình thu nhập.');
+          document.getElementById('shipper-rate-per-km').value = String(result.data.ratePerKm);
+          document.getElementById('shipper-earnings-completed-orders').textContent =
+            new Intl.NumberFormat('vi-VN').format(Number(result.data.completedOrders) || 0);
+          document.getElementById('shipper-earnings-total').textContent =
+            new Intl.NumberFormat('vi-VN').format(Number(result.data.totalEarnings) || 0) + ' đ';
+          status.textContent = document.getElementById('shipper-rate-per-km').disabled
+            ? 'Chỉ Admin được chỉnh'
+            : 'Tự lưu khi thay đổi';
+          status.style.color = '#15803d';
+        } catch (error) {
+          status.textContent = 'Không tải được cấu hình';
+          status.style.color = '#b91c1c';
+          showToast(error.message || 'Không thể tải cấu hình thu nhập tài xế.', true);
+        }
+      }
+
+      document.getElementById('shipper-rate-per-km').addEventListener('input', () => {
+        window.clearTimeout(shipperRateSaveTimer);
+        const revision = ++shipperRateSaveRevision;
+        const input = document.getElementById('shipper-rate-per-km');
+        const status = document.getElementById('shipper-rate-save-status');
+        const ratePerKm = Number(input.value);
+        if (!Number.isInteger(ratePerKm) || ratePerKm < 1 || ratePerKm > 100000) {
+          status.textContent = 'Nhập số từ 1 đến 100.000';
+          status.style.color = '#b91c1c';
+          return;
+        }
+        status.textContent = 'Đang chờ lưu...';
+        status.style.color = '#64748b';
+        shipperRateSaveTimer = window.setTimeout(async () => {
+          status.textContent = 'Đang lưu...';
+          try {
+            const response = await fetch('api.php', {
+              method: 'POST',
+              credentials: 'same-origin',
+              headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+              body: JSON.stringify({ action: 'save_shipper_earnings_settings', ratePerKm })
+            });
+            const result = await response.json();
+            if (!response.ok || !result.success) throw new Error(result.message || 'Không thể lưu đơn giá.');
+            if (revision !== shipperRateSaveRevision) return;
+            status.textContent = 'Đã tự lưu';
+            status.style.color = '#15803d';
+          } catch (error) {
+            if (revision !== shipperRateSaveRevision) return;
+            status.textContent = 'Lưu thất bại';
+            status.style.color = '#b91c1c';
+            showToast(error.message || 'Không thể lưu đơn giá tài xế.', true);
+          }
+        }, 500);
+      });
+
       function renderSection() {
+        const shipperEarningsSettings = document.getElementById('shipper-earnings-settings');
+        if (shipperEarningsSettings) shipperEarningsSettings.hidden = activeSection !== 'orders';
         document.querySelectorAll('.nav-item').forEach((btn) => {
           btn.classList.toggle('active', btn.dataset.section === activeSection);
         });
@@ -15698,6 +15814,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
             select.value = prevStatus;
             select.className = `status-badge status-select ${statusClass(prevStatus)}`;
             updateOrderStatusPicker(picker, prevStatus);
+            saveRealtimeSnapshot();
             return;
           }
           renderAll();
@@ -16163,6 +16280,12 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           subEl.textContent = `${record.customer || 'Khách hàng'} · ${record.createdAt ? formatVietnamDateTime(record.createdAt) : (record.date || '')}`;
           const fmt = (n) => new Intl.NumberFormat('vi-VN').format(Number(n) || 0) + 'đ';
           const items = Array.isArray(record.items) ? record.items : [];
+          const distanceKm = Number(record.deliveryDistanceKm);
+          const distanceText = Number.isFinite(distanceKm) && distanceKm > 0 ? `${distanceKm.toFixed(1)} km` : 'Chưa có dữ liệu';
+          const rateText = Number(record.shipperRatePerKm) > 0 ? `${fmt(record.shipperRatePerKm)}/km` : 'Chưa chốt';
+          const earningText = record.shipperEarning !== null && record.shipperEarning !== undefined
+            ? fmt(record.shipperEarning)
+            : 'Chưa ghi nhận (chốt khi giao thành công)';
           bodyEl.innerHTML = `
             <div style="display:grid; gap:10px; padding:14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:14px; margin-bottom:16px; font-size:0.86rem;">
               <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
@@ -16172,6 +16295,9 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
               <div><strong>Khách hàng:</strong> ${escapeHtml(record.customer || '—')} · <strong>SĐT:</strong> ${escapeHtml(record.phone || '—')}</div>
               <div><strong>Địa chỉ giao:</strong> ${escapeHtml(record.address || '—')}</div>
               <div><strong>Nhà hàng:</strong> ${escapeHtml(record.restaurant || 'FASTFOOD Buôn Ma Thuột')}</div>
+              <div><strong>Tài xế:</strong> ${escapeHtml(record.shipperName || 'Chưa phân công')}</div>
+              <div><strong>Quãng đường ước tính:</strong> ${escapeHtml(distanceText)} · <strong>Đơn giá áp dụng:</strong> ${escapeHtml(rateText)}</div>
+              <div><strong>Thu nhập tài xế:</strong> <strong style="color:#c2410c;">${escapeHtml(earningText)}</strong></div>
               <div><strong>Thanh toán:</strong> ${escapeHtml(record.paymentLabel || 'Tiền mặt (COD)')} · <strong>Ngày giờ tạo:</strong> ${escapeHtml(record.createdAt ? formatVietnamDateTime(record.createdAt) : (record.date || '—'))}</div>
               <div style="font-size:0.95rem;"><strong>Tổng tiền:</strong> <strong style="color:#ea580c;">${fmt(record.total)}</strong></div>
             </div>
@@ -19507,6 +19633,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
 
       document.getElementById('today-label').textContent = new Intl.DateTimeFormat('vi-VN', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' }).format(new Date());
       renderAll();
+      loadShipperEarningsSettings();
       loadOrderReviews({ silent: true });
       loadAdminNotifications();
       dashboardReady = true;

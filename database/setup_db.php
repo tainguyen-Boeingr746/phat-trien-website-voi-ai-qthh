@@ -136,6 +136,8 @@ $migrations = [
     'migrate_customer_vouchers.sql',
     'migrate_password_resets.sql',
     'migrate_sepay_transactions.sql',
+    'migrate_shipper_earnings.sql',
+    'migrate_shipper_reviews.sql',
 ];
 
 foreach ($migrations as $file) {
@@ -178,6 +180,44 @@ $serverPdo->exec("
     WHERE p.image_url IS NULL OR p.image_url = ''
 ");
 echo "  [+] Đã đồng bộ ảnh sản phẩm\n";
+
+// 3.4 Backfill finalized shipper earnings for previously delivered orders
+require_once dirname(__DIR__) . '/helpers/shipper_earnings.php';
+$shipperRatePerKm = getShipperRatePerKm($serverPdo);
+$legacyEarnings = $serverPdo->query(
+    "SELECT o.id, o.restaurant_id, o.delivery_address, o.delivery_latitude, o.delivery_longitude,
+            o.delivery_distance_km, o.shipper_rate_per_km, o.shipper_earning
+     FROM orders o
+     WHERE o.shipper_id IS NOT NULL
+       AND o.order_status IN ('completed', 'delivered')
+       AND (o.delivery_distance_km IS NULL OR o.shipper_rate_per_km IS NULL OR o.shipper_earning IS NULL)"
+)->fetchAll(PDO::FETCH_ASSOC);
+$backfillStmt = $serverPdo->prepare(
+    'UPDATE orders
+     SET delivery_distance_km = COALESCE(delivery_distance_km, ?),
+         shipper_rate_per_km = COALESCE(shipper_rate_per_km, ?),
+         shipper_earning = COALESCE(shipper_earning, ?)
+     WHERE id = ? AND shipper_id IS NOT NULL'
+);
+$backfilledEarnings = 0;
+foreach ($legacyEarnings as $legacyOrder) {
+    $distanceKm = estimateOrderDeliveryDistanceKm($serverPdo, $legacyOrder);
+    if ($distanceKm === null) {
+        fwrite(STDERR, "  [CẢNH BÁO] Không thể tính quãng đường đơn đã giao #" . (int)$legacyOrder['id'] . "\n");
+        continue;
+    }
+    $ratePerKm = $legacyOrder['shipper_rate_per_km'] !== null
+        ? (int)$legacyOrder['shipper_rate_per_km']
+        : $shipperRatePerKm;
+    $backfillStmt->execute([
+        $distanceKm,
+        $ratePerKm,
+        round($distanceKm * $ratePerKm),
+        (int)$legacyOrder['id'],
+    ]);
+    $backfilledEarnings += $backfillStmt->rowCount();
+}
+echo "  [+] Đã tính bù thu nhập cho $backfilledEarnings đơn giao cũ\n";
 
 // Thống kê nhanh
 $tablesCount   = $serverPdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = '" . DB_NAME . "'")->fetchColumn();
