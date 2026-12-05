@@ -258,11 +258,13 @@ $productReviews = $db->query("SELECT pr.*, p.name AS product_name, u.full_name A
                               LEFT JOIN products p ON pr.product_id = p.id 
                               LEFT JOIN users u ON pr.user_id = u.id 
                               ORDER BY pr.created_at DESC, pr.id DESC LIMIT 200")->fetchAll();
+$lifetimeOrderStats = getLifetimeOrderStats($db);
 
 $initialData = [
     'categories'     => $categories,
     'products'       => $products,
     'orders'         => $orders,
+    'lifetimeOrderStats' => $lifetimeOrderStats,
     'users'          => $users,
     'restaurants'    => $restaurants,
     'reviews'        => $reviews,
@@ -10178,6 +10180,18 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           </button>
         </section>
 
+        <div class="st-panel" id="web-stats-lifetime-panel" hidden style="margin-bottom:18px;">
+          <div class="st-panel-head">
+            <h2 class="bs-header-title">
+              <span class="bs-header-icon" style="background: linear-gradient(135deg, #10b981, #059669);">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+              </span>
+              <span>Tổng Quan Từ Khi Website Hoạt Động</span>
+            </h2>
+          </div>
+          <div id="web-stats-lifetime-kpis" class="st-kpi-grid" style="margin-bottom:0;"></div>
+        </div>
+
         <section class="stats-grid" id="dashboard-stats" aria-label="Chỉ số tổng quan">
           <article class="stat-card">
             <div class="stat-top"><span class="stat-label">Tổng đơn hàng</span><span class="stat-icon"><svg
@@ -13368,6 +13382,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         const record = data.orders.find((item) => String(item.id).replace(/^#/, '') === code);
         if (!record) {
           refreshOrders();
+          refreshLifetimeOrderStats();
           return;
         }
         if (record.status === displayStatus && (!update.paymentStatus || record.paymentStatus === update.paymentStatus)) return;
@@ -13379,6 +13394,9 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         }
         saveRealtimeSnapshot();
         renderAll();
+        if (displayStatus === 'Đã giao' || displayStatus === 'Đã hủy') {
+          refreshLifetimeOrderStats();
+        }
         showToast(`Đơn #${code} đã cập nhật: ${displayStatus}.`);
       }
 
@@ -13486,6 +13504,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
                   status: rawStatus
                 })
               });
+              refreshLifetimeOrderStats();
 
               // Bắn broadcast trực tiếp tới các tab khách hàng ngay lập tức
               try {
@@ -13996,6 +14015,8 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           btn.classList.toggle('active', btn.dataset.section === activeSection);
         });
         const section = sections[activeSection];
+        const lifetimeStatsPanel = document.getElementById('web-stats-lifetime-panel');
+        if (lifetimeStatsPanel) lifetimeStatsPanel.hidden = activeSection !== 'stats';
         const addButton = document.getElementById('add-button');
         if (activeSection === 'messages' || activeSection === 'reviews' || activeSection === 'ai-bot' || activeSection === 'bestseller' || activeSection === 'flash-sale' || activeSection === 'banners' || activeSection === 'ad-popups' || activeSection === 'stats' || activeSection === 'footer-settings' || activeSection === 'membership' || activeSection === 'vouchers') {
           const isMessages = activeSection === 'messages';
@@ -16308,6 +16329,87 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
 
       // === THỐNG KÊ WEBSITE (MÓN ĂN & DOANH THU / TIỀN) ===
       let lastStatsExportRows = [];
+      let lifetimeOrderStats = window.FASTFOOD_DATA?.lifetimeOrderStats || null;
+
+      function renderLifetimeOrderStats() {
+        const lifetimeKpiWrap = document.getElementById('web-stats-lifetime-kpis');
+        if (!lifetimeKpiWrap || !lifetimeOrderStats) return;
+
+        const stats = lifetimeOrderStats;
+        lifetimeKpiWrap.innerHTML = `
+          <div class="st-kpi-card">
+            <div class="st-kpi-top">
+              <div class="st-kpi-label">Tổng Doanh Thu (Hợp Lệ)</div>
+              <div class="st-kpi-icon is-emerald">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+              </div>
+            </div>
+            <div class="st-kpi-value" style="color:#059669;">${money(stats.totalRevenue)}</div>
+            <div class="st-kpi-sub">
+              <span class="st-kpi-pill">${stats.validOrders} đơn</span>
+              <span>trên tổng ${stats.totalOrders} đơn</span>
+            </div>
+          </div>
+
+          <div class="st-kpi-card is-blue">
+            <div class="st-kpi-top">
+              <div class="st-kpi-label">Tiền Đã Hoàn Thành Giao</div>
+              <div class="st-kpi-icon is-blue">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="20 6 9 17 4 12"/></svg>
+              </div>
+            </div>
+            <div class="st-kpi-value" style="color:#1d4ed8;">${money(stats.completedRevenue)}</div>
+            <div class="st-kpi-sub">
+              <span class="st-kpi-pill is-blue">${stats.completeRate}%</span>
+              <span>hoàn thành (${stats.completedOrders} đơn)</span>
+            </div>
+          </div>
+
+          <div class="st-kpi-card is-orange">
+            <div class="st-kpi-top">
+              <div class="st-kpi-label">Tổng Món Ăn Đã Bán</div>
+              <div class="st-kpi-icon is-orange">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+              </div>
+            </div>
+            <div class="st-kpi-value" style="color:#ea580c;">${new Intl.NumberFormat('vi-VN').format(stats.totalItemsSold)} phần</div>
+            <div class="st-kpi-sub">
+              <span class="st-kpi-pill is-orange">${stats.validOrders} đơn</span>
+              <span>không bao gồm đơn hủy</span>
+            </div>
+          </div>
+
+          <div class="st-kpi-card is-slate">
+            <div class="st-kpi-top">
+              <div class="st-kpi-label">Giá Trị Đơn Trung Bình</div>
+              <div class="st-kpi-icon is-indigo">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+              </div>
+            </div>
+            <div class="st-kpi-value">${money(stats.avgOrderValue)}</div>
+            <div class="st-kpi-sub">
+              <span class="st-kpi-pill is-red">Hủy ${stats.cancelRate}%</span>
+              <span>(${stats.cancelledOrders} đơn hủy)</span>
+            </div>
+          </div>
+        `;
+      }
+
+      async function refreshLifetimeOrderStats() {
+        try {
+          const response = await fetch('api.php?action=get_lifetime_order_stats');
+          const result = await response.json();
+          if (!response.ok || !result.success || !result.data) {
+            throw new Error(result.message || 'Không thể tải thống kê đơn hàng toàn thời gian.');
+          }
+          lifetimeOrderStats = result.data;
+          renderLifetimeOrderStats();
+        } catch (error) {
+          console.warn('[refreshLifetimeOrderStats]', error);
+          showToast('Không thể cập nhật thống kê toàn thời gian. Vui lòng tải lại trang.', true);
+        }
+      }
+
       function renderWebStats() {
         const kpiWrap = document.getElementById('web-stats-kpis');
         const topFoodsTbody = document.getElementById('stats-top-foods-tbody');
@@ -16317,6 +16419,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         const statusBreakWrap = document.getElementById('stats-order-status-breakdown');
         const topCustWrap = document.getElementById('stats-top-customers');
         if (!kpiWrap) return;
+        renderLifetimeOrderStats();
 
         const range = document.getElementById('stats-range-filter')?.value || 'all';
         const fromDate = document.getElementById('stats-date-from')?.value || '';
@@ -16543,13 +16646,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
               <strong style="color:#0f172a; font-size:13px;">${filteredOrders.length} đơn hàng</strong>
             </div>
           `;
-          const stackedHtml = filteredOrders.length
-            ? `<div class="st-stacked-bar" style="height:22px; border-radius:8px; overflow:hidden; display:flex; margin-bottom:14px; background:#f1f5f9;">${stBuckets.filter(b => b.count > 0).map(b => {
-                const pct = Math.round((b.count / tot) * 100);
-                return `<div style="width:${(b.count / tot) * 100}%; background:${b.color}; display:flex; align-items:center; justify-content:center; color:#fff; font-size:11px; font-weight:800;" title="${b.label}: ${b.count} đơn (${pct}%) · ${money(b.revenue)}">${pct >= 10 ? pct + '%' : ''}</div>`;
-              }).join('')}</div>`
-            : '<p style="color:#64748b; font-size:13px; margin:8px 0 12px;">Chưa có đơn hàng nào trong khoảng thời gian này.</p>';
-          statusBreakWrap.innerHTML = summaryHtml + stackedHtml + stBuckets.map((b) => {
+          statusBreakWrap.innerHTML = summaryHtml + (filteredOrders.length ? '' : '<p style="color:#64748b; font-size:13px; margin:8px 0 12px;">Chưa có đơn hàng nào trong khoảng thời gian này.</p>') + stBuckets.map((b) => {
             const pct = Math.round((b.count / tot) * 100);
             return `
               <div class="st-status-row" style="margin-bottom:10px;">
@@ -16615,16 +16712,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
                 <strong style="color:#0f172a; font-size:13px;">${money(catArr.reduce((s, c) => s + c.revenue, 0))}</strong>
               </div>
             `;
-            const catStacked = `
-              <div class="st-stacked-bar" style="height:20px; border-radius:8px; overflow:hidden; display:flex; margin-bottom:14px; background:#f1f5f9;">
-                ${catArr.map((c, idx) => {
-                  const pct = Math.round((c.revenue / catTotalRev) * 100);
-                  const col = catColors[idx % catColors.length];
-                  return `<div style="width:${(c.revenue / catTotalRev) * 100}%; background:${col}; display:flex; align-items:center; justify-content:center; color:#fff; font-size:11px; font-weight:800;" title="${escapeHtml(c.name)}: ${money(c.revenue)} (${pct}%)">${pct >= 10 ? pct + '%' : ''}</div>`;
-                }).join('')}
-              </div>
-            `;
-            catListWrap.innerHTML = catSummary + catStacked + catArr.map((c, idx) => {
+            catListWrap.innerHTML = catSummary + catArr.map((c, idx) => {
               const pct = Math.round((c.revenue / catTotalRev) * 100);
               const col = catColors[idx % catColors.length];
               return `

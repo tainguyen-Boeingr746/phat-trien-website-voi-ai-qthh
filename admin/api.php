@@ -16,6 +16,10 @@ $body = json_decode($raw, true) ?: [];
 $action = $body['action'] ?? $_POST['action'] ?? $_GET['action'] ?? '';
 
 switch ($action) {
+    case 'get_lifetime_order_stats':
+        jsonSuccess('Lấy thống kê toàn thời gian thành công', getLifetimeOrderStats($db));
+        break;
+
     case 'get_all_data':
         $categories = $db->query("SELECT id, name, slug, icon_url, display_order, is_active FROM categories ORDER BY display_order ASC, id ASC")->fetchAll();
         $products = $db->query("SELECT p.id, p.name, p.slug, p.base_price, p.discount_price, p.is_available, p.image_url, p.category_id, p.restaurant_id, p.options, c.name AS category_name, r.name AS restaurant_name 

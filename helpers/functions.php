@@ -206,6 +206,44 @@ function formatDateTimeVN($datetimeStr) {
     }
 }
 
+function getLifetimeOrderStats(PDO $db): array {
+    $orders = $db->query("
+        SELECT COUNT(*) AS total_orders,
+               SUM(CASE WHEN LOWER(order_status) = 'cancelled' THEN 1 ELSE 0 END) AS cancelled_orders,
+               SUM(CASE WHEN LOWER(order_status) IN ('completed', 'delivered') THEN 1 ELSE 0 END) AS completed_orders,
+               SUM(CASE WHEN LOWER(order_status) <> 'cancelled' THEN 1 ELSE 0 END) AS valid_orders,
+               SUM(CASE WHEN LOWER(order_status) <> 'cancelled' THEN COALESCE(total_amount, 0) ELSE 0 END) AS total_revenue,
+               SUM(CASE WHEN LOWER(order_status) IN ('completed', 'delivered') THEN COALESCE(total_amount, 0) ELSE 0 END) AS completed_revenue
+        FROM orders
+    ")->fetch(PDO::FETCH_ASSOC) ?: [];
+
+    $itemsSold = (int)$db->query("
+        SELECT COALESCE(SUM(oi.quantity), 0)
+        FROM order_items oi
+        INNER JOIN orders o ON o.id = oi.order_id
+        WHERE LOWER(o.order_status) <> 'cancelled'
+    ")->fetchColumn();
+
+    $totalOrders = (int)($orders['total_orders'] ?? 0);
+    $validOrders = (int)($orders['valid_orders'] ?? 0);
+    $cancelledOrders = (int)($orders['cancelled_orders'] ?? 0);
+    $completedOrders = (int)($orders['completed_orders'] ?? 0);
+    $totalRevenue = (int)($orders['total_revenue'] ?? 0);
+
+    return [
+        'totalOrders' => $totalOrders,
+        'validOrders' => $validOrders,
+        'cancelledOrders' => $cancelledOrders,
+        'completedOrders' => $completedOrders,
+        'totalRevenue' => $totalRevenue,
+        'completedRevenue' => (int)($orders['completed_revenue'] ?? 0),
+        'totalItemsSold' => $itemsSold,
+        'avgOrderValue' => $validOrders > 0 ? (int)round($totalRevenue / $validOrders) : 0,
+        'cancelRate' => $totalOrders > 0 ? (int)round(($cancelledOrders / $totalOrders) * 100) : 0,
+        'completeRate' => $totalOrders > 0 ? (int)round(($completedOrders / $totalOrders) * 100) : 0,
+    ];
+}
+
 /**
  * Lấy các món bán chạy nhất theo số lượng trong 30 ngày gần nhất.
  */
