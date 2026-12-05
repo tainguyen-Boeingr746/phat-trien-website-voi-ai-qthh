@@ -96,19 +96,56 @@ $products = array_map(function($p) use ($productGalleryMap) {
     ];
 }, $productsRaw);
 
-// Cấu hình Best Seller & Giờ Vàng + Top bán chạy theo 1 ngày
+// Cấu hình Best Seller và Top bán chạy trong 30 ngày gần nhất
 $bsRaw = $db->query("SELECT content FROM website_content WHERE collection_name = 'bestseller' LIMIT 1")->fetchColumn();
 $bsConfig = $bsRaw ? json_decode($bsRaw, true) : [
     'title'         => 'Món Ăn Bán Chạy Nhất (Best Sellers)',
-    'subtitle'      => 'Được khách hàng đặt nhiều nhất trong ngày - Ưu đãi giờ vàng giới hạn!',
+    'subtitle'      => 'Được khách hàng đặt nhiều nhất trong 30 ngày gần đây',
     'badge'         => 'GIỜ VÀNG BEST SELLER',
     'timer_enabled' => 1,
     'end_time'      => date('Y-m-d H:i:s', strtotime('+2 days 23:59:59')),
     'discount_text' => 'Ưu đãi có hạn',
-    'product_ids'   => [1, 2, 3, 5]
+    'product_ids'   => []
 ];
-$dailyBsAdmin = getDailyBestSellers($db, $bsConfig['product_ids'] ?? [1, 2, 3, 5], 5);
-$dailyTopIdsJson = json_encode(array_map(fn($p) => (int)$p['id'], $dailyBsAdmin['products']));
+$monthlyBsAdmin = getMonthlyBestSellers($db, 5);
+$monthlyTopIds = array_map(fn($p) => (int)$p['id'], $monthlyBsAdmin['products']);
+$monthlySalesById = [];
+foreach ($monthlyBsAdmin['products'] as $rank => $monthlyProduct) {
+    $monthlySalesById[(int)$monthlyProduct['id']] = [
+        'rank' => $rank + 1,
+        'quantity' => (int)$monthlyProduct['monthly_sold_qty'],
+    ];
+}
+$monthlyTopIdsJson = json_encode($monthlyTopIds);
+$bsConfig['product_ids'] = $monthlyTopIds;
+if (str_contains(mb_strtolower((string)($bsConfig['subtitle'] ?? '')), 'trong ngày')) {
+    $bsConfig['subtitle'] = 'Được khách hàng đặt nhiều nhất trong 30 ngày gần đây';
+}
+
+$flashSaleRaw = $db->query("SELECT content FROM website_content WHERE collection_name = 'flash_sale' LIMIT 1")->fetchColumn();
+$flashSaleConfig = $flashSaleRaw ? json_decode($flashSaleRaw, true) : null;
+$flashSaleHasSelection = is_array($flashSaleConfig) && array_key_exists('product_ids', $flashSaleConfig);
+$flashSaleSelectedIds = $flashSaleHasSelection && is_array($flashSaleConfig['product_ids'])
+    ? array_map('intval', $flashSaleConfig['product_ids'])
+    : [];
+if (!$flashSaleHasSelection) {
+    foreach ($productsRaw as $product) {
+        $basePrice = (float)($product['price'] ?? 0);
+        $discountPrice = (float)($product['discount_price'] ?? 0);
+        if ($discountPrice > 0 && $discountPrice < $basePrice) {
+            $flashSaleSelectedIds[] = (int)$product['id'];
+            if (count($flashSaleSelectedIds) === 5) break;
+        }
+    }
+}
+$flashSaleSelectedIds = array_slice(array_values(array_unique($flashSaleSelectedIds)), 0, 5);
+$flashSaleConfig = array_merge([
+    'title' => 'Flash Sale - Món ngon giá tốt',
+    'subtitle' => 'Ưu đãi hấp dẫn cho các món ăn đang giảm giá',
+    'badge' => 'FLASH SALE',
+    'product_ids' => $flashSaleSelectedIds,
+], is_array($flashSaleConfig) ? $flashSaleConfig : []);
+$flashSaleConfig['product_ids'] = $flashSaleSelectedIds;
 
 // Cấu hình Chân Trang (Footer Settings)
 $footerRaw = $db->query("SELECT content FROM website_content WHERE collection_name = 'footer_settings' LIMIT 1")->fetchColumn();
@@ -10024,7 +10061,12 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         <button class="nav-item" type="button" data-section="bestseller">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
             <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
-          </svg><span>Best Seller &amp; Giờ Vàng</span>
+          </svg><span>Best Seller tháng</span>
+        </button>
+        <button class="nav-item" type="button" data-section="flash-sale">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path d="M13 2 3 14h7l-1 8 12-14h-7l-1-6z"></path>
+          </svg><span>Flash Sale</span>
         </button>
         <button class="nav-item" type="button" data-section="banners">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
@@ -10570,9 +10612,9 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
             <div>
               <h2 class="bs-header-title">
                 <span class="bs-header-icon"><?= ffIcon('flame', 20) ?></span>
-                <span>Cài Đặt Mục Best Seller &amp; Giờ Vàng Đếm Ngược</span>
+                <span>Cài Đặt Best Seller Theo Doanh Số Tháng</span>
               </h2>
-              <p class="bs-header-desc">Tùy chỉnh tiêu đề, đồng hồ đếm ngược Flash Deal và chọn danh sách món ăn bán chạy nhất hiển thị trên Trang Chủ.</p>
+              <p class="bs-header-desc">Danh sách Best Seller được xếp tự động theo số lượng món đã bán trong 30 ngày gần nhất. Bạn có thể chỉnh nội dung hiển thị và ưu đãi cho Top 5.</p>
             </div>
             <button type="button" class="primary-button" id="btn-save-bestseller" style="background:#ea580c; border-color:#ea580c; padding:10px 22px; font-size:14px; font-weight:700; border-radius:10px; display:inline-flex; align-items:center; gap:7px; box-shadow:0 6px 16px rgba(234,88,12,.22);">
               <?= ffIcon('save', 16) ?><span>Lưu Cài Đặt Best Seller</span>
@@ -10591,7 +10633,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
 
               <div class="bs-field">
                 <label class="bs-label" for="bs-cfg-subtitle">Mô tả phụ</label>
-                <input type="text" id="bs-cfg-subtitle" class="bs-input" value="<?= escapeHtml($bsConfig['subtitle'] ?? 'Được khách hàng đặt nhiều nhất trong ngày - Ưu đãi giờ vàng giới hạn!') ?>">
+                <input type="text" id="bs-cfg-subtitle" class="bs-input" value="<?= escapeHtml($bsConfig['subtitle'] ?? 'Được khách hàng đặt nhiều nhất trong 30 ngày gần đây') ?>">
               </div>
 
               <div class="bs-field">
@@ -10602,8 +10644,8 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
               <div class="bs-field">
                 <label class="bs-toggle-row" for="bs-cfg-timer-enabled">
                   <div>
-                    <span class="bs-toggle-label">Bật đồng hồ đếm ngược Giờ Vàng</span>
-                    <span class="bs-toggle-sub">Hiển thị bộ đếm ngược Flash Countdown Timer trên Bảng Cam</span>
+                    <span class="bs-toggle-label">Bật đồng hồ đếm ngược Best Seller</span>
+                    <span class="bs-toggle-sub">Hiển thị đồng hồ đếm ngược ở khu vực Best Seller</span>
                   </div>
                   <span class="bs-switch">
                     <input type="checkbox" id="bs-cfg-timer-enabled" <?= !empty($bsConfig['timer_enabled']) ? 'checked' : '' ?>>
@@ -10650,7 +10692,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
                         <?= escapeHtml($bsConfig['badge'] ?? 'GIỜ VÀNG BEST SELLER') ?>
                       </span>
                     </div>
-                    <small class="bs-preview-subtitle" id="preview-bs-subtitle"><?= escapeHtml($bsConfig['subtitle'] ?? 'Được khách hàng đặt nhiều nhất trong ngày - Ưu đãi giờ vàng giới hạn!') ?></small>
+                    <small class="bs-preview-subtitle" id="preview-bs-subtitle"><?= escapeHtml($bsConfig['subtitle'] ?? 'Được khách hàng đặt nhiều nhất trong 30 ngày gần đây') ?></small>
                   </div>
 
                   <div class="bs-preview-timer" id="preview-bs-timer" style="<?= empty($bsConfig['timer_enabled']) ? 'display:none;' : '' ?>">
@@ -10666,7 +10708,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
                 <div class="bs-preview-products" id="preview-bs-products"></div>
 
                 <div class="bs-preview-footer">
-                  <span>Hiển thị trực tiếp trên Bảng Cam Trang Chủ</span>
+                  <span>Top món bán chạy tự động trong 30 ngày gần nhất</span>
                   <span class="bs-preview-count-pill">Đã chọn <b id="preview-selected-count"><?= count($bsConfig['product_ids'] ?? [1,2,3,5]) ?></b> món</span>
                 </div>
               </div>
@@ -10678,8 +10720,8 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
             <div class="bulk-discount-info">
               <span class="bulk-discount-icon"><?= ffIcon('flame', 17) ?></span>
               <div>
-                <strong>Giảm giá gốc cho các món ưu đãi</strong>
-                <span>Thiết lập đồng loạt % giảm &amp; giá gốc gạch ngang cho Best Sellers hoặc toàn bộ menu</span>
+                <strong>Ưu đãi cho Top 5 Best Seller tháng này</strong>
+                <span>Best Seller được tính tự động từ đơn hàng trong 30 ngày gần nhất</span>
               </div>
             </div>
             <div class="bulk-discount-controls">
@@ -10691,7 +10733,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
               </div>
               <input type="number" class="bulk-pct-input" id="bs-bulk-pct" min="1" max="70" value="20" aria-label="Phần trăm giảm">
               <select class="bulk-select" id="bs-bulk-scope" aria-label="Phạm vi áp dụng">
-                <option value="bestseller">Các món Best Seller đã chọn</option>
+                <option value="bestseller">Top 5 Best Seller tháng này</option>
                 <option value="all">Toàn bộ sản phẩm</option>
               </select>
               <select class="bulk-select" id="bs-bulk-mode" aria-label="Cách tính giá">
@@ -10709,8 +10751,8 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           <div>
             <div class="bs-picker-head">
               <div>
-                <h3 class="bs-panel-title" style="margin-bottom:4px;"><span class="bs-step-num">3</span> Chọn danh sách món ăn Best Seller</h3>
-                <p style="font-size:12.5px; color:#64748b; margin:0;">Tick chọn các món muốn hiển thị tại vị trí Best Sellers trên Trang Chủ (khuyên dùng 4 hoặc 8 món).</p>
+                <h3 class="bs-panel-title" style="margin-bottom:4px;"><span class="bs-step-num">3</span> Top 5 món bán chạy trong 30 ngày</h3>
+                <p style="font-size:12.5px; color:#64748b; margin:0;">Danh sách tự động lấy từ lượt bán thực tế; không thể thay bằng món chưa bán chạy.</p>
               </div>
               <div class="bs-picker-controls">
                 <div class="bs-search-box">
@@ -10721,9 +10763,6 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
                   <button type="button" class="bs-filter-tab is-active" data-bs-filter="all">Tất cả</button>
                   <button type="button" class="bs-filter-tab" data-bs-filter="selected">Đã chọn (<span id="bs-filter-selected-count"><?= count($bsConfig['product_ids'] ?? [1,2,3,5]) ?></span>)</button>
                 </div>
-                <button type="button" class="bs-action-btn" id="btn-select-daily-top" style="border-color:#10b981; color:#059669; background:#ecfdf5;"><?= ffIcon('trending', 14) ?><span>Chọn Top ngày bán</span></button>
-                <button type="button" class="bs-action-btn" id="btn-select-top4"><?= ffIcon('sparkles', 14) ?><span>Chọn nhanh 4 món đầu</span></button>
-                <button type="button" class="bs-action-btn is-secondary" id="btn-clear-bestseller">Bỏ chọn hết</button>
               </div>
             </div>
 
@@ -10733,6 +10772,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
                   $selectedIds = array_map('intval', $bsConfig['product_ids'] ?? [1, 2, 3, 5]);
                   foreach ($productsRaw as $p): 
                     $pId = (int)$p['id'];
+                    $monthlyStats = $monthlySalesById[$pId] ?? null;
                     $pImg = getFoodImageUrl($p['image'] ?? ($p['image_url'] ?? ''));
                     $pBase = (int)$p['price'];
                     $pDisc = (int)($p['discount_price'] ?? 0);
@@ -10742,15 +10782,101 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
                     $isChecked = in_array($pId, $selectedIds);
                 ?>
                   <label class="bs-prod-card<?= $isChecked ? ' is-selected' : '' ?>" data-id="<?= $pId ?>" data-name="<?= escapeHtml(mb_strtolower($p['name'])) ?>" data-title="<?= escapeHtml($p['name']) ?>" data-price="<?= escapeHtml(formatVND($pSell)) ?>" data-old-price="<?= $pHasDisc ? escapeHtml(formatVND($pBase)) : '' ?>" data-discount-pct="<?= $pDiscPct ?>" data-img="<?= escapeHtml($pImg) ?>">
-                    <input type="checkbox" class="bs-prod-checkbox" value="<?= $pId ?>" <?= $isChecked ? 'checked' : '' ?>>
+                    <input type="checkbox" class="bs-prod-checkbox" value="<?= $pId ?>" <?= $isChecked ? 'checked' : '' ?> disabled>
                     <img class="bs-prod-thumb" src="<?= escapeHtml($pImg) ?>" alt="<?= escapeHtml($p['name']) ?>" onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=160&auto=format&fit=crop&q=80';">
                     <div class="bs-prod-info">
                       <strong class="bs-prod-name" title="<?= escapeHtml($p['name']) ?>"><?= escapeHtml($p['name']) ?></strong>
+                      <?php if ($monthlyStats): ?><small style="font-size:11px;color:#059669;font-weight:700;">Top <?= $monthlyStats['rank'] ?> tháng • Đã bán <?= number_format($monthlyStats['quantity']) ?></small><?php endif; ?>
                       <span class="bs-prod-price"><?= formatVND($pSell) ?><?php if ($pHasDisc): ?> <del style="color:#94a3b8;font-weight:500;font-size:11px;"><?= formatVND($pBase) ?></del> <span class="cell-discount-badge">-<?= $pDiscPct ?>%</span><?php endif; ?></span>
                     </div>
                   </label>
                 <?php endforeach; ?>
               </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="bestseller-section" id="flash-sale-section" hidden>
+          <div class="bs-header">
+            <div>
+              <h2 class="bs-header-title"><span class="bs-header-icon"><?= ffIcon('bolt', 20) ?></span><span>Quản Lý Flash Sale</span></h2>
+              <p class="bs-header-desc">Chọn tối đa 5 món và đặt giảm giá; mục Flash Sale trên Trang Chủ sẽ hiển thị theo giao diện Best Seller.</p>
+            </div>
+            <button type="button" class="primary-button" id="btn-save-flash-sale" style="background:#dc2626;border-color:#dc2626;padding:10px 22px;font-size:14px;font-weight:700;border-radius:10px;display:inline-flex;align-items:center;gap:7px;">
+              <?= ffIcon('save', 16) ?><span>Lưu Cài Đặt Flash Sale</span>
+            </button>
+          </div>
+
+          <div class="bs-top-grid" style="grid-template-columns:1fr 1fr;">
+            <div class="bs-panel-card">
+              <h3 class="bs-panel-title"><span class="bs-step-num">1</span> Nội dung Flash Sale</h3>
+              <div class="bs-field">
+                <label class="bs-label" for="flash-cfg-title">Tiêu đề mục</label>
+                <input type="text" id="flash-cfg-title" class="bs-input" value="<?= escapeHtml($flashSaleConfig['title'] ?? 'Flash Sale - Món ngon giá tốt') ?>">
+              </div>
+              <div class="bs-field">
+                <label class="bs-label" for="flash-cfg-subtitle">Mô tả</label>
+                <input type="text" id="flash-cfg-subtitle" class="bs-input" value="<?= escapeHtml($flashSaleConfig['subtitle'] ?? 'Ưu đãi hấp dẫn cho các món ăn đang giảm giá') ?>">
+              </div>
+              <div class="bs-field">
+                <label class="bs-label" for="flash-cfg-badge">Nhãn huy hiệu</label>
+                <input type="text" id="flash-cfg-badge" class="bs-input" value="<?= escapeHtml($flashSaleConfig['badge'] ?? 'FLASH SALE') ?>">
+              </div>
+            </div>
+            <div class="bulk-discount-panel" id="flash-bulk-discount-bar" data-default-scope="flash_sale">
+              <div class="bulk-discount-info">
+                <span class="bulk-discount-icon"><?= ffIcon('tag', 17) ?></span>
+                <div><strong>Thiết lập giảm giá</strong><span>Chọn món bên dưới rồi áp dụng mức giảm đồng loạt.</span></div>
+              </div>
+              <div class="bulk-discount-controls">
+                <div class="bulk-preset-group" role="group" aria-label="Chọn nhanh phần trăm giảm Flash Sale">
+                  <button type="button" class="bulk-preset-pill" data-pct="15">-15%</button>
+                  <button type="button" class="bulk-preset-pill is-active" data-pct="20">-20%</button>
+                  <button type="button" class="bulk-preset-pill" data-pct="25">-25%</button>
+                  <button type="button" class="bulk-preset-pill" data-pct="30">-30%</button>
+                </div>
+                <input type="number" class="bulk-pct-input" id="flash-bulk-pct" min="1" max="70" value="20" aria-label="Phần trăm giảm Flash Sale">
+                <select class="bulk-select" id="flash-bulk-mode" aria-label="Cách tính giá Flash Sale">
+                  <option value="discount">Giảm % từ giá gốc hiện tại</option>
+                  <option value="markup">Giữ giá bán, nâng giá gốc</option>
+                </select>
+                <button type="button" class="bulk-apply-btn" id="flash-bulk-apply-btn"><?= ffIcon('check', 14) ?><span>Áp dụng ưu đãi</span></button>
+                <button type="button" class="bulk-clear-btn" id="flash-bulk-clear-btn">Gỡ giảm giá</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="bs-picker-head">
+            <div>
+              <h3 class="bs-panel-title" style="margin-bottom:4px;"><span class="bs-step-num">2</span> Chọn món Flash Sale</h3>
+              <p style="font-size:12.5px;color:#64748b;margin:0;">Chọn tối đa 5 món đang giảm giá để hiển thị ngoài Trang Chủ.</p>
+            </div>
+            <div class="bs-search-box">
+              <span class="bs-search-icon" style="color:#64748b;display:inline-flex;align-items:center;"><?= ffIcon('search', 14) ?></span>
+              <input type="text" id="flash-search-product" placeholder="Tìm tên món ăn...">
+            </div>
+          </div>
+          <div class="bs-product-scroll">
+            <div id="flash-product-grid" class="bs-product-grid">
+              <?php foreach ($productsRaw as $p):
+                $pId = (int)$p['id'];
+                $pBase = (int)$p['price'];
+                $pDisc = (int)($p['discount_price'] ?? 0);
+                $pHasDisc = $pDisc > 0 && $pDisc < $pBase;
+                $pSell = $pHasDisc ? $pDisc : $pBase;
+                $pDiscPct = $pHasDisc ? (int)round((($pBase - $pDisc) / $pBase) * 100) : 0;
+                $isFlashSelected = in_array($pId, $flashSaleSelectedIds, true);
+                $pImg = getFoodImageUrl($p['image'] ?? '');
+              ?>
+                <label class="bs-prod-card fs-prod-card<?= $isFlashSelected ? ' is-selected' : '' ?>" data-id="<?= $pId ?>" data-name="<?= escapeHtml(mb_strtolower($p['name'])) ?>" data-title="<?= escapeHtml($p['name']) ?>" data-price="<?= escapeHtml(formatVND($pSell)) ?>" data-old-price="<?= $pHasDisc ? escapeHtml(formatVND($pBase)) : '' ?>" data-discount-pct="<?= $pDiscPct ?>" data-img="<?= escapeHtml($pImg) ?>">
+                  <input type="checkbox" class="fs-prod-checkbox" value="<?= $pId ?>" <?= $isFlashSelected ? 'checked' : '' ?>>
+                  <img class="bs-prod-thumb" src="<?= escapeHtml($pImg) ?>" alt="<?= escapeHtml($p['name']) ?>" loading="lazy">
+                  <div class="bs-prod-info">
+                    <strong class="bs-prod-name" title="<?= escapeHtml($p['name']) ?>"><?= escapeHtml($p['name']) ?></strong>
+                    <span class="bs-prod-price"><?= formatVND($pSell) ?><?php if ($pHasDisc): ?> <del style="color:#94a3b8;font-weight:500;font-size:11px;"><?= formatVND($pBase) ?></del> <span class="cell-discount-badge">-<?= $pDiscPct ?>%</span><?php endif; ?></span>
+                  </div>
+                </label>
+              <?php endforeach; ?>
             </div>
           </div>
         </section>
@@ -12468,6 +12594,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
       const tablePanel = document.getElementById('table-title').closest('.table-panel');
       const reviewsSection = document.getElementById('reviews-section');
       const bestsellerSection = document.getElementById('bestseller-section');
+      const flashSaleSection = document.getElementById('flash-sale-section');
       const bannersSection = document.getElementById('banners-section');
       const adPopupsSection = document.getElementById('ad-popups-section');
       const statsSection = document.getElementById('stats-section');
@@ -13874,11 +14001,12 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         });
         const section = sections[activeSection];
         const addButton = document.getElementById('add-button');
-        if (activeSection === 'messages' || activeSection === 'reviews' || activeSection === 'ai-bot' || activeSection === 'bestseller' || activeSection === 'banners' || activeSection === 'ad-popups' || activeSection === 'stats' || activeSection === 'footer-settings' || activeSection === 'membership' || activeSection === 'vouchers') {
+        if (activeSection === 'messages' || activeSection === 'reviews' || activeSection === 'ai-bot' || activeSection === 'bestseller' || activeSection === 'flash-sale' || activeSection === 'banners' || activeSection === 'ad-popups' || activeSection === 'stats' || activeSection === 'footer-settings' || activeSection === 'membership' || activeSection === 'vouchers') {
           const isMessages = activeSection === 'messages';
           const isReviews = activeSection === 'reviews';
           const isAiBot = activeSection === 'ai-bot';
           const isBestseller = activeSection === 'bestseller';
+          const isFlashSale = activeSection === 'flash-sale';
           const isBanners = activeSection === 'banners';
           const isAdPopups = activeSection === 'ad-popups';
           const isStats = activeSection === 'stats';
@@ -13894,8 +14022,11 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
             sectionTitle = 'Trợ lý AI Chatbot Quản Trị';
             sectionDesc = 'Trợ lý ảo thông minh giải đáp nghiệp vụ, tư vấn doanh thu & hỗ trợ vận hành FASTFOOD.';
           } else if (isBestseller) {
-            sectionTitle = 'Cài Đặt Best Seller & Giờ Vàng';
-            sectionDesc = 'Tùy chỉnh thời gian đếm ngược Flash Deal và chọn danh sách món ăn bán chạy nhất.';
+            sectionTitle = 'Cài Đặt Best Seller Theo Doanh Số Tháng';
+            sectionDesc = 'Tự động xếp hạng những món bán chạy nhất trong 30 ngày gần nhất và cấu hình nội dung hiển thị.';
+          } else if (isFlashSale) {
+            sectionTitle = 'Quản Lý Flash Sale';
+            sectionDesc = 'Chọn món giảm giá và quản lý các sản phẩm hiển thị trong mục Flash Sale trên Trang Chủ.';
           } else if (isBanners) {
             sectionTitle = 'Quản Lý Banner & Trình Chiếu';
             sectionDesc = 'Tự động lưu & đồng bộ realtime hình ảnh, lịch hiển thị và tốc độ chuyển slide.';
@@ -13928,6 +14059,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           reviewsSection.hidden = !isReviews;
           if (aiBotSection) aiBotSection.hidden = !isAiBot;
           if (bestsellerSection) bestsellerSection.hidden = !isBestseller;
+          if (flashSaleSection) flashSaleSection.hidden = !isFlashSale;
           if (bannersSection) bannersSection.hidden = !isBanners;
           if (adPopupsSection) adPopupsSection.hidden = !isAdPopups;
           if (statsSection) statsSection.hidden = !isStats;
@@ -15098,40 +15230,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         });
       });
 
-      // "Chọn Top theo 1 ngày bán hàng"
-      const dailyTopProductIds = <?= $dailyTopIdsJson ?? '[]' ?>;
-      document.getElementById('btn-select-daily-top')?.addEventListener('click', () => {
-        const idSet = new Set(dailyTopProductIds.map(Number));
-        document.querySelectorAll('.bs-prod-checkbox').forEach((cb) => {
-          cb.checked = idSet.has(Number(cb.value));
-          cb.closest('.bs-prod-card')?.classList.toggle('is-selected', cb.checked);
-        });
-        renderPreviewProducts();
-        applyProductFilter();
-        showToast('Đã chọn Top món mua nhiều nhất theo 1 ngày bán hàng!');
-      });
-
-      // "Chọn nhanh 4 món đầu"
-      document.getElementById('btn-select-top4')?.addEventListener('click', () => {
-        const allBoxes = Array.from(document.querySelectorAll('.bs-prod-checkbox'));
-        allBoxes.forEach((cb, idx) => {
-          cb.checked = (idx < 4);
-          cb.closest('.bs-prod-card')?.classList.toggle('is-selected', cb.checked);
-        });
-        renderPreviewProducts();
-        applyProductFilter();
-        showToast('Đã chọn nhanh 4 món đầu tiên làm Best Seller!');
-      });
-
-      // "Bỏ chọn hết"
-      document.getElementById('btn-clear-bestseller')?.addEventListener('click', () => {
-        document.querySelectorAll('.bs-prod-checkbox').forEach(cb => {
-          cb.checked = false;
-          cb.closest('.bs-prod-card')?.classList.remove('is-selected');
-        });
-        renderPreviewProducts();
-        applyProductFilter();
-      });
+      const monthlyTopProductIds = <?= $monthlyTopIdsJson ?? '[]' ?>;
 
       // Search in product selection grid
       bsSearchInput?.addEventListener('input', applyProductFilter);
@@ -15156,8 +15255,8 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           if (!u) return prod;
           return { ...prod, price: Number(u.base_price), discountPrice: Number(u.discount_price) };
         });
-        document.querySelectorAll('.bs-prod-card').forEach((card) => {
-          const pid = Number(card.dataset.id || card.querySelector('.bs-prod-checkbox')?.value || 0);
+        document.querySelectorAll('.bs-prod-card, .fs-prod-card').forEach((card) => {
+          const pid = Number(card.dataset.id || card.querySelector('.bs-prod-checkbox, .fs-prod-checkbox')?.value || 0);
           const u = mapById.get(pid);
           if (!u) return;
           const baseP = Number(u.base_price);
@@ -15191,6 +15290,14 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
             .filter(v => v > 0);
           if (!productIds.length) {
             showToast('Vui lòng chọn ít nhất 1 món Best Seller trước khi áp dụng.', true);
+            return;
+          }
+        } else if (scope === 'flash_sale') {
+          productIds = Array.from(document.querySelectorAll('.fs-prod-checkbox:checked'))
+            .map(cb => Number(cb.value))
+            .filter(v => v > 0);
+          if (!productIds.length) {
+            showToast('Vui lòng chọn ít nhất 1 món cho Flash Sale.', true);
             return;
           }
         }
@@ -15279,6 +15386,29 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         clearBtnId: 'bs-bulk-clear-btn'
       });
 
+      document.querySelectorAll('.fs-prod-checkbox').forEach((checkbox) => {
+        checkbox.addEventListener('change', () => {
+          if (checkbox.checked && document.querySelectorAll('.fs-prod-checkbox:checked').length > 5) {
+            checkbox.checked = false;
+            showToast('Flash Sale chỉ hiển thị tối đa 5 món.', true);
+          }
+          checkbox.closest('.fs-prod-card')?.classList.toggle('is-selected', checkbox.checked);
+        });
+      });
+      document.getElementById('flash-search-product')?.addEventListener('input', (event) => {
+        const term = String(event.target.value || '').trim().toLowerCase();
+        document.querySelectorAll('.fs-prod-card').forEach((card) => {
+          card.style.display = !term || (card.dataset.name || '').includes(term) ? 'flex' : 'none';
+        });
+      });
+      setupBulkDiscountBar('flash-bulk-discount-bar', {
+        pctInputId: 'flash-bulk-pct',
+        modeSelectId: 'flash-bulk-mode',
+        scopeSelectId: null,
+        applyBtnId: 'flash-bulk-apply-btn',
+        clearBtnId: 'flash-bulk-clear-btn'
+      });
+
       // Save Best Seller configuration
       document.getElementById('btn-save-bestseller')?.addEventListener('click', async () => {
         const saveBtn = document.getElementById('btn-save-bestseller');
@@ -15288,15 +15418,6 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         const timerEnabled = bsTimerEnabled?.checked ? 1 : 0;
         const rawEnd = bsEndTimeInput?.value || '';
         const endTime = rawEnd ? rawEnd.replace('T', ' ') + ':00' : '';
-
-        const selectedIds = Array.from(document.querySelectorAll('.bs-prod-checkbox:checked'))
-          .map(cb => parseInt(cb.value))
-          .filter(id => id > 0);
-
-        if (selectedIds.length === 0) {
-          showToast('Vui lòng chọn ít nhất 1 món ăn làm Best Seller.', true);
-          return;
-        }
 
         saveBtn.disabled = true;
         saveBtn.innerHTML = `${ffIcon('clock', 15)}<span>Đang lưu...</span>`;
@@ -15309,7 +15430,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
               badge,
               timer_enabled: timerEnabled,
               end_time: endTime,
-              product_ids: selectedIds
+              product_ids: monthlyTopProductIds
             }
           };
 
@@ -15327,7 +15448,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
             throw new Error(result.message || 'Không thể lưu cấu hình.');
           }
 
-          showToast('Đã lưu cài đặt Best Seller & Giờ vàng thành công!');
+          showToast('Đã lưu cài đặt Best Seller tháng thành công!');
 
           // Phát sự kiện realtime đồng bộ sang trang chủ các tab khác
           try {
@@ -15339,6 +15460,50 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         } finally {
           saveBtn.disabled = false;
           saveBtn.innerHTML = `${ffIcon('save', 16)}<span>Lưu Cài Đặt Best Seller</span>`;
+        }
+      });
+
+      document.getElementById('btn-save-flash-sale')?.addEventListener('click', async () => {
+        const saveBtn = document.getElementById('btn-save-flash-sale');
+        const productIds = Array.from(document.querySelectorAll('.fs-prod-checkbox:checked'))
+          .map((checkbox) => Number(checkbox.value))
+          .filter((id) => id > 0);
+        if (productIds.length > 5) {
+          showToast('Flash Sale chỉ được chọn tối đa 5 món.', true);
+          return;
+        }
+        const originalHtml = saveBtn.innerHTML;
+        saveBtn.disabled = true;
+        saveBtn.innerHTML = `${ffIcon('clock', 15)}<span>Đang lưu...</span>`;
+        try {
+          const res = await fetch('/api/v1/realtime/content/flash_sale', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer ' + (sessionStorage.getItem('fastfood_auth_token') || serverToken)
+            },
+            body: JSON.stringify({
+              records: {
+                title: document.getElementById('flash-cfg-title')?.value.trim() || 'Flash Sale - Món ngon giá tốt',
+                subtitle: document.getElementById('flash-cfg-subtitle')?.value.trim() || '',
+                badge: document.getElementById('flash-cfg-badge')?.value.trim() || '',
+                product_ids: productIds
+              }
+            })
+          });
+          const result = await res.json();
+          if (!res.ok || !result.success) {
+            throw new Error(result.message || 'Không thể lưu cấu hình Flash Sale.');
+          }
+          showToast('Đã lưu cài đặt Flash Sale thành công!');
+          try {
+            new BroadcastChannel('fastfood_realtime').postMessage({ type: 'content:updated', collection: 'flash_sale' });
+          } catch (error) {}
+        } catch (error) {
+          showToast('Lỗi: ' + error.message, true);
+        } finally {
+          saveBtn.disabled = false;
+          saveBtn.innerHTML = originalHtml;
         }
       });
 

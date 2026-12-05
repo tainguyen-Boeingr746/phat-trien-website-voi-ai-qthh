@@ -279,7 +279,8 @@ switch ($action) {
         break;
 
     case 'apply_bulk_discount':
-        $scope = ($body['scope'] ?? 'bestseller') === 'all' ? 'all' : 'bestseller';
+        $requestedScope = $body['scope'] ?? 'bestseller';
+        $scope = in_array($requestedScope, ['all', 'bestseller', 'flash_sale'], true) ? $requestedScope : 'bestseller';
         $mode = ($body['mode'] ?? 'markup') === 'discount' ? 'discount' : 'markup';
         $percent = (int)round((float)($body['percent'] ?? 20));
         if ($percent < 0 || $percent > 70) {
@@ -287,20 +288,26 @@ switch ($action) {
         }
 
         $targetIds = [];
-        if ($scope === 'bestseller') {
+        if ($scope === 'bestseller' || $scope === 'flash_sale') {
             $rawIds = $body['productIds'] ?? [];
             if (is_array($rawIds)) {
                 $targetIds = array_values(array_unique(array_filter(array_map('intval', $rawIds), fn($v) => $v > 0)));
             }
-            if (empty($targetIds)) {
+            if ($scope === 'bestseller' && empty($targetIds)) {
                 $bsContent = $db->query("SELECT content FROM website_content WHERE collection_name = 'bestseller' LIMIT 1")->fetchColumn();
                 $bsCfg = $bsContent ? json_decode($bsContent, true) : null;
                 if (!empty($bsCfg['product_ids']) && is_array($bsCfg['product_ids'])) {
                     $targetIds = array_values(array_unique(array_filter(array_map('intval', $bsCfg['product_ids']), fn($v) => $v > 0)));
                 }
             }
-            if (empty($targetIds)) {
+            if (empty($targetIds) && $scope === 'bestseller') {
                 jsonError('Chưa có món ăn Best Seller nào được chọn.');
+            }
+            if (empty($targetIds) && $scope === 'flash_sale') {
+                jsonError('Vui lòng chọn ít nhất 1 món cho Flash Sale.');
+            }
+            if ($scope === 'flash_sale' && count($targetIds) > 5) {
+                jsonError('Flash Sale chỉ được chọn tối đa 5 món.');
             }
         }
 

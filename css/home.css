@@ -432,6 +432,10 @@
   align-items: stretch;
 }
 
+.flash-sale-section {
+  margin: 2.5rem 0 4rem;
+}
+
 .flash-deals-products .product-card {
   height: 100%;
   display: flex;
