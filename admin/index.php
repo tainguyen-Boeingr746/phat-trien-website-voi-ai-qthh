@@ -8800,32 +8800,165 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
       white-space: nowrap;
     }
 
-    .status-select {
-      cursor: pointer;
-      outline: none;
+    .order-status-picker {
+      display: inline-flex;
+      position: relative;
+    }
+
+    .order-status-trigger {
+      display: inline-flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-width: 144px;
+      height: 36px;
+      padding: 0 11px 0 13px;
+      border: 1px solid transparent;
+      border-radius: 11px;
       font-family: inherit;
-      font-weight: 700;
       font-size: 12px;
-      padding: 5px 24px 5px 10px !important;
-      border-radius: 999px;
-      border: 1px solid rgba(15, 23, 42, 0.08);
-      appearance: none;
-      -webkit-appearance: none;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
-      background-repeat: no-repeat;
-      background-position: right 8px center;
-      transition: box-shadow .16s ease, border-color .16s ease;
+      font-weight: 700;
+      line-height: 1;
+      cursor: pointer;
+      transition: background .16s ease, border-color .16s ease, box-shadow .16s ease, transform .16s ease;
     }
 
-    .status-select:hover,
-    .status-select:focus {
-      border-color: #fb923c;
-      box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.14);
+    .order-status-trigger:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 5px 12px rgba(15, 23, 42, .1);
     }
 
-    .status-select:disabled {
-      opacity: 0.65;
+    .order-status-trigger:focus-visible,
+    .order-status-option:focus-visible {
+      outline: 3px solid rgba(59, 130, 246, .28);
+      outline-offset: 2px;
+    }
+
+    .order-status-trigger:disabled {
+      opacity: .65;
       cursor: wait;
+      transform: none;
+    }
+
+    .order-status-trigger-chevron {
+      width: 14px;
+      height: 14px;
+      flex: 0 0 auto;
+      transition: transform .18s ease;
+    }
+
+    .order-status-picker.is-open .order-status-trigger-chevron {
+      transform: rotate(180deg);
+    }
+
+    .order-status-trigger.is-pending,
+    .order-status-option.is-pending {
+      background: #fff3cf;
+      color: #8a5a00;
+      border-color: #f1d27b;
+    }
+
+    .order-status-trigger.is-preparing,
+    .order-status-option.is-preparing {
+      background: #f1e7fb;
+      color: #69438d;
+      border-color: #ddc5f2;
+    }
+
+    .order-status-trigger.is-delivering,
+    .order-status-option.is-delivering {
+      background: #e0f0fc;
+      color: #245b86;
+      border-color: #b7d9f3;
+    }
+
+    .order-status-trigger.is-completed,
+    .order-status-option.is-completed {
+      background: #2563c7;
+      color: #ffffff;
+      border-color: #1d55ad;
+    }
+
+    .order-status-trigger.is-cancelled,
+    .order-status-option.is-cancelled {
+      background: #fde3e3;
+      color: #963f46;
+      border-color: #f2c3c6;
+    }
+
+    .order-status-menu {
+      position: fixed;
+      z-index: 1500;
+      display: grid;
+      gap: 5px;
+      min-width: 170px;
+      max-height: min(320px, calc(100vh - 16px));
+      overflow-y: auto;
+      padding: 6px;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      background: #ffffff;
+      box-shadow: 0 16px 36px rgba(15, 23, 42, .18), 0 3px 8px rgba(15, 23, 42, .08);
+      animation: order-status-menu-in .14s ease-out;
+    }
+
+    .order-status-menu[hidden] {
+      display: none;
+    }
+
+    @keyframes order-status-menu-in {
+      from { opacity: 0; transform: translateY(-4px) scale(.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .order-status-option {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      width: 100%;
+      min-height: 36px;
+      padding: 7px 9px;
+      border: 1px solid transparent;
+      border-radius: 9px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1.3;
+      text-align: left;
+      cursor: pointer;
+      transition: filter .14s ease, transform .14s ease;
+    }
+
+    .order-status-option:hover {
+      filter: saturate(1.12) brightness(.98);
+      transform: translateX(2px);
+    }
+
+    .order-status-option-dot {
+      width: 8px;
+      height: 8px;
+      flex: 0 0 auto;
+      border-radius: 50%;
+      background: currentColor;
+      opacity: .65;
+    }
+
+    .order-status-option.is-completed .order-status-option-dot {
+      background: #ffffff;
+      opacity: .9;
+    }
+
+    .order-status-option-check {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 15px;
+      height: 15px;
+      margin-left: auto;
+    }
+
+    .status-select-proxy {
+      display: none;
     }
 
     .table-filter-toolbar {
@@ -14197,6 +14330,37 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         return 'status-active';
       }
 
+      function orderStatusTone(status) {
+        const value = String(status || '').toLocaleLowerCase('vi');
+        if (value.includes('hủy') || value === 'cancelled') return 'is-cancelled';
+        if (value.includes('đang giao') || value === 'delivering') return 'is-delivering';
+        if (value.includes('đã giao') || value.includes('hoàn thành') || value === 'completed' || value === 'delivered') return 'is-completed';
+        if (value.includes('chuẩn bị') || value === 'preparing') return 'is-preparing';
+        return 'is-pending';
+      }
+
+      function orderStatusLabel(status) {
+        return status === 'Đã giao' ? 'Hoàn thành' : status;
+      }
+
+      function updateOrderStatusPicker(picker, status) {
+        if (!picker) return;
+        const trigger = picker.querySelector('[data-status-menu-toggle]');
+        const label = trigger?.querySelector('.order-status-trigger-label');
+        if (label) label.textContent = orderStatusLabel(status);
+        if (trigger) trigger.className = `order-status-trigger ${orderStatusTone(status)}`;
+        picker.querySelectorAll('[data-status-choice]').forEach((option) => {
+          const selected = option.dataset.statusValue === status;
+          option.setAttribute('aria-selected', String(selected));
+          const check = option.querySelector('.order-status-option-check');
+          if (check) {
+            check.innerHTML = selected
+              ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>'
+              : '';
+          }
+        });
+      }
+
       function isCancelledOrder(order) {
         const status = String(order.status || order.statusText || '').toLocaleLowerCase('vi');
         return status === 'cancelled' || status.includes('hủy');
@@ -14581,7 +14745,28 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
                 const canChangeStatus = collection === 'orders';
                 if (canChangeStatus && Array.isArray(schema.statusOptions) && schema.statusOptions.length) {
                   const statusOpts = schema.statusOptions.includes(value) ? schema.statusOptions : [value, ...schema.statusOptions].filter(Boolean);
-                  return `<td><select class="status-badge status-select ${statusClass(value)}" data-action="change-status" data-id="${escapeHtml(record.id)}" aria-label="Thay đổi trạng thái">${statusOpts.map((opt) => `<option value="${escapeHtml(opt)}" ${opt === value ? 'selected' : ''}>${escapeHtml(opt)}</option>`).join('')}</select></td>`;
+                  const statusOptionsHtml = statusOpts.map((opt) => {
+                    const selected = opt === value;
+                    const label = orderStatusLabel(opt);
+                    return `
+                      <button type="button" class="order-status-option ${orderStatusTone(opt)}" data-status-choice data-status-value="${escapeHtml(opt)}" role="option" aria-selected="${selected}">
+                        <span class="order-status-option-dot" aria-hidden="true"></span>
+                        <span>${escapeHtml(label)}</span>
+                        <span class="order-status-option-check">${selected ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>' : ''}</span>
+                      </button>
+                    `;
+                  }).join('');
+                  const nativeOptions = statusOpts.map((opt) => `<option value="${escapeHtml(opt)}" ${opt === value ? 'selected' : ''}>${escapeHtml(orderStatusLabel(opt))}</option>`).join('');
+                  return `<td>
+                    <div class="order-status-picker">
+                      <button type="button" class="order-status-trigger ${orderStatusTone(value)}" data-status-menu-toggle aria-haspopup="listbox" aria-expanded="false" aria-label="Thay đổi trạng thái đơn ${escapeHtml(record.orderNo || record.id)}">
+                        <span class="order-status-trigger-label">${escapeHtml(orderStatusLabel(value))}</span>
+                        <svg class="order-status-trigger-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                      </button>
+                      <div class="order-status-menu" role="listbox" aria-label="Chọn trạng thái đơn hàng" hidden>${statusOptionsHtml}</div>
+                      <select class="status-select status-select-proxy" data-action="change-status" data-id="${escapeHtml(record.id)}" aria-label="Trạng thái đơn hàng" aria-hidden="true" tabindex="-1">${nativeOptions}</select>
+                    </div>
+                  </td>`;
                 }
                 return `<td><span class="status-badge ${statusClass(value)}">${escapeHtml(value)}</span></td>`;
               }
@@ -15273,12 +15458,93 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         }
         openForm(null);
       });
+      function closeOrderStatusMenus(restoreFocus = false) {
+        document.querySelectorAll('.order-status-picker.is-open').forEach((picker) => {
+          picker.classList.remove('is-open');
+          picker.querySelector('.order-status-menu')?.setAttribute('hidden', '');
+          const trigger = picker.querySelector('[data-status-menu-toggle]');
+          trigger?.setAttribute('aria-expanded', 'false');
+          if (restoreFocus) trigger?.focus({ preventScroll: true });
+        });
+      }
+
+      function openOrderStatusMenu(picker, trigger) {
+        const menu = picker.querySelector('.order-status-menu');
+        if (!menu) return;
+        menu.removeAttribute('hidden');
+        picker.classList.add('is-open');
+        trigger.setAttribute('aria-expanded', 'true');
+
+        const triggerRect = trigger.getBoundingClientRect();
+        const menuWidth = Math.min(Math.max(triggerRect.width, 176), window.innerWidth - 16);
+        menu.style.minWidth = `${menuWidth}px`;
+        const menuHeight = menu.offsetHeight;
+        const left = Math.max(8, Math.min(triggerRect.left, window.innerWidth - menuWidth - 8));
+        const opensAbove = window.innerHeight - triggerRect.bottom < menuHeight + 8
+          && triggerRect.top > menuHeight + 8;
+        menu.style.left = `${left}px`;
+        menu.style.top = `${opensAbove ? triggerRect.top - menuHeight - 7 : triggerRect.bottom + 7}px`;
+        menu.querySelector('[aria-selected="true"]')?.focus({ preventScroll: true });
+      }
+
+      tableBody.addEventListener('click', (event) => {
+        const trigger = event.target.closest('[data-status-menu-toggle]');
+        const option = event.target.closest('[data-status-choice]');
+        if (!trigger && !option) return;
+
+        if (trigger) {
+          event.preventDefault();
+          const picker = trigger.closest('.order-status-picker');
+          const wasOpen = picker?.classList.contains('is-open');
+          closeOrderStatusMenus();
+          if (picker && !wasOpen) openOrderStatusMenu(picker, trigger);
+          return;
+        }
+
+        event.preventDefault();
+        const picker = option.closest('.order-status-picker');
+        const select = picker?.querySelector('select[data-action="change-status"]');
+        const nextStatus = option.dataset.statusValue;
+        closeOrderStatusMenus();
+        if (!select || !nextStatus || select.value === nextStatus) return;
+        select.value = nextStatus;
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+
+      document.addEventListener('click', (event) => {
+        if (!event.target.closest('.order-status-picker')) closeOrderStatusMenus();
+      });
+      document.addEventListener('focusin', (event) => {
+        const openPicker = document.querySelector('.order-status-picker.is-open');
+        if (openPicker && !openPicker.contains(event.target)) closeOrderStatusMenus();
+      });
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') closeOrderStatusMenus(true);
+        const target = event.target instanceof Element ? event.target : null;
+        if (event.key === 'ArrowDown' && target?.closest('[data-status-menu-toggle]')) {
+          event.preventDefault();
+          target.click();
+          return;
+        }
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+          const option = target?.closest('[data-status-choice]');
+          if (!option) return;
+          const options = [...option.closest('.order-status-menu').querySelectorAll('[data-status-choice]')];
+          const nextIndex = Math.max(0, Math.min(options.length - 1, options.indexOf(option) + (event.key === 'ArrowDown' ? 1 : -1)));
+          event.preventDefault();
+          options[nextIndex]?.focus({ preventScroll: true });
+        }
+      });
+      window.addEventListener('scroll', () => closeOrderStatusMenus(), true);
+
       tableBody.addEventListener('change', async (event) => {
         const select = event.target.closest('select[data-action="change-status"]');
         if (!select) return;
         const collection = sections[activeSection].collection;
         const record = data[collection].find((item) => String(item.id) === String(select.dataset.id));
         if (!record) return;
+        const picker = select.closest('.order-status-picker');
+        const trigger = picker?.querySelector('[data-status-menu-toggle]');
         const prevStatus = record.status;
         const nextStatus = select.value;
         if (nextStatus === prevStatus) return;
@@ -15286,18 +15552,22 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         record.status = nextStatus;
         select.className = `status-badge status-select ${statusClass(nextStatus)}`;
         select.disabled = true;
+        if (trigger) trigger.disabled = true;
+        updateOrderStatusPicker(picker, nextStatus);
         try {
           const ok = await persist(collection, 'save', record);
           if (!ok) {
             record.status = prevStatus;
             select.value = prevStatus;
             select.className = `status-badge status-select ${statusClass(prevStatus)}`;
+            updateOrderStatusPicker(picker, prevStatus);
             return;
           }
           renderAll();
           showToast(`Đã cập nhật trạng thái thành "${nextStatus}".`);
         } finally {
           select.disabled = false;
+          if (trigger) trigger.disabled = false;
         }
       });
 
@@ -15319,6 +15589,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           openForm(record);
           return;
         }
+        if (button.dataset.action !== 'delete') return;
         if (window.confirm(`Bạn có chắc muốn xóa ${schemas[collection].singular} này không?`)) {
           const previous = data[collection];
           data[collection] = previous.filter((item) => String(item.id) !== String(record.id));
