@@ -245,74 +245,56 @@ require_once ROOT_PATH . '/includes/header.php';
           <span id="cart-ship-discount-amount" style="font-weight:700;">-<?= formatVND($shippingDiscount) ?></span>
         </div>
 
-        <!-- Mã Freeship theo sản phẩm trong giỏ (Ưu tiên hiển thị trên cùng) -->
-        <div id="cart-freeship-box" class="svb-freeship-box <?= $appliedFreeship ? 'is-applied' : (!empty($freeshipSuggestions['already_free']) ? 'is-free-auto' : '') ?>">
-          <?php if ($appliedFreeship): ?>
-            <div class="svb-applied-top">
-              <span class="svb-code-pill is-ship"><?= escapeHtml($appliedFreeship['code']) ?></span>
-              <span class="svb-discount-pill">-<?= formatVND($shippingDiscount) ?> ship</span>
-            </div>
-            <div class="svb-applied-title">
-              <?= escapeHtml($appliedFreeship['title']) ?>
-            </div>
-            <div class="svb-freeship-actions">
-              <button type="button" class="svb-action-btn svb-action-change is-ship" onclick="openCartVoucherPicker()">Đổi mã ship</button>
-              <button type="button" class="svb-action-btn svb-action-remove" onclick="removeCoupon('freeship')">Gỡ bỏ</button>
-            </div>
-          <?php elseif (!empty($freeshipSuggestions['already_free'])): ?>
-            <?= ffIcon('truck', 15) ?>
-            <span><?= escapeHtml($freeshipSuggestions['context_label']) ?></span>
-          <?php elseif (!empty($freeshipSuggestions['vouchers'])): ?>
-            <div class="svb-header" style="margin-bottom:0.5rem;">
-              <span class="svb-freeship-label"><?= ffIcon('truck', 14) ?> <span><?= escapeHtml($freeshipSuggestions['context_label']) ?></span></span>
-              <button type="button" class="svb-freeship-picker-link" onclick="openCartVoucherPicker()">Xem tất cả</button>
-            </div>
-            <div class="svb-fs-list">
-              <?php foreach ($freeshipSuggestions['vouchers'] as $fs): ?>
-                <div class="svb-fs-row">
-                  <div class="svb-fs-info">
-                    <div class="svb-fs-top">
-                      <span class="svb-fs-code"><?= escapeHtml($fs['code']) ?></span>
-                      <span class="svb-fs-save">-<?= formatVND($fs['estimated_saving']) ?> ship</span>
-                    </div>
-                    <span class="svb-fs-sub">
-                      <?= !empty($fs['is_eligible']) ? escapeHtml($fs['title']) : 'Thêm ' . formatVND($fs['missing_amount']) . ' để áp dụng' ?>
-                    </span>
-                  </div>
-                  <button type="button" class="svb-fs-btn" <?= empty($fs['is_eligible']) ? 'disabled' : 'onclick="applyCouponCode(\'' . escapeHtml($fs['code']) . '\')"' ?>>
-                    <?= !empty($fs['is_eligible']) ? 'Áp dụng' : 'Chưa đạt' ?>
-                  </button>
-                </div>
-              <?php endforeach; ?>
-            </div>
-          <?php else: ?>
-            <?= ffIcon('truck', 15) ?>
-            <span>Chọn sản phẩm để xem gợi ý mã Freeship phù hợp.</span>
-          <?php endif; ?>
+        <!-- Tiêu đề Freeship & Voucher + nút Xem tất cả tách riêng ra ngoài hộp -->
+        <div class="svb-outside-bar">
+          <span class="svb-label"><?= ffIcon('ticket', 15) ?> <span>Freeship &amp; Voucher</span></span>
+          <button type="button" class="svb-picker-link" onclick="openCartVoucherPicker()">Xem tất cả ➔</button>
         </div>
 
-        <!-- Mã Giảm Giá / Voucher Box -->
-        <div id="cart-voucher-box" class="summary-voucher-box <?= $appliedCoupon ? 'is-applied' : '' ?>">
-          <?php if ($appliedCoupon): ?>
-            <div class="svb-applied-top">
-              <span class="svb-code-pill"><?= escapeHtml($appliedCoupon['code']) ?></span>
-              <span class="svb-discount-pill">-<?= formatVND($foodDiscount) ?></span>
+        <!-- Khung gộp Freeship & Voucher giảm giá (Freeship trên + Voucher dưới) -->
+        <div id="cart-voucher-box" class="summary-voucher-box <?= ($appliedFreeship || $appliedCoupon) ? 'is-applied' : '' ?>">
+          <div class="svb-input-row">
+            <input type="text" id="cart-coupon-input" placeholder="Nhập mã Freeship hoặc giảm giá..." onkeydown="if(event.key==='Enter'){event.preventDefault();applyCoupon();}">
+            <button type="button" class="svb-apply-btn" onclick="applyCoupon()">Áp dụng</button>
+          </div>
+
+          <?php if ($appliedFreeship || !empty($freeshipSuggestions['already_free']) || $appliedCoupon): ?>
+            <div class="svb-unified-slots">
+              <?php if ($appliedFreeship): ?>
+                <div class="svb-slot-card is-ship">
+                  <div class="svb-slot-head">
+                    <div class="svb-slot-badges">
+                      <span class="svb-code-pill is-ship"><?= escapeHtml($appliedFreeship['code']) ?></span>
+                      <span class="svb-discount-pill">-<?= formatVND($shippingDiscount) ?> ship</span>
+                    </div>
+                    <button type="button" class="svb-slot-rm-btn" onclick="removeCoupon('freeship')">Gỡ</button>
+                  </div>
+                  <div class="svb-slot-title"><?= escapeHtml($appliedFreeship['title']) ?></div>
+                </div>
+              <?php elseif (!empty($freeshipSuggestions['already_free'])): ?>
+                <div class="svb-slot-card is-auto">
+                  <?= ffIcon('truck', 14) ?>
+                  <span><?= escapeHtml($freeshipSuggestions['context_label']) ?></span>
+                </div>
+              <?php endif; ?>
+
+              <?php if ($appliedCoupon): ?>
+                <div class="svb-slot-card is-food">
+                  <div class="svb-slot-head">
+                    <div class="svb-slot-badges">
+                      <span class="svb-code-pill"><?= escapeHtml($appliedCoupon['code']) ?></span>
+                      <span class="svb-discount-pill">-<?= formatVND($foodDiscount) ?></span>
+                    </div>
+                    <button type="button" class="svb-slot-rm-btn" onclick="removeCoupon('food')">Gỡ</button>
+                  </div>
+                  <div class="svb-slot-title"><?= escapeHtml($appliedCoupon['title']) ?></div>
+                </div>
+              <?php endif; ?>
             </div>
-            <div class="svb-applied-title">
-              <?= escapeHtml($appliedCoupon['title']) ?>
-            </div>
-            <div class="svb-applied-actions">
-              <button type="button" class="svb-action-btn svb-action-change" onclick="openCartVoucherPicker()">Đổi mã</button>
-              <button type="button" class="svb-action-btn svb-action-remove" onclick="removeCoupon('food')">Gỡ bỏ</button>
-            </div>
-          <?php else: ?>
-            <div class="svb-header">
-              <label for="cart-coupon-input" class="svb-label">Mã Giảm Giá / Voucher</label>
-              <button type="button" class="svb-picker-link" onclick="openCartVoucherPicker()">Chọn từ Ví ➔</button>
-            </div>
-            <div class="svb-input-row">
-              <input type="text" id="cart-coupon-input" placeholder="Nhập mã (GIAM5K, DEAL10P3K...)" onkeydown="if(event.key==='Enter'){event.preventDefault();applyCoupon();}">
-              <button type="button" class="svb-apply-btn" onclick="applyCoupon()">Áp dụng</button>
+          <?php elseif (!empty($freeshipSuggestions['vouchers'])): ?>
+            <div class="svb-hint-line">
+              <?= ffIcon('truck', 14) ?>
+              <span>Có <?= count($freeshipSuggestions['vouchers']) ?> mã Freeship phù hợp — bấm <strong>Xem tất cả</strong> để chọn</span>
             </div>
           <?php endif; ?>
         </div>
@@ -472,94 +454,66 @@ function updateCartUI(data) {
     "'": '&#39;'
   }[ch]));
 
-  // 6. Cập nhật khung mã giảm giá voucher món
+  // 6. Cập nhật khung gộp Freeship + Voucher (Freeship trên, Voucher dưới)
   const voucherBox = document.getElementById('cart-voucher-box');
   if (voucherBox) {
-    voucherBox.className = 'summary-voucher-box' + (data.appliedCoupon ? ' is-applied' : '');
-    if (data.appliedCoupon) {
-      voucherBox.innerHTML = `
-        <div class="svb-applied-top">
-          <span class="svb-code-pill">${escHtml(data.appliedCoupon.code)}</span>
-          <span class="svb-discount-pill">-${formatVND(foodDiscountVal)}</span>
-        </div>
-        <div class="svb-applied-title">
-          ${escHtml(data.appliedCoupon.title)}
-        </div>
-        <div class="svb-applied-actions">
-          <button type="button" class="svb-action-btn svb-action-change" onclick="openCartVoucherPicker()">
-            Đổi mã
-          </button>
-          <button type="button" class="svb-action-btn svb-action-remove" onclick="removeCoupon('food')">
-            Gỡ bỏ
-          </button>
-        </div>
-      `;
-    } else {
-      voucherBox.innerHTML = `
-        <div class="svb-header">
-          <label for="cart-coupon-input" class="svb-label">
-            Mã Giảm Giá / Voucher
-          </label>
-          <button type="button" class="svb-picker-link" onclick="openCartVoucherPicker()">
-            Chọn từ Ví ➔
-          </button>
-        </div>
-        <div class="svb-input-row">
-          <input type="text" id="cart-coupon-input" placeholder="Nhập mã (GIAM5K, DEAL10P3K...)" onkeydown="if(event.key==='Enter'){event.preventDefault();applyCoupon();}">
-          <button type="button" class="svb-apply-btn" onclick="applyCoupon()">
-            Áp dụng
-          </button>
-        </div>
-      `;
-    }
-  }
-
-  // 7. Cập nhật khung Freeship theo sản phẩm
-  const freeshipBox = document.getElementById('cart-freeship-box');
-  if (freeshipBox) {
     const fsData = data.freeshipSuggestions || {};
-    const truckSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0;"><rect x="1" y="3" width="15" height="13" rx="2"/><path d="M16 8h4l3 3v5h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>';
+    const truckSvg = window.ffIcon ? window.ffIcon('truck', 14) : '';
+    const hasAnyApplied = Boolean(data.appliedFreeship || data.appliedCoupon);
+    voucherBox.className = 'summary-voucher-box' + (hasAnyApplied ? ' is-applied' : '');
+
+    let slotsHtml = '';
     if (data.appliedFreeship) {
-      freeshipBox.className = 'svb-freeship-box is-applied';
-      freeshipBox.innerHTML = `
-        <div class="svb-applied-top">
-          <span class="svb-code-pill is-ship">${escHtml(data.appliedFreeship.code)}</span>
-          <span class="svb-discount-pill">-${formatVND(shipDiscountVal)} ship</span>
-        </div>
-        <div class="svb-applied-title">${escHtml(data.appliedFreeship.title)}</div>
-        <div class="svb-freeship-actions">
-          <button type="button" class="svb-action-btn svb-action-change is-ship" onclick="openCartVoucherPicker()">Đổi mã ship</button>
-          <button type="button" class="svb-action-btn svb-action-remove" onclick="removeCoupon('freeship')">Gỡ bỏ</button>
+      slotsHtml += `
+        <div class="svb-slot-card is-ship">
+          <div class="svb-slot-head">
+            <div class="svb-slot-badges">
+              <span class="svb-code-pill is-ship">${escHtml(data.appliedFreeship.code)}</span>
+              <span class="svb-discount-pill">-${formatVND(shipDiscountVal)} ship</span>
+            </div>
+            <button type="button" class="svb-slot-rm-btn" onclick="removeCoupon('freeship')">Gỡ</button>
+          </div>
+          <div class="svb-slot-title">${escHtml(data.appliedFreeship.title)}</div>
         </div>
       `;
     } else if (fsData.already_free) {
-      freeshipBox.className = 'svb-freeship-box is-free-auto';
-      freeshipBox.innerHTML = `${truckSvg}<span>${escHtml(fsData.context_label || 'Đơn từ 100.000đ đã được Miễn phí vận chuyển tự động')}</span>`;
-    } else if (Array.isArray(fsData.vouchers) && fsData.vouchers.length > 0) {
-      freeshipBox.className = 'svb-freeship-box';
-      const rowsHtml = fsData.vouchers.map((fs) => `
-        <div class="svb-fs-row">
-          <div class="svb-fs-info">
-            <div class="svb-fs-top">
-              <span class="svb-fs-code">${escHtml(fs.code)}</span>
-              <span class="svb-fs-save">-${formatVND(fs.estimated_saving)} ship</span>
-            </div>
-            <span class="svb-fs-sub">${fs.is_eligible ? escHtml(fs.title) : `Thêm ${formatVND(fs.missing_amount)} để áp dụng`}</span>
-          </div>
-          <button type="button" class="svb-fs-btn" ${fs.is_eligible ? `onclick="applyCouponCode('${escHtml(fs.code)}')"` : 'disabled'}>${fs.is_eligible ? 'Áp dụng' : 'Chưa đạt'}</button>
+      slotsHtml += `
+        <div class="svb-slot-card is-auto">
+          ${truckSvg}
+          <span>${escHtml(fsData.context_label || 'Đơn từ 100.000đ đã được Miễn phí vận chuyển tự động')}</span>
         </div>
-      `).join('');
-      freeshipBox.innerHTML = `
-        <div class="svb-header" style="margin-bottom:0.5rem;">
-          <span class="svb-freeship-label">${truckSvg} <span>${escHtml(fsData.context_label || 'Freeship theo món trong giỏ')}</span></span>
-          <button type="button" class="svb-freeship-picker-link" onclick="openCartVoucherPicker()">Xem tất cả</button>
-        </div>
-        <div class="svb-fs-list">${rowsHtml}</div>
       `;
-    } else {
-      freeshipBox.className = 'svb-freeship-box';
-      freeshipBox.innerHTML = `${truckSvg}<span>Chọn sản phẩm để xem gợi ý mã Freeship phù hợp.</span>`;
     }
+
+    if (data.appliedCoupon) {
+      slotsHtml += `
+        <div class="svb-slot-card is-food">
+          <div class="svb-slot-head">
+            <div class="svb-slot-badges">
+              <span class="svb-code-pill">${escHtml(data.appliedCoupon.code)}</span>
+              <span class="svb-discount-pill">-${formatVND(foodDiscountVal)}</span>
+            </div>
+            <button type="button" class="svb-slot-rm-btn" onclick="removeCoupon('food')">Gỡ</button>
+          </div>
+          <div class="svb-slot-title">${escHtml(data.appliedCoupon.title)}</div>
+        </div>
+      `;
+    }
+
+    let bottomHtml = '';
+    if (slotsHtml) {
+      bottomHtml = `<div class="svb-unified-slots">${slotsHtml}</div>`;
+    } else if (Array.isArray(fsData.vouchers) && fsData.vouchers.length > 0) {
+      bottomHtml = `<div class="svb-hint-line">${truckSvg}<span>Có ${fsData.vouchers.length} mã Freeship phù hợp — bấm <strong>Xem tất cả</strong> để chọn</span></div>`;
+    }
+
+    voucherBox.innerHTML = `
+      <div class="svb-input-row">
+        <input type="text" id="cart-coupon-input" placeholder="Nhập mã Freeship hoặc giảm giá..." onkeydown="if(event.key==='Enter'){event.preventDefault();applyCoupon();}">
+        <button type="button" class="svb-apply-btn" onclick="applyCoupon()">Áp dụng</button>
+      </div>
+      ${bottomHtml}
+    `;
   }
 }
 

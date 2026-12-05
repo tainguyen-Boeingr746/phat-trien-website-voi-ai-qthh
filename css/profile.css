@@ -22,14 +22,20 @@
   margin: 1.5rem auto 5rem;
   max-width: 1200px;
   padding: 0 1rem;
+  box-sizing: border-box;
+  overflow-x: hidden;
 }
 
 .profile-hero-grid {
   display: grid;
-  grid-template-columns: 450px 1fr;
+  grid-template-columns: 440px minmax(0, 1fr);
   gap: 1.75rem;
   margin-bottom: 2.25rem;
   align-items: stretch;
+}
+
+.profile-hero-grid > * {
+  min-width: 0;
 }
 
 /* --- 3. VIP Membership Pass Card --- */
@@ -1614,11 +1620,28 @@
 .profile-edit-card {
   background: #ffffff;
   border-radius: 20px;
-  padding: 2.25rem;
+  padding: 2rem 2.25rem;
   border: 1px solid var(--ff-border);
   box-shadow: 0 4px 20px rgba(0,0,0,0.04);
-  max-width: 720px;
-  margin: 0 auto;
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+  box-sizing: border-box;
+}
+
+.profile-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.15rem 1.5rem;
+}
+
+.profile-form-grid .profile-form-group {
+  margin-bottom: 0;
+  min-width: 0;
+}
+
+.profile-form-group.is-full {
+  grid-column: 1 / -1;
 }
 
 .profile-avatar-row {
@@ -1962,6 +1985,19 @@
   .profile-actions-row .btn {
     width: 100%;
     text-align: center;
+  }
+  .profile-edit-card {
+    padding: 1.35rem 1.1rem;
+    border-radius: 16px;
+  }
+  .profile-form-grid {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+  .profile-avatar-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.9rem;
   }
   .vip-user-name {
     max-width: 140px;

@@ -153,7 +153,7 @@ require_once ROOT_PATH . '/includes/header.php';
         </button>
         <button type="button" class="voucher-filter-pill" data-type="fixed">
           <svg class="voucher-ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"></rect><circle cx="12" cy="12" r="2"></circle><path d="M6 12h.01M18 12h.01"></path></svg>
-          <span>Giảm Tiền Mặt</span>
+          <span>Giảm VND</span>
         </button>
         <button type="button" class="voucher-filter-pill" data-type="free_shipping">
           <svg class="voucher-ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1" y="3" width="15" height="13" rx="1"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
@@ -204,7 +204,7 @@ require_once ROOT_PATH . '/includes/header.php';
             <div class="ticket-body">
               <div class="ticket-header-row">
                 <div>
-                  <div style="display:flex; align-items:center; gap:0.35rem; margin-bottom:0.35rem; flex-wrap:wrap;">
+                  <div style="display:flex; align-items:center; gap:0.28rem; margin-bottom:0.2rem; flex-wrap:wrap;">
                     <span class="ticket-type-tag <?= escapeHtml($vType) ?>">
                       <?= $typeBadge ?>
                     </span>
@@ -237,16 +237,15 @@ require_once ROOT_PATH . '/includes/header.php';
               </div>
 
               <div class="ticket-meta-info">
-                <div class="ticket-condition">
-                  <?= ffIcon('tag', 13) ?>
-                  <span><?= $minOrder > 0 ? 'Đơn tối thiểu ' . number_format($minOrder, 0, ',', '.') . 'đ' : 'Áp dụng cho mọi đơn hàng' ?>
-                  <?php if (!empty($cp['max_discount_amount']) && (float)$cp['max_discount_amount'] > 0): ?>
-                    (Tối đa <?= number_format($cp['max_discount_amount'], 0, ',', '.') ?>đ)
-                  <?php endif; ?></span>
-                </div>
-                <div class="ticket-expiry">
-                  <?= ffIcon('clock', 13) ?>
-                  <span>HSD: <?= $endDate ?></span>
+                <div class="ticket-meta-top">
+                  <div class="ticket-condition">
+                    <?= ffIcon('tag', 12) ?>
+                    <span><?= $minOrder > 0 ? 'Đơn từ ' . number_format($minOrder, 0, ',', '.') . 'đ' : 'Mọi đơn hàng' ?><?php if (!empty($cp['max_discount_amount']) && (float)$cp['max_discount_amount'] > 0): ?> (tối đa <?= number_format($cp['max_discount_amount'], 0, ',', '.') ?>đ)<?php endif; ?></span>
+                  </div>
+                  <div class="ticket-expiry">
+                    <?= ffIcon('clock', 12) ?>
+                    <span>HSD: <?= $endDate ?></span>
+                  </div>
                 </div>
 
                 <div class="ticket-bottom-stack">
@@ -349,7 +348,7 @@ require_once ROOT_PATH . '/includes/header.php';
           </button>
           <button type="button" class="wallet-filter-pill" data-type="fixed">
             <svg class="voucher-ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"></rect><circle cx="12" cy="12" r="2"></circle><path d="M6 12h.01M18 12h.01"></path></svg>
-            <span>Giảm Tiền</span>
+            <span>Giảm VND</span>
           </button>
           <button type="button" class="wallet-filter-pill" data-type="free_shipping">
             <svg class="voucher-ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1" y="3" width="15" height="13" rx="1"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
@@ -392,7 +391,7 @@ require_once ROOT_PATH . '/includes/header.php';
               <div class="voucher-ticket-body ticket-body">
                 <div class="ticket-header-row">
                   <div>
-                    <div style="display:flex; align-items:center; gap:0.35rem; margin-bottom:0.35rem; flex-wrap:wrap;">
+                    <div style="display:flex; align-items:center; gap:0.28rem; margin-bottom:0.2rem; flex-wrap:wrap;">
                       <?php if ($isBirthday): ?>
                         <span style="font-size:0.68rem; font-weight:800; background:#fef3c7; color:#b45309; border:1px solid #fde68a; padding:0.14rem 0.45rem; border-radius:6px; display:inline-flex; align-items:center; gap:3px;">
                           <?= ffIcon('cake', 12) ?> Quà Sinh Nhật
@@ -432,13 +431,15 @@ require_once ROOT_PATH . '/includes/header.php';
                 </div>
 
                 <div class="ticket-meta-info">
-                  <div class="ticket-condition">
-                    <?= ffIcon('tag', 13) ?>
-                    <span><?= $minOrder > 0 ? 'Đơn tối thiểu ' . number_format($minOrder, 0, ',', '.') . 'đ' : 'Áp dụng cho mọi đơn hàng' ?></span>
-                  </div>
-                  <div class="ticket-expiry">
-                    <?= ffIcon('clock', 13) ?>
-                    <span>HSD: <?= $endDate ?></span>
+                  <div class="ticket-meta-top">
+                    <div class="ticket-condition">
+                      <?= ffIcon('tag', 12) ?>
+                      <span><?= $minOrder > 0 ? 'Đơn từ ' . number_format($minOrder, 0, ',', '.') . 'đ' : 'Mọi đơn hàng' ?></span>
+                    </div>
+                    <div class="ticket-expiry">
+                      <?= ffIcon('clock', 12) ?>
+                      <span>HSD: <?= $endDate ?></span>
+                    </div>
                   </div>
 
                   <div class="ticket-bottom-stack">
@@ -830,7 +831,7 @@ document.addEventListener('DOMContentLoaded', function() {
         <div class="ticket-body">
           <div class="ticket-header-row">
             <div>
-              <div style="display:flex; align-items:center; gap:0.35rem; margin-bottom:0.35rem; flex-wrap:wrap;">
+              <div style="display:flex; align-items:center; gap:0.28rem; margin-bottom:0.2rem; flex-wrap:wrap;">
                 <span class="ticket-type-tag ${escapeHtml(vType)}">${escapeHtml(typeBadge)}</span>
                 ${reqTier !== 'ALL' ? `<span class="ticket-tier-badge">${window.ffIcon ? window.ffIcon('crown', 12) : ''} Hạng ${escapeHtml(reqTier)}+</span>` : ''}
                 ${perUserLimit === 1 ? `<span class="ticket-tier-badge" style="background:#f8fafc; color:#475569; border-color:#cbd5e1;">${window.ffIcon ? window.ffIcon('lock', 12) : ''} 1 lần/tài khoản</span>` : ''}
@@ -841,8 +842,10 @@ document.addEventListener('DOMContentLoaded', function() {
             ${statusPill}
           </div>
           <div class="ticket-meta-info">
-            <div class="ticket-condition"><span>${window.ffIcon ? window.ffIcon('tag', 13) : ''}</span><span>${condLine}</span></div>
-            <div class="ticket-expiry"><span>${window.ffIcon ? window.ffIcon('clock', 13) : ''}</span><span>HSD: ${escapeHtml(endDate)}</span></div>
+            <div class="ticket-meta-top">
+              <div class="ticket-condition"><span>${window.ffIcon ? window.ffIcon('tag', 12) : ''}</span><span>${minOrder > 0 ? 'Đơn từ ' + formatVnd(minOrder) : 'Mọi đơn hàng'}${maxDisc > 0 ? ' (tối đa ' + formatVnd(maxDisc) + ')' : ''}</span></div>
+              <div class="ticket-expiry"><span>${window.ffIcon ? window.ffIcon('clock', 12) : ''}</span><span>HSD: ${escapeHtml(endDate)}</span></div>
+            </div>
             <div class="ticket-bottom-stack">
               ${quotaHtml}
               ${renderCodeRowHtml(cp, isUsed)}
@@ -895,7 +898,7 @@ document.addEventListener('DOMContentLoaded', function() {
         <div class="voucher-ticket-body ticket-body">
           <div class="ticket-header-row">
             <div>
-              <div style="display:flex; align-items:center; gap:0.35rem; margin-bottom:0.35rem; flex-wrap:wrap;">
+              <div style="display:flex; align-items:center; gap:0.28rem; margin-bottom:0.2rem; flex-wrap:wrap;">
                 ${isBirthday ? `<span style="font-size:0.68rem; font-weight:800; background:#fef3c7; color:#b45309; border:1px solid #fde68a; padding:0.14rem 0.45rem; border-radius:6px; display:inline-flex; align-items:center; gap:3px;">${window.ffIcon ? window.ffIcon('cake', 12) : ''} Quà Sinh Nhật</span>` : ''}
                 ${cp.is_tier_upgrade ? `<span class="ticket-tier-badge">${window.ffIcon ? window.ffIcon('crown', 12) : ''} Quà Thăng Hạng</span><span class="ticket-tier-badge" style="background:#f8fafc; color:#475569; border-color:#cbd5e1;">${window.ffIcon ? window.ffIcon('lock', 12) : ''} 1 lần/tài khoản</span>` : (cp.source === 'loyalty' ? `<span style="font-size:0.68rem; font-weight:800; background:#fff7ed; color:#ea580c; border:1px solid #fed7aa; padding:0.14rem 0.45rem; border-radius:6px; display:inline-flex; align-items:center; gap:3px;">${window.ffIcon ? window.ffIcon('coin', 12) : ''} Đổi Điểm</span>` : '')}
                 <span class="ticket-type-tag ${escapeHtml(vType)}">${escapeHtml(typeBadge)}</span>
@@ -906,8 +909,10 @@ document.addEventListener('DOMContentLoaded', function() {
             ${statusPill}
           </div>
           <div class="ticket-meta-info">
-            <div class="ticket-condition"><span>${window.ffIcon ? window.ffIcon('tag', 13) : ''}</span><span>${minOrder > 0 ? 'Đơn tối thiểu ' + formatVnd(minOrder) : 'Áp dụng cho mọi đơn hàng'}</span></div>
-            <div class="ticket-expiry"><span>${window.ffIcon ? window.ffIcon('clock', 13) : ''}</span><span>HSD: ${escapeHtml(endDate)}</span></div>
+            <div class="ticket-meta-top">
+              <div class="ticket-condition"><span>${window.ffIcon ? window.ffIcon('tag', 12) : ''}</span><span>${minOrder > 0 ? 'Đơn từ ' + formatVnd(minOrder) : 'Mọi đơn hàng'}</span></div>
+              <div class="ticket-expiry"><span>${window.ffIcon ? window.ffIcon('clock', 12) : ''}</span><span>HSD: ${escapeHtml(endDate)}</span></div>
+            </div>
             <div class="ticket-bottom-stack">${renderCodeRowHtml(cp, isHidden)}</div>
           </div>
           <div class="ticket-actions-strip">${actionStripHtml}</div>

@@ -535,6 +535,36 @@ class AiChatService {
         // Tự động đánh dấu đã đọc các tin nhắn trước đó của khách khi Admin gửi phản hồi
         self::markSessionAsRead($sessionId);
 
+        // Tạo thông báo cho khách hàng về tin nhắn mới từ Chat Admin
+        try {
+            $notifHelper = dirname(__DIR__, 3) . '/helpers/notifications.php';
+            if (is_file($notifHelper)) {
+                require_once $notifHelper;
+                $notifyUid = resolveChatCustomerUserId($db, $sessionId);
+                if ($notifyUid <= 0 && $customerId > 0) {
+                    $chkU = $db->prepare("SELECT id FROM users WHERE id = ? LIMIT 1");
+                    $chkU->execute([$customerId]);
+                    if ($chkU->fetchColumn()) {
+                        $notifyUid = $customerId;
+                    }
+                }
+                if ($notifyUid > 0) {
+                    createUserNotification(
+                        $db,
+                        $notifyUid,
+                        'Tin nhắn mới từ Admin FASTFOOD',
+                        mb_strimwidth((string)$message, 0, 140, '...', 'UTF-8'),
+                        'admin_chat',
+                        [
+                            'category'  => 'admin_chat',
+                            'sessionId' => $sessionId,
+                            'action'    => 'open_admin_chat',
+                        ]
+                    );
+                }
+            }
+        } catch (\Throwable $e) {}
+
         date_default_timezone_set('Asia/Ho_Chi_Minh');
         return [
             'id'            => $msgId ?: time(),

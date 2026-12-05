@@ -183,6 +183,12 @@ switch ($action) {
         }
 
         usort($list, static function (array $a, array $b): int {
+            $aIsShip = (($a['voucher_type'] ?? '') === 'free_shipping') ? 1 : 0;
+            $bIsShip = (($b['voucher_type'] ?? '') === 'free_shipping') ? 1 : 0;
+            if ($bIsShip !== $aIsShip) {
+                return $bIsShip <=> $aIsShip;
+            }
+
             $appliedCmp = ((int)!empty($b['is_applied'])) <=> ((int)!empty($a['is_applied']));
             if ($appliedCmp !== 0) {
                 return $appliedCmp;

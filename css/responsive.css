@@ -275,7 +275,7 @@
   }
 
   .brand-logo-img {
-    height: 34px;
+    height: 40px;
   }
 
   .header-actions {
@@ -283,14 +283,20 @@
   }
 
   .cart-btn-link,
-  .favorite-nav-btn {
+  .favorite-nav-btn,
+  .notif-nav-btn {
     width: 38px;
     height: 38px;
     font-size: 1.05rem;
   }
 
+  .user-dropdown-menu,
+  .user-notif-dropdown {
+    width: min(320px, calc(100vw - 1.5rem));
+    right: -46px;
+  }
+
   .user-dropdown-menu {
-    width: min(310px, calc(100vw - 1.5rem));
     right: 0;
   }
 }

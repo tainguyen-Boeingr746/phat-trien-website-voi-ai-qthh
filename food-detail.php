@@ -818,6 +818,22 @@ require_once ROOT_PATH . '/includes/header.php';
     font-size: 0.72rem;
   }
 }
+
+/* Voucher gợi ý: bố cục đồng nhất trên các hàng */
+.fd-voucher-rec-row {
+  min-height: 72px;
+  align-items: center;
+}
+.fd-voucher-chip-tag {
+  min-width: 96px;
+  text-align: center;
+  line-height: 1.15;
+}
+@media (max-width: 520px) {
+  .fd-voucher-chip-tag {
+    min-width: 82px;
+  }
+}
 .fd-variant-card {
   background: #ffffff;
   border: 1px solid #e2e8f0;
@@ -982,8 +998,46 @@ require_once ROOT_PATH . '/includes/header.php';
   margin-top: 1.35rem;
 }
 .fd-cta-bar .quantity-control {
-  height: 48px;
+  height: 52px;
   flex-shrink: 0;
+  background: #ffffff;
+  border: 1.5px solid var(--border-color);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  padding: 0;
+}
+.fd-cta-bar .quantity-control .qty-btn {
+  width: 48px;
+  height: 100%;
+  border: none;
+  border-right: 1px solid var(--border-color);
+  background: var(--bg-surface);
+  color: var(--text-main);
+  font-size: 1.3rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+.fd-cta-bar .quantity-control .qty-btn:hover {
+  background: var(--primary-color);
+  color: #ffffff;
+}
+.fd-cta-bar .quantity-control .qty-input {
+  width: 56px;
+  height: 100%;
+  background: #ffffff;
+  border: none;
+  outline: none;
+  text-align: center;
+  color: var(--text-main);
+  font-weight: 800;
+  font-size: 1rem;
+  padding: 0;
+}
+.fd-cta-bar .quantity-control .qty-input::-webkit-inner-spin-button,
+.fd-cta-bar .quantity-control .qty-input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
 }
 .fd-cta-bar .btn {
   width: 100%;
@@ -1812,7 +1866,7 @@ require_once ROOT_PATH . '/includes/header.php';
           <?php else: ?>
             <div class="quantity-control">
               <button type="button" class="qty-btn" id="btn-qty-minus" onclick="updateQty(-1)">-</button>
-              <input type="text" id="detail-qty-input" class="qty-input" value="1" readonly>
+              <input type="text" id="detail-qty-input" class="qty-input" value="1" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" oninput="onQtyManualInput(this)" onblur="onQtyManualBlur(this)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}" aria-label="Số lượng phần ăn">
               <button type="button" class="qty-btn" id="btn-qty-plus" onclick="updateQty(1)">+</button>
             </div>
 
@@ -2049,6 +2103,34 @@ function updateQty(delta) {
   document.getElementById('detail-qty-input').value = qty;
   calculateDetailTotal();
 }
+
+// Nhập số lượng từ bàn phím (chỉ cho phép số, tối thiểu 1)
+function onQtyManualInput(el) {
+  el.value = el.value.replace(/[^0-9]/g, '');
+  const v = el.value.trim();
+  if (v === '') return; // Đang nhập, chờ blur để áp dụng
+  qty = Math.max(1, parseInt(v, 10) || 1);
+  calculateDetailTotal();
+}
+
+function onQtyManualBlur(el) {
+  let v = parseInt(el.value, 10) || 1;
+  if (v < 1) v = 1;
+  qty = v;
+  el.value = qty;
+  calculateDetailTotal();
+}
+
+// Phím mũi lên/xuống điều chỉnh số lượng
+document.getElementById('detail-qty-input').addEventListener('keydown', function(e) {
+  if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    updateQty(1);
+  } else if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    updateQty(-1);
+  }
+});
 
 function calculateDetailTotal() {
   const sizeExtra = selectedSize ? (selectedSize.price || 0) : 0;

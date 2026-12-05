@@ -39,7 +39,7 @@ $fPolicyLinks  = !empty($footerData['policy_links']) && is_array($footerData['po
         <!-- Cột 1: Brand & Giới thiệu -->
         <div>
           <a href="<?= getUrl('index.php') ?>" class="footer-brand-logo" aria-label="FASTFOOD Buôn Ma Thuột - Trang chủ">
-            <img src="<?= getAssetUrl('assets/images/logo-footer.svg') ?>" alt="FASTFOOD Buôn Ma Thuột" width="360" height="64">
+            <img src="<?= getAssetUrl('assets/images/logo-footer.svg') ?>?v=<?= @filemtime(__DIR__ . '/../assets/images/logo-footer.svg') ?: '20261205' ?>" alt="FASTFOOD Buôn Ma Thuột" width="248" height="76">
           </a>
           <p class="footer-brand-desc">
             <?= escapeHtml($fBrandDesc) ?>
@@ -176,7 +176,8 @@ $fPolicyLinks  = !empty($footerData['policy_links']) && is_array($footerData['po
   <!-- Scripts dùng chung -->
   <script src="<?= getAssetUrl('js/storage.js') ?>"></script>
   <script src="<?= getAssetUrl('js/components.js') ?>"></script>
-  <script src="<?= getAssetUrl('js/realtime.js') ?>"></script>
+  <script src="<?= getAssetUrl('js/realtime.js') ?>?v=<?= @filemtime(__DIR__ . '/../js/realtime.js') ?: '20261205' ?>"></script>
+  <script src="<?= getAssetUrl('js/notifications.js') ?>?v=<?= @filemtime(__DIR__ . '/../js/notifications.js') ?: '20261205' ?>"></script>
   <?php
   if (!empty($_SESSION['new_user_broadcast'])) {
       $newUserBroadcast = $_SESSION['new_user_broadcast'];
