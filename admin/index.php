@@ -8896,10 +8896,10 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
 
     .order-status-menu {
       position: fixed;
-      z-index: 1500;
+      z-index: 2500;
       display: grid;
       gap: 5px;
-      min-width: 170px;
+      min-width: 176px;
       max-height: min(320px, calc(100vh - 16px));
       overflow-y: auto;
       padding: 6px;
@@ -14390,7 +14390,8 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         const label = trigger?.querySelector('.order-status-trigger-label');
         if (label) label.textContent = orderStatusLabel(status);
         if (trigger) trigger.className = `order-status-trigger ${orderStatusTone(status)}`;
-        picker.querySelectorAll('[data-status-choice]').forEach((option) => {
+        const menuScope = picker._portalMenu || picker;
+        menuScope.querySelectorAll('[data-status-choice]').forEach((option) => {
           const selected = option.dataset.statusValue === status;
           option.setAttribute('aria-selected', String(selected));
           const check = option.querySelector('.order-status-option-check');
@@ -14765,6 +14766,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
       }
 
       function renderTable() {
+        closeOrderStatusMenus();
         const section = sections[activeSection];
         const collection = section.collection;
         const schema = schemas[collection];
@@ -15513,9 +15515,19 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         openForm(null);
       });
       function closeOrderStatusMenus(restoreFocus = false) {
+        document.querySelectorAll('body > .order-status-menu').forEach((menu) => {
+          menu.setAttribute('hidden', '');
+          const owner = menu._ownerPicker;
+          if (owner && owner.isConnected) {
+            owner.appendChild(menu);
+          } else {
+            menu.remove();
+          }
+        });
         document.querySelectorAll('.order-status-picker.is-open').forEach((picker) => {
           picker.classList.remove('is-open');
-          picker.querySelector('.order-status-menu')?.setAttribute('hidden', '');
+          const menu = picker._portalMenu || picker.querySelector('.order-status-menu');
+          menu?.setAttribute('hidden', '');
           const trigger = picker.querySelector('[data-status-menu-toggle]');
           trigger?.setAttribute('aria-expanded', 'false');
           if (restoreFocus) trigger?.focus({ preventScroll: true });
@@ -15523,54 +15535,65 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
       }
 
       function openOrderStatusMenu(picker, trigger) {
-        const menu = picker.querySelector('.order-status-menu');
+        const menu = picker._portalMenu || picker.querySelector('.order-status-menu');
         if (!menu) return;
+        menu._ownerPicker = picker;
+        picker._portalMenu = menu;
+        if (menu.parentElement !== document.body) {
+          document.body.appendChild(menu);
+        }
         menu.removeAttribute('hidden');
         picker.classList.add('is-open');
         trigger.setAttribute('aria-expanded', 'true');
 
         const triggerRect = trigger.getBoundingClientRect();
-        const menuWidth = Math.min(Math.max(triggerRect.width, 176), window.innerWidth - 16);
+        const menuWidth = Math.min(Math.max(triggerRect.width, 184), window.innerWidth - 16);
         menu.style.minWidth = `${menuWidth}px`;
+        menu.style.width = `${menuWidth}px`;
         const menuHeight = menu.offsetHeight;
         const left = Math.max(8, Math.min(triggerRect.left, window.innerWidth - menuWidth - 8));
         const opensAbove = window.innerHeight - triggerRect.bottom < menuHeight + 8
           && triggerRect.top > menuHeight + 8;
         menu.style.left = `${left}px`;
-        menu.style.top = `${opensAbove ? triggerRect.top - menuHeight - 7 : triggerRect.bottom + 7}px`;
+        menu.style.top = `${Math.max(8, opensAbove ? triggerRect.top - menuHeight - 7 : triggerRect.bottom + 7)}px`;
         menu.querySelector('[aria-selected="true"]')?.focus({ preventScroll: true });
       }
 
       tableBody.addEventListener('click', (event) => {
         const trigger = event.target.closest('[data-status-menu-toggle]');
-        const option = event.target.closest('[data-status-choice]');
-        if (!trigger && !option) return;
-
-        if (trigger) {
-          event.preventDefault();
-          const picker = trigger.closest('.order-status-picker');
-          const wasOpen = picker?.classList.contains('is-open');
-          closeOrderStatusMenus();
-          if (picker && !wasOpen) openOrderStatusMenu(picker, trigger);
-          return;
-        }
-
+        if (!trigger) return;
         event.preventDefault();
-        const picker = option.closest('.order-status-picker');
-        const select = picker?.querySelector('select[data-action="change-status"]');
-        const nextStatus = option.dataset.statusValue;
+        event.stopPropagation();
+        const picker = trigger.closest('.order-status-picker');
+        const wasOpen = picker?.classList.contains('is-open');
         closeOrderStatusMenus();
-        if (!select || !nextStatus || select.value === nextStatus) return;
-        select.value = nextStatus;
-        select.dispatchEvent(new Event('change', { bubbles: true }));
+        if (picker && !wasOpen) openOrderStatusMenu(picker, trigger);
       });
 
       document.addEventListener('click', (event) => {
-        if (!event.target.closest('.order-status-picker')) closeOrderStatusMenus();
+        const option = event.target.closest('.order-status-menu [data-status-choice]');
+        if (option) {
+          event.preventDefault();
+          const menu = option.closest('.order-status-menu');
+          const picker = menu?._ownerPicker || option.closest('.order-status-picker');
+          const select = picker?.querySelector('select[data-action="change-status"]');
+          const nextStatus = option.dataset.statusValue;
+          closeOrderStatusMenus();
+          if (!select || !nextStatus || select.value === nextStatus) return;
+          select.value = nextStatus;
+          select.dispatchEvent(new Event('change', { bubbles: true }));
+          return;
+        }
+        if (!event.target.closest('.order-status-picker') && !event.target.closest('.order-status-menu')) {
+          closeOrderStatusMenus();
+        }
       });
       document.addEventListener('focusin', (event) => {
         const openPicker = document.querySelector('.order-status-picker.is-open');
-        if (openPicker && !openPicker.contains(event.target)) closeOrderStatusMenus();
+        const openMenu = openPicker?._portalMenu;
+        if (openPicker && !openPicker.contains(event.target) && !(openMenu && openMenu.contains(event.target))) {
+          closeOrderStatusMenus();
+        }
       });
       document.addEventListener('keydown', (event) => {
         if (event.key === 'Escape') closeOrderStatusMenus(true);
@@ -15589,7 +15612,10 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           options[nextIndex]?.focus({ preventScroll: true });
         }
       });
-      window.addEventListener('scroll', () => closeOrderStatusMenus(), true);
+      window.addEventListener('scroll', (event) => {
+        if (event.target instanceof Element && event.target.closest('.order-status-menu')) return;
+        closeOrderStatusMenus();
+      }, true);
 
       tableBody.addEventListener('change', async (event) => {
         const shipperSelect = event.target.closest('select[data-action="assign-shipper"]');
