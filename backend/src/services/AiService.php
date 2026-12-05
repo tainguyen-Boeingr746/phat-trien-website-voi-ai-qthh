@@ -280,18 +280,18 @@ class AiService {
             ];
         }
 
-        // 7. HƯỚNG DẪN ĐẶT HÀNG / THANH TOÁN (COD, VIETQR SEPAY)
+        // 7. HƯỚNG DẪN ĐẶT HÀNG / THANH TOÁN (COD, VIETQR)
         if (str_contains($clean, 'đặt đồ ăn') || str_contains($clean, 'đặt món') || str_contains($clean, 'cách đặt') ||
             str_contains($clean, 'thanh toán') || str_contains($clean, 'chuyển khoản') || str_contains($clean, 'quét mã') ||
             str_contains($clean, 'vietqr') || str_contains($clean, 'tiền mặt') || self::containsPhrase($clean, 'cod') ||
-            str_contains($clean, 'sepay') || str_contains($clean, 'ngân hàng')) {
+            str_contains($clean, 'ngân hàng')) {
             return [
                 'reply' => "🛒 **Hướng dẫn đặt hàng siêu tốc tại FASTFOOD:**\n\n"
                     . "1. Chọn món ăn yêu thích từ Thực Đơn hoặc Khung Chat và nhấn **+ Giỏ**.\n"
                     . "2. Nhấp vào biểu tượng **Giỏ Hàng** ở góc trên, kiểm tra món và nhấn **Thanh Toán**.\n"
                     . "3. Nhập địa chỉ giao hàng và chọn phương thức thanh toán:\n"
                     . "   • **Tiền mặt khi nhận hàng (COD)**\n"
-                    . "   • **Chuyển khoản Quét mã VietQR SePay tự động** (xác nhận đơn trong 3 giây!)\n"
+                    . "   • **Chuyển khoản Quét mã VietQR tự động** (xác nhận đơn nhanh chóng!)\n"
                     . "4. Bấm **Đặt Hàng** và theo dõi lộ trình shipper giao nóng hổi trong 20 phút!",
                 'products'    => [],
                 'suggestions' => ['🍜 Hôm nay ăn gì?', '💰 Món nào dưới 50.000đ?', 'Xem thực đơn']

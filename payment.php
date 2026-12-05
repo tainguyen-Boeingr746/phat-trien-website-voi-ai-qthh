@@ -1,6 +1,6 @@
 <?php
 /**
- * FASTFOOD - Quét mã thanh toán VietQR / SePay (Payment)
+ * FASTFOOD - Quét mã thanh toán VietQR (Payment)
  */
 require_once __DIR__ . '/config/config.php';
 
@@ -57,10 +57,10 @@ $activeNav = 'orders';
 $extraCss  = ['css/pages.css'];
 
 $qrUrl = $order['qr_url'] ?? '';
-if (!$qrUrl || strpos($qrUrl, SEPAY_ACCOUNT_NUMBER) === false) {
-    $qrUrl = buildSepayQrUrl($orderCode, (float)$order['total_amount']);
+if (!$qrUrl || strpos($qrUrl, 'img.vietqr.io') === false || strpos($qrUrl, VIETQR_ACCOUNT_NUMBER) === false) {
+    $qrUrl = buildVietQrUrl($orderCode, (float)$order['total_amount']);
 }
-$qrFallbackUrl = buildVietQrFallbackUrl($orderCode, (float)$order['total_amount']);
+$qrFallbackUrl = buildVietQrUrl($orderCode, (float)$order['total_amount'], 'compact', 'png');
 
 // Tính thời gian còn lại theo expires_at trong DB (mặc định 15 phút)
 $remainingSeconds = 15 * 60;
@@ -109,7 +109,7 @@ require_once ROOT_PATH . '/includes/header.php';
 
     <!-- VietQR Image -->
     <img src="<?= escapeHtml($qrUrl) ?>"
-         alt="Mã VietQR thanh toán SePay"
+         alt="Mã thanh toán VietQR"
          class="payment-qr"
          onerror="this.onerror=null; this.src='<?= escapeHtml($qrFallbackUrl) ?>';">
 
@@ -117,18 +117,18 @@ require_once ROOT_PATH . '/includes/header.php';
     <div class="payment-details-box">
       <div class="payment-details-row">
         <span style="color:#64748b;">Kênh thanh toán:</span>
-        <strong style="color:<?= $isMomo ? '#a50064' : '#0f172a' ?>; font-weight:700;"><?= $isMomo ? 'Ví MoMo / VietQR' : SEPAY_BANK_CODE ?></strong>
+        <strong style="color:<?= $isMomo ? '#a50064' : '#0f172a' ?>; font-weight:700;"><?= $isMomo ? 'Ví MoMo / VietQR' : escapeHtml(VIETQR_BANK_CODE) ?></strong>
       </div>
       <div class="payment-details-row">
         <span style="color:#64748b;"><?= $isMomo ? 'STK / Ví MoMo:' : 'Số tài khoản:' ?></span>
         <span style="display:inline-flex; align-items:center; gap:8px;">
-          <strong style="color:#0f172a; font-size:1.05rem; font-weight:700; letter-spacing:0.5px;"><?= escapeHtml(SEPAY_ACCOUNT_NUMBER) ?></strong>
-          <button type="button" onclick="copyPaymentText('<?= escapeHtml(SEPAY_ACCOUNT_NUMBER) ?>', this)" style="border:1px solid #cbd5e1; background:#fff; color:#475569; font-size:0.75rem; padding:2px 8px; border-radius:6px; cursor:pointer;">Copy</button>
+          <strong style="color:#0f172a; font-size:1.05rem; font-weight:700; letter-spacing:0.5px;"><?= escapeHtml(VIETQR_ACCOUNT_NUMBER) ?></strong>
+          <button type="button" onclick="copyPaymentText('<?= escapeHtml(VIETQR_ACCOUNT_NUMBER) ?>', this)" style="border:1px solid #cbd5e1; background:#fff; color:#475569; font-size:0.75rem; padding:2px 8px; border-radius:6px; cursor:pointer;">Copy</button>
         </span>
       </div>
       <div class="payment-details-row">
         <span style="color:#64748b;">Chủ tài khoản:</span>
-        <strong style="color:#0f172a; font-weight:700;"><?= escapeHtml(SEPAY_ACCOUNT_NAME) ?></strong>
+        <strong style="color:#0f172a; font-weight:700;"><?= escapeHtml(VIETQR_ACCOUNT_NAME) ?></strong>
       </div>
       <div class="payment-details-row">
         <span style="color:#64748b;">Số tiền:</span>
@@ -149,7 +149,7 @@ require_once ROOT_PATH . '/includes/header.php';
     <!-- Hướng dẫn tự động 24/7 -->
     <div style="padding:0.75rem 1rem; border-radius:10px; background:#fff7ed; border:1px solid #fed7aa; color:#9a3412; font-size:0.85rem; text-align:left; line-height:1.5;">
       <div style="font-weight:700; margin-bottom:3px; display:flex; align-items:center; gap:5px;">
-        <?= ffIcon('bolt', 15) ?><span>Tự động duyệt đơn 24/7 qua SePay / VietQR</span>
+        <?= ffIcon('bolt', 15) ?><span>Tự động duyệt đơn 24/7 qua VietQR (Napas 247)</span>
       </div>
       <div>Hệ thống sẽ <strong>tự động chuyển trạng thái ngay khi nhận được tiền</strong> (khoảng 5 - 30 giây). Bạn không cần gửi biên lai hay hình ảnh chuyển khoản.</div>
     </div>
@@ -261,7 +261,7 @@ async function checkPaymentStatus(isManual = false) {
 
     if (isManual) {
       if (window.UIComponents?.showToast) {
-        window.UIComponents.showToast('Hệ thống chưa ghi nhận tiền vào tài khoản. Nếu bạn vừa chuyển, vui lòng đợi 5 - 30 giây để SePay xử lý.', 'info');
+        window.UIComponents.showToast('Hệ thống chưa ghi nhận tiền vào tài khoản. Nếu bạn vừa chuyển, vui lòng đợi 5 - 30 giây để VietQR đối soát.', 'info');
       } else {
         alert('Hệ thống chưa nhận được tiền từ ngân hàng. Vui lòng đợi 5 - 30 giây để hệ thống đối soát.');
       }

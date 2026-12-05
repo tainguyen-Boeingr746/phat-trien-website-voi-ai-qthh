@@ -1,16 +1,14 @@
-# Dependencies
-node_modules/
-package-lock.json
-/frontend/assets/uploads/*
-
 # Environment variables
 .env
+backend/.env
 !.env.example
 
-# Logs
+# Uploads & Logs
+/frontend/assets/uploads/*
+/uploads/*
+!/uploads/chat/index.html
 logs/
 *.log
-npm-debug.log*
 
 # OS files
 .DS_Store

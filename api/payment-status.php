@@ -1,6 +1,6 @@
 <?php
 /**
- * FASTFOOD - API Kiểm tra trạng thái thanh toán đơn hàng (SePay / VietQR)
+ * FASTFOOD - API Kiểm tra trạng thái thanh toán đơn hàng (VietQR)
  */
 require_once dirname(__DIR__) . '/config/config.php';
 require_once ROOT_PATH . '/helpers/response.php';

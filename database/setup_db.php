@@ -135,7 +135,7 @@ $migrations = [
     'migrate_voucher_shop_system.sql',
     'migrate_customer_vouchers.sql',
     'migrate_password_resets.sql',
-    'migrate_sepay_transactions.sql',
+    'migrate_vietqr_transactions.sql',
 ];
 
 foreach ($migrations as $file) {

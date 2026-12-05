@@ -91,15 +91,19 @@ if ($cleanDir !== '' && $cleanDir[0] !== '/') {
 }
 define('BASE_URL', rtrim($protocol . $host . $cleanDir, '/'));
 
-// Cấu hình ngân hàng SePay / VietQR (lấy từ .env)
-define('SEPAY_BANK_CODE', getenv('SEPAY_BANK_CODE') ?: 'BIDV');
-define('SEPAY_ACCOUNT_NUMBER', getenv('SEPAY_ACCOUNT_NUMBER') ?: '96247X3SEC');
-define('SEPAY_ACCOUNT_NAME', getenv('SEPAY_ACCOUNT_NAME') ?: 'NGUYEN HIEN TAI');
-define('SEPAY_API_KEY', getenv('SEPAY_API_KEY') ?: '');
-define('SEPAY_WEBHOOK_AUTH', filter_var(getenv('SEPAY_WEBHOOK_AUTH') ?: 'false', FILTER_VALIDATE_BOOLEAN));
+// Cấu hình VietQR Quick Link & VietQR.vn Callback (lấy từ .env)
+define('VIETQR_BANK_CODE', getenv('VIETQR_BANK_CODE') ?: 'BIDV');
+define('VIETQR_ACCOUNT_NUMBER', getenv('VIETQR_ACCOUNT_NUMBER') ?: '8855033140');
+define('VIETQR_ACCOUNT_NAME', getenv('VIETQR_ACCOUNT_NAME') ?: 'NGUYEN HIEN TAI');
+define('VIETQR_TEMPLATE', getenv('VIETQR_TEMPLATE') ?: 'compact2');
+define('VIETQR_IMAGE_EXT', getenv('VIETQR_IMAGE_EXT') ?: 'svg');
+define('VIETQR_BASIC_USER', getenv('VIETQR_BASIC_USER') ?: 'fastfood_vietqr');
+define('VIETQR_BASIC_PASS', getenv('VIETQR_BASIC_PASS') ?: 'fastfood_vietqr_secret_2026');
+define('VIETQR_TOKEN_SECRET', getenv('VIETQR_TOKEN_SECRET') ?: 'fastfood_vietqr_hmac_secret_2026');
+define('VIETQR_VERIFY_CALLBACK', filter_var(getenv('VIETQR_VERIFY_CALLBACK') ?: 'true', FILTER_VALIDATE_BOOLEAN));
 
 require_once ROOT_PATH . '/config/database.php';
 require_once ROOT_PATH . '/helpers/functions.php';
 require_once ROOT_PATH . '/helpers/icons.php';
 require_once ROOT_PATH . '/helpers/auth.php';
-require_once ROOT_PATH . '/helpers/sepay.php';
+require_once ROOT_PATH . '/helpers/vietqr.php';

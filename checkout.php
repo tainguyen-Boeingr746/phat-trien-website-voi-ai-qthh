@@ -373,7 +373,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ];
             }
 
-            // 3. Đồng bộ với realtime_orders để hỗ trợ Socket và SePay
+            // 3. Đồng bộ với realtime_orders để hỗ trợ Socket và VietQR
             $orderData = [
                 'id'              => $orderCode,
                 'orderCode'       => $orderCode,
@@ -401,9 +401,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                     VALUES (?, ?, ?, ?, NOW())");
             $rtStmt->execute([$orderCode, $userId, json_encode($orderData, JSON_UNESCAPED_UNICODE), $orderStatus]);
 
-            // 4. Nếu thanh toán Online (VietQR / MoMo / SePay), tạo realtime_payments (nếu còn số tiền cần trả)
+            // 4. Nếu thanh toán Online (VietQR / MoMo), tạo realtime_payments (nếu còn số tiền cần trả)
             if ($total > 0 && ($paymentMethodDb === 'banking' || $paymentMethodDb === 'momo')) {
-                $qrUrl = buildSepayQrUrl($orderCode, (float)$total);
+                $qrUrl = buildVietQrUrl($orderCode, (float)$total);
                 $requestId = $orderCode . '_' . time();
                 $rpStmt = $db->prepare("INSERT INTO realtime_payments 
                     (order_code, payment_method, request_id, amount, status, qr_url, expires_at, created_at)
@@ -671,8 +671,8 @@ require_once ROOT_PATH . '/includes/header.php';
             QR
           </div>
           <div>
-            <strong style="display:block; font-size:0.95rem; color:#ea580c;">Chuyển khoản SePay / VietQR tự động (Khuyên dùng)</strong>
-            <small style="color:var(--text-secondary);">Quét mã QR qua app ngân hàng, hệ thống tự động duyệt đơn trong 5-30 giây</small>
+            <strong style="display:block; font-size:0.95rem; color:#ea580c;">Chuyển khoản VietQR tự động (Khuyên dùng)</strong>
+            <small style="color:var(--text-secondary);">Quét mã QR chuẩn VietQR / Napas 247, hệ thống tự động duyệt đơn</small>
           </div>
         </label>
       </div>

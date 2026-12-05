@@ -1,277 +1,149 @@
-# FASTFOOD - NỀN TẢNG ĐẶT ĐỒ ĂN TRỰC TUYẾN
+# FASTFOOD — Nền Tảng Đặt Đồ Ăn Trực Tuyến (PHP & MySQL)
 
-> Hệ thống website thương mại điện tử chuyên về đặt đồ ăn trực tuyến mô hình tương tự GrabFood, được xây dựng với kiến trúc chuẩn mực, hiệu năng cao và phân tách rõ ràng.
-
----
-
-## 1. CÔNG NGHỆ SỬ DỤNG
-- **Frontend**: HTML5, CSS3, JavaScript thuần (Vanilla JS), Modular CSS Design System.
-- **Backend**: Node.js & Express.js (RESTful API).
-- **Database**: MySQL (16 bảng nghiệp vụ và 3 bảng realtime trên Engine InnoDB).
-- **Authentication**: JWT (JSON Web Tokens).
-- **Password Security**: bcryptjs (Mã hóa một chiều an toàn).
-- **Package Manager**: npm.
+> Hệ thống website thương mại điện tử đặt đồ ăn trực tuyến được xây dựng hoàn toàn bằng **PHP 8+ (PDO)**, **MySQL 8+**, **HTML5 / CSS3 / Vanilla JavaScript**, hỗ trợ thanh toán **COD** và **VietQR** tự động — sẵn sàng chạy trên Laragon/XAMPP hoặc triển khai trực tiếp lên PHP Shared Hosting / VPS.
 
 ---
 
-## 2. CẤU TRÚC THƯ MỤC DỰ ÁN
+## 1. Công Nghệ Sử Dụng
+
+- **Backend & Server**: PHP 8+ (thuần, không phụ thuộc Composer hay Node.js), Apache (`mod_rewrite` qua `.htaccess`).
+- **Cơ sở dữ liệu**: MySQL 8+ / MariaDB (`PDO` với `utf8mb4_unicode_ci`).
+- **Frontend**: HTML5, Modular CSS, Vanilla JS (BroadcastChannel + HTTP Polling đồng bộ realtime).
+- **Thanh toán Online**:
+  - Tạo mã QR động theo chuẩn **VietQR Quick Link** (`img.vietqr.io`, SVG-first).
+  - Hỗ trợ nhận callback tự động chuẩn **VietQR.vn** (`token_generate` + `transaction-sync`).
+- **Cấu hình môi trường**: Nạp biến môi trường từ file `.env` qua [config/env.php](config/env.php).
+
+---
+
+## 2. Tính Năng Chính
+
+### Phía Khách Hàng
+- **Khám phá & Tìm kiếm món ăn**: Trang chủ (`index.php`), lọc theo danh mục/từ khóa (`foods.php`), chi tiết món kèm tùy chọn kích cỡ & topping (`food-detail.php`), đánh giá sản phẩm, món yêu thích (`favorites.php`).
+- **Giỏ hàng & Thanh toán**: Thêm/sửa/xóa món trong giỏ (`cart.php`), áp dụng mã giảm giá & quy đổi điểm thưởng (`checkout.php`), hỗ trợ **COD** hoặc **VietQR** (`payment.php`).
+- **Theo dõi đơn hàng & Lịch sử**: Theo dõi tiến độ đơn hàng (`order-tracking.php`), lịch sử đơn hàng & đặt lại nhanh (`order-history.php`).
+- **Khách hàng thân thiết & Voucher**: Săn voucher công khai, ví voucher cá nhân (`vouchers.php`), tích điểm theo hạng thành viên (`rewards.php`, `profile.php`), voucher sinh nhật tự động (`cron/birthday_vouchers.php`).
+- **Tài khoản & Hỗ trợ**: Đăng nhập/Đăng ký (`login.php`, `register.php`), quên mật khẩu với OTP (`forgot-password.php`), Chatbot AI & chat trực tiếp với cửa hàng (`includes/chatbot.php`).
+
+### Phía Quản Trị (`admin/`)
+- Quản lý đơn hàng & cập nhật trạng thái đơn realtime.
+- Quản lý món ăn, danh mục, biến thể (size/topping), đánh giá khách hàng.
+- Quản lý mã giảm giá / Voucher Shop, hạng thành viên, popup quảng cáo và nội dung trang chủ.
+- Trò chuyện hỗ trợ khách hàng trực tiếp.
+
+---
+
+## 3. Cấu Trúc Thư Mục Dự Án
 
 ```text
 phat-trien-website-voi-ai-qthh/
-├── backend/
-│   ├── scripts/
-│   │   ├── init-db.js
-│   │   ├── migrate-buon-ma-thuot.js
-│   │   ├── migrate-customer-profile.js
-│   │   ├── migrate-realtime.js
-│   │   ├── reset-demo-admin.js
-│   │   ├── start-local.js
-│   │   └── test-db.js
-│   ├── src/
-│   │   ├── config/
-│   │   │   ├── app.config.js
-│   │   │   └── db.config.js
-│   │   ├── constants/
-│   │   │   ├── httpStatusCodes.js
-│   │   │   └── roles.js
-│   │   ├── controllers/
-│   │   │   ├── auth.controller.js
-│   │   │   ├── base.controller.js
-│   │   │   ├── health.controller.js
-│   │   │   ├── image-upload.controller.js
-│   │   │   ├── payment.controller.js
-│   │   │   └── realtime.controller.js
-│   │   ├── middlewares/
-│   │   │   ├── auth.middleware.js
-│   │   │   ├── errorHandler.middleware.js
-│   │   │   ├── notFound.middleware.js
-│   │   │   └── requestLogger.middleware.js
-│   │   ├── models/
-│   │   │   ├── auth.model.js
-│   │   │   ├── BaseModel.js
-│   │   │   └── health.model.js
-│   │   ├── routes/
-│   │   │   ├── auth.routes.js
-│   │   │   ├── health.routes.js
-│   │   │   ├── image-upload.routes.js
-│   │   │   ├── index.js
-│   │   │   ├── payment.routes.js
-│   │   │   └── realtime.routes.js
-│   │   ├── services/
-│   │   │   ├── ai-chat.service.js
-│   │   │   ├── auth.service.js
-│   │   │   └── health.service.js
-│   │   ├── utils/
-│   │   │   ├── apiResponse.js
-│   │   │   ├── customer-profile.validation.js
-│   │   │   └── logger.js
-│   │   ├── app.js
-│   │   ├── realtime.js
-│   │   └── server.js
-│   ├── test/
-│   │   ├── order-pricing.test.js
-│   │   └── payment.controller.test.js
-│   ├── .env.example
-│   └── package.json
-├── database/
-│   ├── fastfood_db.sql
-│   ├── schema.sql
-│   └── seeds.sql
-├── docs/
-│   ├── api-specs.md
-│   ├── architecture.md
-│   └── database-design.md
-├── frontend/
-│   ├── assets/
-│   │   └── images/
-│   │       ├── hero-burger.svg
-│   │       ├── logo-footer.svg
-│   │       └── logo.svg
-│   ├── css/
-│   │   ├── base.css
-│   │   ├── components.css
-│   │   ├── home.css
-│   │   ├── pages.css
-│   │   ├── policies.css
-│   │   ├── reset.css
-│   │   ├── responsive.css
-│   │   └── variables.css
-│   ├── js/
-│   │   ├── admin-chat.js
-│   │   ├── auth.js
-│   │   ├── cart.js
-│   │   ├── checkout.js
-│   │   ├── components.js
-│   │   ├── data.js
-│   │   ├── favorites.js
-│   │   ├── food-detail.js
-│   │   ├── foods.js
-│   │   ├── home.js
-│   │   ├── order-reviews.js
-│   │   ├── payment.js
-│   │   ├── policies.js
-│   │   ├── profile.js
-│   │   ├── realtime.js
-│   │   ├── restaurants.js
-│   │   ├── storage.js
-│   │   └── tracking.js
-│   ├── pages/
-│   │   ├── admin/
-│   │   │   └── dashboard.html
-│   │   ├── auth/
-│   │   │   ├── auth.css
-│   │   │   ├── auth.js
-│   │   │   ├── login.html
-│   │   │   └── register.html
-│   │   ├── customer/
-│   │   │   ├── cart.html
-│   │   │   ├── customer.css
-│   │   │   ├── customer.js
-│   │   │   └── home.html
-│   │   ├── restaurant/
-│   │   │   └── dashboard.html
-│   │   ├── cart.html
-│   │   ├── checkout.html
-│   │   ├── favorites.html
-│   │   ├── food-detail.html
-│   │   ├── foods.html
-│   │   ├── home.html
-│   │   ├── login.html
-│   │   ├── order-history.html
-│   │   ├── order-tracking.html
-│   │   ├── payment.html
-│   │   ├── policies.html
-│   │   ├── profile.html
-│   │   ├── register.html
-│   │   └── restaurants.html
-│   ├── public/
-│   │   ├── assets/
-│   │   │   ├── css/
-│   │   │   │   ├── main.css
-│   │   │   │   ├── reset.css
-│   │   │   │   ├── responsive.css
-│   │   │   │   └── variables.css
-│   │   │   ├── images/
-│   │   │   │   └── logo.svg
-│   │   │   └── js/
-│   │   │       ├── api.js
-│   │   │       ├── config.js
-│   │   │       ├── main.js
-│   │   │       └── utils.js
-│   │   └── index.html
-│   └── index.html
-├── .gitignore
-├── package.json
-└── README.md
+├── admin/                  # Giao diện và API trang quản trị
+├── api/                    # Các endpoint PHP (giỏ hàng, voucher, chat, payment-status, vietqr token/webhook...)
+├── assets/                 # Hình ảnh món ăn, logo, icon SVG
+├── backend/                # REST API v1 (/api/v1/*) viết bằng PHP OOP + script bảo trì
+├── config/                 # env.php (đọc .env), config.php (BASE_URL, VietQR), database.php (PDO)
+├── cron/                   # Tác vụ định kỳ (tặng voucher sinh nhật)
+├── css/                    # Hệ thống CSS module hóa
+├── database/               # File SQL gốc (fastfood_db.sql), migration và tool setup_db.php / import_db.bat
+├── docs/                   # Tài liệu thiết kế DB, kiến trúc và API
+├── helpers/                # Các hàm tiện ích (auth, vietqr, voucher, loyalty, shipping...)
+├── includes/               # Header, Footer, Chatbot, Modals dùng chung
+├── js/                     # JavaScript xử lý giao diện phía trình duyệt
+├── logs/                   # Lưu log webhook (tự tạo khi chạy, không commit)
+├── socket.io/              # Bridge realtime phía frontend (BroadcastChannel + HTTP Poller)
+├── uploads/                # File tải lên (ảnh chat...)
+├── .env.example            # Mẫu file cấu hình môi trường
+├── .htaccess               # Rewrite /api/v1, giữ Authorization header và trang 404 tùy chỉnh
+├── 404.php                 # Trang báo lỗi 404
+├── index.php               # Trang chủ
+├── foods.php               # Danh sách món ăn
+├── food-detail.php         # Chi tiết món ăn
+├── cart.php                # Giỏ hàng
+├── checkout.php            # Đặt hàng & chọn phương thức thanh toán
+├── payment.php             # Trang quét mã VietQR thanh toán
+├── order-tracking.php      # Theo dõi trạng thái đơn hàng
+├── order-history.php       # Lịch sử đơn hàng
+├── vouchers.php            # Săn & quản lý voucher
+├── rewards.php             # Đổi điểm thưởng
+├── profile.php             # Hồ sơ & hạng thành viên
+├── login.php / register.php / forgot-password.php
+├── router.php              # Router cho PHP built-in server (start-server.bat)
+└── start-server.bat        # Khởi chạy nhanh trên Windows tại http://127.0.0.1:5000
 ```
----
-
-## 3. CƠ SỞ DỮ LIỆU 16 BẢNG CHUẨN HÓA
-
-| STT | Bảng | Mục đích |
-|---|---|---|
-| 1 | `roles` | Vai trò (admin, customer, restaurant_owner, shipper) |
-| 2 | `users` | Tài khoản người dùng, mã hóa mật khẩu bcrypt |
-| 3 | `restaurants` | Thông tin quán ăn, giờ mở cửa, tọa độ GPS, rating |
-| 4 | `categories` | Danh mục món ăn hệ thống hoặc riêng của quán |
-| 5 | `products` | Món ăn, giá gốc, giá khuyến mãi, trạng thái còn món |
-| 6 | `product_images`| Thư viện ảnh của món ăn |
-| 7 | `addresses` | Sổ địa chỉ giao hàng của khách hàng |
-| 8 | `carts` | Giỏ hàng người dùng (tách riêng từng quán) |
-| 9 | `cart_items` | Món ăn trong giỏ, số lượng và ghi chú |
-| 10 | `coupons` | Mã giảm giá toàn sàn hoặc riêng của quán |
-| 11 | `orders` | Đơn hàng, quy trình trạng thái, phí ship, tổng tiền |
-| 12 | `order_items` | Chi tiết món đã đặt (lưu cứng giá tại thời điểm mua) |
-| 13 | `payments` | Giao dịch thanh toán (COD, VietQR, MoMo; hỗ trợ đọc giao dịch VNPay cũ) |
-| 14 | `reviews` | Đánh giá sao (1-5) và nhận xét của khách sau khi giao |
-| 15 | `notifications`| Thông báo hệ thống, đơn hàng, khuyến mãi |
-| 16 | `staff_assignments`| Phân quyền nhân viên thuộc quán (quản lý, bếp, phục vụ) |
-| 17 | `website_content` | Nội dung danh mục và sản phẩm đồng bộ tức thời |
-| 18 | `chat_messages` | Lịch sử chat hỗ trợ khách hàng |
-| 19 | `realtime_orders` | Đơn đặt hàng và trạng thái theo dõi realtime |
 
 ---
 
-## 4. HƯỚNG DẪN CÀI ĐẶT & CHẠY DỰ ÁN
+## 4. Hướng Dẫn Cài Đặt & Triển Khai
 
-### Bước 1: Cài đặt Dependencies
-Mở terminal tại thư mục gốc của dự án (`fastfood-qtnhhh`):
-```bash
-npm run backend:install
-```
-*(Hoặc di chuyển vào `cd backend` và gõ `npm install`)*
+### A. Cấu hình file `.env`
+Sao chép file `.env.example` thành `.env` tại thư mục gốc và chỉnh lại thông số phù hợp với môi trường của bạn:
 
----
-
-### Bước 2: Cấu hình MySQL trong file `.env`
-Mở file `backend/.env` và cập nhật thông tin MySQL của bạn (nếu dùng XAMPP thì user thường là `root` và password để trống):
 ```ini
-DB_HOST=localhost
+# Database (MySQL)
+DB_HOST=127.0.0.1
 DB_PORT=3306
-DB_USER=root
-DB_PASSWORD=
 DB_NAME=fastfood_db
+DB_USER=root
+DB_PASS=
+
+# VietQR Quick Link & Callback
+VIETQR_BANK_CODE=BIDV
+VIETQR_ACCOUNT_NUMBER=SO_TAI_KHOAN_CUA_BAN
+VIETQR_ACCOUNT_NAME="TEN CHU TAI KHOAN"
+VIETQR_TEMPLATE=compact2
+VIETQR_IMAGE_EXT=svg
+VIETQR_BASIC_USER=fastfood_vietqr
+VIETQR_BASIC_PASS=mat_khau_basic_auth
+VIETQR_TOKEN_SECRET=chuoi_bi_mat_hmac
+VIETQR_VERIFY_CALLBACK=true
 ```
 
 ---
 
-### Bước 3: Khởi tạo Cơ sở dữ liệu tự động
-Dự án được trang bị sẵn script tự động kết nối, tạo database `fastfood_db`, sinh 19 bảng và nạp dữ liệu mẫu:
-```bash
-npm run db:init
-```
-*Script sẽ tự động chạy `schema.sql` và `seeds.sql`, tạo 16 bảng nghiệp vụ cùng 3 bảng realtime.*
+### B. Chạy Local trên Windows (Laragon / XAMPP)
 
-Nếu muốn kiểm tra kết nối database độc lập bất kỳ lúc nào:
-```bash
-npm run db:test
-```
-
-### Bước 3.1: Cập nhật các bảng realtime
-Nếu database đã được khởi tạo trước đó, tạo các bảng nội dung website, chat và đơn hàng realtime mà không xóa dữ liệu hiện có:
-```bash
-npm --prefix backend run db:migrate:realtime
-```
-
-### Bước 3.2: Cập nhật địa chỉ quán mẫu
-Nếu database đã khởi tạo từ trước, cập nhật hai quán mẫu sang địa chỉ Buôn Ma Thuột mà không xóa dữ liệu khác:
-```bash
-npm --prefix backend run db:migrate:buon-ma-thuot
-```
+1. Đặt source code vào thư mục web (ví dụ `D:\laragon\www\phat-trien-website-voi-ai-qthh`).
+2. Bật **Apache** và **MySQL** trong Laragon/XAMPP.
+3. Khởi tạo & cập nhật Database:
+   - Cách 1: Chạy file `database/import_db.bat` (chọn `1` để cập nhật migration hoặc `2` để cài mới hoàn toàn).
+   - Cách 2: Chạy bằng dòng lệnh PHP CLI:
+     ```bash
+     php database/setup_db.php
+     ```
+4. Truy cập website:
+   - Qua Apache: `http://localhost/phat-trien-website-voi-ai-qthh/`
+   - Hoặc chạy `start-server.bat` rồi mở `http://127.0.0.1:5000`.
 
 ---
 
-### Bước 4: Khởi động Backend Server
-Tại thư mục gốc, gõ:
-```bash
-npm run dev
-```
-Lệnh này tự kiểm tra MySQL trước khi chạy backend. Nếu dùng XAMPP tại `C:\xampp`, dự án sẽ tự khởi động MySQL khi dịch vụ chưa chạy; backend chỉ mở sau khi MySQL sẵn sàng. Khi cài XAMPP ở vị trí khác, đặt `MYSQLD_PATH` và (nếu cần) `MYSQLD_DEFAULTS_FILE` trong `backend/.env`.
-*(Chế độ development tự động reload khi sửa code với nodemon trên cổng **5000**. Dữ liệu database hiện có được giữ nguyên; lần đầu cần chạy `npm run db:init` thủ công.)*
+### C. Đẩy Lên Hosting PHP (cPanel / DirectAdmin / VPS)
+
+1. **Upload mã nguồn** lên thư mục `public_html` (hoặc thư mục gốc của domain/subdomain), **không đẩy file `.env` local** nếu thông số DB khác nhau; hãy tạo lại `.env` mới trên hosting từ `.env.example`.
+2. **Tạo Database MySQL** trên hosting và cấu hình `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS` vào `.env`.
+3. **Import Database** qua **phpMyAdmin** (hoặc SSH):
+   - Import file `database/fastfood_db.sql`.
+   - Import bổ sung các file `database/migrate_*.sql` nếu dữ liệu gốc chưa có bảng mới (nếu có quyền SSH, chỉ cần chạy `php database/setup_db.php`).
+4. **Cấp quyền ghi** (`755` hoặc `775`) cho thư mục `uploads/` và `logs/`.
+5. Đảm bảo Apache trên hosting bật **`mod_rewrite`** để file `.htaccess` hoạt động đúng cho `/api/v1/*`, header `Authorization` và trang `404.php`.
 
 ---
 
-### Bước 5: Truy cập Giao diện & Kiểm tra thành công
+## 5. Tích Hợp Thanh Toán VietQR
 
-1. **Giao diện Web Frontend**:
-   Mở trình duyệt truy cập:
-   👉 **http://localhost:5000** hoặc **http://localhost:5000/index.html**
-
-2. **Kiểm tra RESTful API**:
-   - Thông tin API: `GET http://localhost:5000/api/v1`
-   - Kiểm tra sức khỏe toàn diện: `GET http://localhost:5000/api/v1/health`
-   - Kiểm tra riêng MySQL: `GET http://localhost:5000/api/v1/health/db`
+- **Tạo QR động**: Hệ thống dùng `buildVietQrUrl()` trong `helpers/vietqr.php` để sinh ảnh Quick Link từ `https://img.vietqr.io/image/<BANK_ID>-<ACCOUNT_NO>-compact2.svg`.
+- **Callback tự động (VietQR.vn)**:
+  - API cấp token (`token_generate`): `POST https://ten-mien-cua-ban/api/vietqr-token.php` (Basic Auth dùng `VIETQR_BASIC_USER` / `VIETQR_BASIC_PASS`).
+  - API nhận biến động (`transaction-sync`): `POST https://ten-mien-cua-ban/api/vietqr-webhook.php` (Bearer Token, chống trùng lặp vào bảng `vietqr_transactions`).
 
 ---
 
-## 5. TÀI KHOẢN MẪU ĐƯỢC NẠP SẴN (SEEDS)
-Tất cả tài khoản đều có mật khẩu mặc định: **`Admin@123456`**
-- **Quản trị viên (Admin)**: `admin@fastfood.vn`
+## 6. Tài Khoản Mẫu (Seed Data)
 
-Để đăng nhập admin, hãy bật dịch vụ MySQL, chạy `npm run db:init` (nếu chưa khởi tạo database), rồi chạy backend và mở `http://localhost:5000/pages/login.html`.
-Nếu database đã có sẵn nhưng tài khoản admin bị thiếu hoặc sai thông tin, chạy `npm --prefix backend run db:reset-demo-admin`.
-Lệnh này đồng bộ vai trò và tài khoản admin `admin@fastfood.vn` với mật khẩu mặc định `Admin@123456`, không xóa dữ liệu khác. MySQL vẫn phải đang chạy để lệnh hoạt động.
-Lưu ý: `db:init` tạo lại các bảng, nên chỉ chạy trên database mới hoặc sao lưu dữ liệu trước.
-- **Chủ quán ăn (Restaurant Owner)**: `owner@fastfood.vn`
-- **Khách hàng (Customer)**: `customer@fastfood.vn`
-- **Tài xế giao hàng (Shipper)**: `shipper@fastfood.vn`
+Mật khẩu mặc định của các tài khoản mẫu trong `database/seeds.sql`: **`Admin@123456`** *(hãy đổi mật khẩu hoặc xóa tài khoản mẫu trước khi đưa vào vận hành thật)*.
+
+| Vai trò | Email |
+|---|---|
+| Quản trị viên (Admin) | `admin@fastfood.vn` |
+| Chủ quán ăn | `owner@fastfood.vn` |
+| Khách hàng | `customer@fastfood.vn` |
+| Tài xế giao hàng | `shipper@fastfood.vn` |
