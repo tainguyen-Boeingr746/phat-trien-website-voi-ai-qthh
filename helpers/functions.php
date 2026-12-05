@@ -206,119 +206,94 @@ function formatDateTimeVN($datetimeStr) {
     }
 }
 
+function getLifetimeOrderStats(PDO $db): array {
+    $orders = $db->query("
+        SELECT COUNT(*) AS total_orders,
+               SUM(CASE WHEN LOWER(order_status) = 'cancelled' THEN 1 ELSE 0 END) AS cancelled_orders,
+               SUM(CASE WHEN LOWER(order_status) IN ('completed', 'delivered') THEN 1 ELSE 0 END) AS completed_orders,
+               SUM(CASE WHEN LOWER(order_status) <> 'cancelled' THEN 1 ELSE 0 END) AS valid_orders,
+               SUM(CASE WHEN LOWER(order_status) <> 'cancelled' THEN COALESCE(total_amount, 0) ELSE 0 END) AS total_revenue,
+               SUM(CASE WHEN LOWER(order_status) IN ('completed', 'delivered') THEN COALESCE(total_amount, 0) ELSE 0 END) AS completed_revenue
+        FROM orders
+    ")->fetch(PDO::FETCH_ASSOC) ?: [];
+
+    $itemsSold = (int)$db->query("
+        SELECT COALESCE(SUM(oi.quantity), 0)
+        FROM order_items oi
+        INNER JOIN orders o ON o.id = oi.order_id
+        WHERE LOWER(o.order_status) <> 'cancelled'
+    ")->fetchColumn();
+
+    $totalOrders = (int)($orders['total_orders'] ?? 0);
+    $validOrders = (int)($orders['valid_orders'] ?? 0);
+    $cancelledOrders = (int)($orders['cancelled_orders'] ?? 0);
+    $completedOrders = (int)($orders['completed_orders'] ?? 0);
+    $totalRevenue = (int)($orders['total_revenue'] ?? 0);
+
+    return [
+        'totalOrders' => $totalOrders,
+        'validOrders' => $validOrders,
+        'cancelledOrders' => $cancelledOrders,
+        'completedOrders' => $completedOrders,
+        'totalRevenue' => $totalRevenue,
+        'completedRevenue' => (int)($orders['completed_revenue'] ?? 0),
+        'totalItemsSold' => $itemsSold,
+        'avgOrderValue' => $validOrders > 0 ? (int)round($totalRevenue / $validOrders) : 0,
+        'cancelRate' => $totalOrders > 0 ? (int)round(($cancelledOrders / $totalOrders) * 100) : 0,
+        'completeRate' => $totalOrders > 0 ? (int)round(($completedOrders / $totalOrders) * 100) : 0,
+    ];
+}
+
 /**
- * Render thẻ món ăn chuẩn thiết kế đồng bộ chiều cao và giao diện
+ * Lấy các món bán chạy nhất theo số lượng trong 30 ngày gần nhất.
  */
-function getDailyBestSellers(PDO $db, array $fallbackIds = [], int $limit = 5): array {
+function getMonthlyBestSellers(PDO $db, int $limit = 5): array {
     $limit = max(1, $limit);
-    $salesDate = null;
-    $isToday = false;
-    $totalOrders = 0;
+    $ordersStmt = $db->query("
+        SELECT COUNT(*)
+        FROM orders
+        WHERE order_status <> 'cancelled'
+          AND COALESCE(placed_at, created_at) >= DATE_SUB(NOW(), INTERVAL 30 DAY)
+          AND COALESCE(placed_at, created_at) <= NOW()
+    ");
+    $totalOrders = (int)$ordersStmt->fetchColumn();
 
-    try {
-        $todayDate = $db->query("SELECT DATE(COALESCE(placed_at, created_at)) FROM orders WHERE order_status <> 'cancelled' AND DATE(COALESCE(placed_at, created_at)) = CURDATE() LIMIT 1")->fetchColumn();
-        if ($todayDate) {
-            $salesDate = $todayDate;
-            $isToday = true;
-        } else {
-            $salesDate = $db->query("SELECT MAX(DATE(COALESCE(placed_at, created_at))) FROM orders WHERE order_status <> 'cancelled'")->fetchColumn() ?: null;
-        }
-    } catch (Exception $e) {
-        $salesDate = null;
-    }
-
-    $products = [];
-    $seenIds = [];
-
-    if ($salesDate) {
-        try {
-            $cntStmt = $db->prepare("SELECT COUNT(*) FROM orders WHERE order_status <> 'cancelled' AND DATE(COALESCE(placed_at, created_at)) = ?");
-            $cntStmt->execute([$salesDate]);
-            $totalOrders = (int)$cntStmt->fetchColumn();
-
-            $stmt = $db->prepare("
-                SELECT p.*, r.name AS restaurant_name, c.name AS category_name,
-                       SUM(oi.quantity) AS daily_sold_qty,
-                       COUNT(DISTINCT o.id) AS daily_order_count
-                FROM order_items oi
-                INNER JOIN orders o ON o.id = oi.order_id
-                INNER JOIN products p ON p.id = oi.product_id
-                LEFT JOIN restaurants r ON p.restaurant_id = r.id
-                LEFT JOIN categories c ON p.category_id = c.id
-                WHERE o.order_status <> 'cancelled'
-                  AND DATE(COALESCE(o.placed_at, o.created_at)) = ?
-                  AND p.is_available = 1
-                GROUP BY p.id
-                ORDER BY daily_sold_qty DESC, daily_order_count DESC, SUM(oi.subtotal) DESC, p.id ASC
-                LIMIT $limit
-            ");
-            $stmt->execute([$salesDate]);
-            foreach ($stmt->fetchAll() as $row) {
-                $row['daily_sold_qty'] = (int)$row['daily_sold_qty'];
-                $row['daily_order_count'] = (int)$row['daily_order_count'];
-                $row['daily_sales_date'] = $salesDate;
-                $products[] = $row;
-                $seenIds[] = (int)$row['id'];
-            }
-        } catch (Exception $e) {
-            // Fallback below if query fails
-        }
-    }
-
-    if (count($products) < $limit && !empty($fallbackIds)) {
-        $cleanFallback = array_values(array_diff(array_filter(array_map('intval', $fallbackIds), fn($v) => $v > 0), $seenIds));
-        if (!empty($cleanFallback)) {
-            $inClause = implode(',', $cleanFallback);
-            $needed = $limit - count($products);
-            $fbRows = $db->query("SELECT p.*, r.name AS restaurant_name, c.name AS category_name
-                                  FROM products p
-                                  LEFT JOIN restaurants r ON p.restaurant_id = r.id
-                                  LEFT JOIN categories c ON p.category_id = c.id
-                                  WHERE p.id IN ($inClause) AND p.is_available = 1
-                                  ORDER BY FIELD(p.id, $inClause)
-                                  LIMIT $needed")->fetchAll();
-            foreach ($fbRows as $row) {
-                $row['daily_sold_qty'] = 0;
-                $row['daily_order_count'] = 0;
-                $row['daily_sales_date'] = $salesDate;
-                $products[] = $row;
-                $seenIds[] = (int)$row['id'];
-            }
-        }
-    }
-
-    if (count($products) < $limit) {
-        $needed = $limit - count($products);
-        $notIn = !empty($seenIds) ? 'AND p.id NOT IN (' . implode(',', $seenIds) . ')' : '';
-        $more = $db->query("SELECT p.*, r.name AS restaurant_name, c.name AS category_name
-                            FROM products p
-                            LEFT JOIN restaurants r ON p.restaurant_id = r.id
-                            LEFT JOIN categories c ON p.category_id = c.id
-                            WHERE p.is_available = 1 $notIn
-                            ORDER BY p.is_featured DESC, p.id ASC
-                            LIMIT $needed")->fetchAll();
-        foreach ($more as $row) {
-            $row['daily_sold_qty'] = 0;
-            $row['daily_order_count'] = 0;
-            $row['daily_sales_date'] = $salesDate;
-            $products[] = $row;
-        }
-    }
-
-    $products = array_slice($products, 0, $limit);
+    $stmt = $db->query("
+        SELECT p.*, r.name AS restaurant_name, c.name AS category_name,
+               SUM(oi.quantity) AS monthly_sold_qty,
+               COUNT(DISTINCT o.id) AS monthly_order_count
+        FROM order_items oi
+        INNER JOIN orders o ON o.id = oi.order_id
+        INNER JOIN products p ON p.id = oi.product_id
+        LEFT JOIN restaurants r ON p.restaurant_id = r.id
+        LEFT JOIN categories c ON p.category_id = c.id
+        WHERE o.order_status <> 'cancelled'
+          AND COALESCE(o.placed_at, o.created_at) >= DATE_SUB(NOW(), INTERVAL 30 DAY)
+          AND COALESCE(o.placed_at, o.created_at) <= NOW()
+          AND p.is_available = 1
+        GROUP BY p.id
+        ORDER BY monthly_sold_qty DESC, monthly_order_count DESC, SUM(oi.subtotal) DESC, p.id ASC
+        LIMIT $limit
+    ");
+    $products = $stmt->fetchAll();
     foreach ($products as $idx => &$prod) {
-        $prod['daily_rank'] = $idx + 1;
+        $prod['monthly_sold_qty'] = (int)$prod['monthly_sold_qty'];
+        $prod['monthly_order_count'] = (int)$prod['monthly_order_count'];
+        $prod['monthly_rank'] = $idx + 1;
     }
     unset($prod);
 
     return [
         'products'     => $products,
-        'sales_date'   => $salesDate,
-        'is_today'     => $isToday,
+        'period_start' => date('Y-m-d', strtotime('-30 days')),
+        'period_end'   => date('Y-m-d'),
         'total_orders' => $totalOrders,
     ];
 }
 
+/**
+ * Render thẻ món ăn chuẩn thiết kế đồng bộ chiều cao và giao diện
+ */
 function renderProductCard($p) {
     $id = (int)($p['id'] ?? 0);
     $name = $p['name'] ?? 'Món ăn ngon';
@@ -345,9 +320,9 @@ function renderProductCard($p) {
     $prepTime = !empty($p['prep_time_minutes']) ? $p['prep_time_minutes'] . ' phút' : '15-20 phút';
     $detailUrl = getUrl('food-detail.php?id=' . $id);
     
-    $dailyRank = (int)($p['daily_rank'] ?? 0);
-    $dailySoldQty = (int)($p['daily_sold_qty'] ?? 0);
-    $showRankBadge = ($dailyRank > 0 && $dailySoldQty > 0);
+    $monthlyRank = (int)($p['monthly_rank'] ?? 0);
+    $monthlySoldQty = (int)($p['monthly_sold_qty'] ?? 0);
+    $showRankBadge = ($monthlyRank > 0 && $monthlySoldQty > 0);
     
     ob_start();
     ?>
@@ -357,7 +332,7 @@ function renderProductCard($p) {
           <img src="<?= $imgUrl ?>" alt="<?= escapeHtml($name) ?>" class="product-thumb" loading="lazy" referrerpolicy="no-referrer" onerror="this.onerror=null; this.src='<?= getAssetUrl('assets/images/foods/banh-mi-chao.jpg') ?>';">
         </a>
         <?php if ($showRankBadge): ?>
-          <span class="product-tag-rank rank-<?= min($dailyRank, 3) ?>" title="Xếp hạng bán chạy trong ngày">Top <?= $dailyRank ?> • Đã bán <?= number_format($dailySoldQty) ?></span>
+          <span class="product-tag-rank rank-<?= min($monthlyRank, 3) ?>" title="Xếp hạng bán chạy trong 30 ngày gần nhất">Top <?= $monthlyRank ?> • Đã bán <?= number_format($monthlySoldQty) ?></span>
         <?php endif; ?>
         <?php if ($hasDiscount): ?>
           <span class="product-tag-discount<?= $showRankBadge ? ' is-right' : '' ?>">-<?= $discountPct ?>%</span>

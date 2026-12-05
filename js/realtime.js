@@ -174,7 +174,7 @@
             window.syncVouchersLiveState();
           } else if (
             col === 'footer_settings' ||
-            (isHome && (!col || ['bestseller', 'banners', 'products', 'categories', 'footer_settings'].includes(col))) ||
+            (isHome && (!col || ['bestseller', 'flash_sale', 'banners', 'products', 'categories', 'footer_settings'].includes(col))) ||
             (isFoods && ['products', 'categories'].includes(col)) ||
             (isVouchers && col === 'vouchers') ||
             (isProfile && ['loyalty', 'vouchers'].includes(col))

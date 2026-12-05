@@ -5,12 +5,13 @@
 
 // ====================================================================
 // MULTI-TAB SESSION ISOLATION ENGINE
-// Phân lập hoàn toàn phiên làm việc giữa Tab Quản Trị (/admin) và Tab Khách Hàng (/)
-// Giúp mở song song nhiều tab Google Chrome mà KHÔNG BAO GIỜ bị đè tài khoản của nhau
+// Tách phiên Quản Trị, Khách Hàng và Shipper để đăng nhập song song trên cùng trình duyệt.
 // ====================================================================
 $requestUri = $_SERVER['REQUEST_URI'] ?? '';
 $referer    = $_SERVER['HTTP_REFERER'] ?? '';
 $reqRole    = $_SERVER['HTTP_X_REQUESTED_ROLE'] ?? '';
+$requestedRole = $_GET['role'] ?? $_POST['role'] ?? '';
+$requestedFor = $_GET['for'] ?? $_POST['for'] ?? '';
 
 // Tự động nhận diện ngữ cảnh Admin:
 $isAdminContext = (
@@ -20,18 +21,27 @@ $isAdminContext = (
     strpos($requestUri, 'admin/index.php') !== false ||
     strpos($requestUri, 'admin/login.php') !== false ||
     strpos($requestUri, 'admin/logout.php') !== false ||
-    (!empty($_GET['role']) && $_GET['role'] === 'admin') ||
-    (!empty($_POST['role']) && $_POST['role'] === 'admin') ||
-    (!empty($_GET['for']) && $_GET['for'] === 'admin') ||
-    (!empty($_POST['for']) && $_POST['for'] === 'admin') ||
+    $requestedRole === 'admin' ||
+    $requestedFor === 'admin' ||
     (strcasecmp($reqRole, 'admin') === 0) ||
     // API gọi từ trang Admin
     (strpos($requestUri, '/api/') !== false && strpos($referer, '/admin') !== false)
 );
 
+$isShipperContext = (
+    strpos($requestUri, '/shipper') !== false ||
+    $requestedRole === 'shipper' ||
+    $requestedFor === 'shipper' ||
+    strpos((string)($_GET['redirect'] ?? $_POST['redirect'] ?? ''), '/shipper') !== false ||
+    strcasecmp($reqRole, 'shipper') === 0 ||
+    (strpos($requestUri, '/api/') !== false && strpos($referer, '/shipper') !== false)
+);
+
 if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
     if ($isAdminContext) {
         @session_name('FF_SESS_ADMIN');
+    } elseif ($isShipperContext) {
+        @session_name('FF_SESS_SHIPPER');
     } else {
         @session_name('FASTFOOD_SESSID');
     }
@@ -45,6 +55,7 @@ if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
 $GLOBALS['FF_FALLBACK_ADMIN_USER'] = null;
 if (
     !$isAdminContext &&
+    !$isShipperContext &&
     empty($_SESSION['customer_user']['id']) &&
     empty($_SESSION['user_id']) &&
     !empty($_COOKIE['FF_SESS_ADMIN']) &&
@@ -82,7 +93,7 @@ $cleanDir = rtrim($dir, '/\\');
 if ($cleanDir === '.' || $cleanDir === '/' || $cleanDir === '\\') {
     $cleanDir = '';
 }
-if (preg_match('#/(admin|api|pages|includes)#', $cleanDir, $matches)) {
+if (preg_match('#/(admin|api|pages|includes|shipper)#', $cleanDir, $matches)) {
     $cleanDir = substr($cleanDir, 0, strpos($cleanDir, $matches[0]));
 }
 $cleanDir = rtrim($cleanDir, '/\\');

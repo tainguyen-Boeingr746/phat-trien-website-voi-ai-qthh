@@ -42,7 +42,8 @@ switch ($action) {
         $notifInit   = !empty($body['notifInit'] ?? $_GET['notifInit'] ?? 0);
         $lastOrderUpdate = trim($body['lastOrderUpdate'] ?? $_GET['lastOrderUpdate'] ?? '');
         $orderCode   = trim($body['orderCode'] ?? $_GET['orderCode'] ?? '');
-        $customerId  = (int)($body['customerId'] ?? $_GET['customerId'] ?? ($currentUser['id'] ?? 0));
+        $requestedCustomerId = (int)($body['customerId'] ?? $_GET['customerId'] ?? ($currentUser['id'] ?? 0));
+        $customerId = $isAdminUser ? $requestedCustomerId : (int)($currentUser['id'] ?? 0);
 
         $normalizeOrderStatus = function ($st) {
             $s = strtolower(trim((string)$st));
@@ -92,10 +93,14 @@ switch ($action) {
             }
 
             if ($lastOrderUpdate !== '') {
-                $upStmt = $db->prepare("SELECT o.order_code, o.order_status, COALESCE(p.status, o.payment_status) AS p_status, o.updated_at
+                $upStmt = $db->prepare("SELECT o.order_code, o.order_status, o.shipper_id,
+                                               o.delivery_distance_km, o.shipper_rate_per_km, o.shipper_earning,
+                                               u.full_name AS shipper_name, u.phone AS shipper_phone,
+                                               COALESCE(p.status, o.payment_status) AS p_status, o.updated_at
                                         FROM orders o
                                         LEFT JOIN realtime_payments p ON p.order_code = o.order_code
-                                        WHERE o.updated_at > ?
+                                        LEFT JOIN users u ON u.id = o.shipper_id
+                                        WHERE o.updated_at >= ?
                                         ORDER BY o.updated_at DESC LIMIT 50");
                 $upStmt->execute([$lastOrderUpdate]);
                 foreach ($upStmt->fetchAll() as $ur) {
@@ -104,15 +109,24 @@ switch ($action) {
                         'order_status'  => $normalizeOrderStatus($ur['order_status']),
                         'status'        => $normalizeOrderStatus($ur['order_status']),
                         'paymentStatus' => $ur['p_status'],
+                        'shipperId'     => $ur['shipper_id'] ? (int)$ur['shipper_id'] : null,
+                        'shipperName'   => $ur['shipper_name'] ?? '',
+                        'shipperPhone'  => $ur['shipper_phone'] ?? '',
+                        'deliveryDistanceKm' => $ur['delivery_distance_km'] !== null ? (float)$ur['delivery_distance_km'] : null,
+                        'shipperRatePerKm' => $ur['shipper_rate_per_km'] !== null ? (int)$ur['shipper_rate_per_km'] : null,
+                        'shipperEarning' => $ur['shipper_earning'] !== null ? (float)$ur['shipper_earning'] : null,
                         'updatedAt'     => $ur['updated_at'],
                     ];
                 }
             }
         } elseif ($customerId > 0 && $lastOrderUpdate !== '') {
-            $upStmt = $db->prepare("SELECT o.order_code, o.order_status, COALESCE(p.status, o.payment_status) AS p_status, o.updated_at
+            $upStmt = $db->prepare("SELECT o.order_code, o.order_status, o.shipper_id,
+                                           u.full_name AS shipper_name, u.phone AS shipper_phone,
+                                           COALESCE(p.status, o.payment_status) AS p_status, o.updated_at
                                     FROM orders o
                                     LEFT JOIN realtime_payments p ON p.order_code = o.order_code
-                                    WHERE o.customer_id = ? AND o.updated_at > ?
+                                    LEFT JOIN users u ON u.id = o.shipper_id
+                                    WHERE o.customer_id = ? AND o.updated_at >= ?
                                     ORDER BY o.updated_at DESC LIMIT 30");
             $upStmt->execute([$customerId, $lastOrderUpdate]);
             foreach ($upStmt->fetchAll() as $ur) {
@@ -121,6 +135,9 @@ switch ($action) {
                     'order_status'  => $normalizeOrderStatus($ur['order_status']),
                     'status'        => $normalizeOrderStatus($ur['order_status']),
                     'paymentStatus' => $ur['p_status'],
+                    'shipperId'     => $ur['shipper_id'] ? (int)$ur['shipper_id'] : null,
+                    'shipperName'   => $ur['shipper_name'] ?? '',
+                    'shipperPhone'  => $ur['shipper_phone'] ?? '',
                     'updatedAt'     => $ur['updated_at'],
                 ];
             }
@@ -128,14 +145,31 @@ switch ($action) {
 
         // B. Nếu đang theo dõi 1 đơn cụ thể (Khách hàng ở order-tracking.php)
         if ($orderCode) {
-            $stmt = $db->prepare("SELECT o.order_code, COALESCE(NULLIF(o.order_status, ''), 'pending') AS order_status, COALESCE(p.status, o.payment_status) AS payment_status, o.total_amount, o.updated_at 
+            $stmt = $db->prepare("SELECT o.order_code, o.customer_id,
+                                         COALESCE(NULLIF(o.order_status, ''), 'pending') AS order_status,
+                                         COALESCE(p.status, o.payment_status) AS payment_status, o.total_amount,
+                                         o.shipper_id, shipper.full_name AS shipper_name, shipper.phone AS shipper_phone,
+                                         o.updated_at
                                   FROM orders o
                                   LEFT JOIN realtime_payments p ON p.order_code = o.order_code
+                                  LEFT JOIN users shipper ON shipper.id = o.shipper_id
                                   WHERE o.order_code = ? LIMIT 1");
             $stmt->execute([$orderCode]);
             $trackedOrder = $stmt->fetch();
             if ($trackedOrder) {
                 $trackedOrder['order_status'] = $normalizeOrderStatus($trackedOrder['order_status']);
+                $canViewShipper = $isAdminUser
+                    || ($currentUser && (int)$currentUser['id'] === (int)$trackedOrder['customer_id']);
+                if (!$canViewShipper) {
+                    $trackedOrder['shipper_id'] = null;
+                    $trackedOrder['shipper_name'] = '';
+                    $trackedOrder['shipper_phone'] = '';
+                } else {
+                    $trackedOrder['shipper_id'] = $trackedOrder['shipper_id'] ? (int)$trackedOrder['shipper_id'] : null;
+                }
+                unset($trackedOrder['customer_id']);
+            } else {
+                $trackedOrder = null;
             }
         }
 
@@ -388,36 +422,59 @@ switch ($action) {
      */
     case 'submit_review':
         $orderCode = strtoupper(trim($body['orderCode'] ?? $_POST['orderCode'] ?? ''));
-        $rating    = max(1, min(5, (int)($body['rating'] ?? $_POST['rating'] ?? 5)));
-        $comment   = trim($body['comment'] ?? $_POST['comment'] ?? '');
+        $rating = filter_var($body['rating'] ?? $_POST['rating'] ?? null, FILTER_VALIDATE_INT);
+        $comment = trim((string)($body['comment'] ?? $_POST['comment'] ?? ''));
+        $shipperRatingValue = $body['shipperRating'] ?? $_POST['shipperRating'] ?? null;
+        $shipperComment = trim((string)($body['shipperComment'] ?? $_POST['shipperComment'] ?? ''));
 
-        if (!$orderCode) {
-            jsonError('Thiếu mã đơn hàng để đánh giá.');
+        if ($orderCode === '' || $rating === false || $rating < 1 || $rating > 5) {
+            jsonError('Mã đơn hàng hoặc số sao đánh giá không hợp lệ.', 400);
         }
 
-        $ordStmt = $db->prepare("SELECT id, order_code, customer_id, restaurant_id, recipient_name, order_status FROM orders WHERE order_code = ? LIMIT 1");
+        $ordStmt = $db->prepare(
+            'SELECT id, order_code, customer_id, restaurant_id, recipient_name, shipper_id, order_status
+             FROM orders WHERE order_code = ? LIMIT 1'
+        );
         $ordStmt->execute([$orderCode]);
         $ord = $ordStmt->fetch();
         if (!$ord) {
             jsonError('Không tìm thấy đơn hàng #' . $orderCode, 404);
         }
+        if (!$currentUser || (int)$currentUser['id'] !== (int)$ord['customer_id']) {
+            jsonError('Chỉ chủ đơn hàng mới có thể gửi đánh giá.', 403);
+        }
+        if (!in_array(strtolower((string)$ord['order_status']), ['completed', 'delivered'], true)) {
+            jsonError('Chỉ có thể đánh giá sau khi đơn hàng giao thành công.', 409);
+        }
 
-        $userId = (int)($currentUser['id'] ?? $ord['customer_id'] ?? 0);
-        if ($userId <= 0) {
-            $userId = (int)$db->query("SELECT id FROM users ORDER BY id ASC LIMIT 1")->fetchColumn();
+        $shipperRating = null;
+        if (!empty($ord['shipper_id'])) {
+            $shipperRating = filter_var($shipperRatingValue, FILTER_VALIDATE_INT);
+            if ($shipperRating === false || $shipperRating < 1 || $shipperRating > 5) {
+                jsonError('Vui lòng chọn từ 1 đến 5 sao cho tài xế.', 400);
+            }
+        } elseif ($shipperRatingValue !== null && $shipperRatingValue !== '') {
+            jsonError('Đơn hàng chưa được phân công tài xế.', 409);
         }
-        $restaurantId = (int)($ord['restaurant_id'] ?? 1);
+
+        $userId = (int)$currentUser['id'];
+        $restaurantId = (int)($ord['restaurant_id'] ?? 0);
         if ($restaurantId <= 0) {
-            $restaurantId = 1;
+            jsonError('Đơn hàng chưa có thông tin nhà hàng để đánh giá.', 409);
         }
+        $comment = mb_substr($comment, 0, 2000);
+        $shipperComment = mb_substr($shipperComment, 0, 1000);
 
         $existStmt = $db->prepare("SELECT id FROM reviews WHERE order_id = ? LIMIT 1");
         $existStmt->execute([(int)$ord['id']]);
         $existingId = $existStmt->fetchColumn();
 
         if ($existingId) {
-            $upd = $db->prepare("UPDATE reviews SET rating = ?, comment = ?, updated_at = NOW() WHERE id = ?");
-            $upd->execute([$rating, $comment, (int)$existingId]);
+            $upd = $db->prepare(
+                'UPDATE reviews SET user_id = ?, restaurant_id = ?, rating = ?, comment = ?, updated_at = NOW()
+                 WHERE id = ?'
+            );
+            $upd->execute([$userId, $restaurantId, $rating, $comment, (int)$existingId]);
             $reviewId = (int)$existingId;
         } else {
             $ins = $db->prepare("INSERT INTO reviews (order_id, user_id, restaurant_id, rating, comment, created_at, updated_at) VALUES (?, ?, ?, ?, ?, NOW(), NOW())");
@@ -430,6 +487,35 @@ switch ($action) {
         ensureProductReviewsSchema($db);
         syncOrderReviewToProducts($db, (int)$ord['id'], $userId, $rating, $comment);
 
+        $shipperReview = null;
+        if ($shipperRating !== null) {
+            $shipperReviewStmt = $db->prepare(
+                'INSERT INTO shipper_reviews (order_id, user_id, shipper_id, rating, comment, created_at, updated_at)
+                 VALUES (?, ?, ?, ?, ?, NOW(), NOW())
+                 ON DUPLICATE KEY UPDATE
+                    user_id = VALUES(user_id), shipper_id = VALUES(shipper_id),
+                    rating = VALUES(rating), comment = VALUES(comment), updated_at = NOW()'
+            );
+            $shipperReviewStmt->execute([
+                (int)$ord['id'],
+                $userId,
+                (int)$ord['shipper_id'],
+                $shipperRating,
+                $shipperComment !== '' ? $shipperComment : null,
+            ]);
+            $shipperReviewIdStmt = $db->prepare('SELECT id FROM shipper_reviews WHERE order_id = ? LIMIT 1');
+            $shipperReviewIdStmt->execute([(int)$ord['id']]);
+            $shipperReview = [
+                'id' => (int)$shipperReviewIdStmt->fetchColumn(),
+                'orderCode' => $ord['order_code'],
+                'customerName' => $currentUser['full_name'] ?? $ord['recipient_name'] ?? 'Khách hàng',
+                'target' => 'driver',
+                'rating' => $shipperRating,
+                'comment' => $shipperComment,
+                'submittedAt' => date('c'),
+            ];
+        }
+
         jsonSuccess('Cảm ơn bạn đã đánh giá đơn hàng!', [
             'review' => [
                 'id'           => $reviewId,
@@ -440,7 +526,8 @@ switch ($action) {
                 'comment'      => $comment,
                 'submittedAt'  => date('c'),
                 'isNew'        => true
-            ]
+            ],
+            'shipperReview' => $shipperReview,
         ]);
         break;
 

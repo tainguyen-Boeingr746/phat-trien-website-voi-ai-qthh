@@ -611,6 +611,9 @@ CREATE TABLE `orders` (
   `recipient_phone` varchar(20) NOT NULL COMMENT 'SĐT người nhận',
   `delivery_latitude` decimal(10,8) DEFAULT NULL COMMENT 'Tọa độ giao hàng',
   `delivery_longitude` decimal(11,8) DEFAULT NULL COMMENT 'Tọa độ giao hàng',
+  `delivery_distance_km` decimal(8,2) DEFAULT NULL COMMENT 'Quãng đường giao ước tính theo km',
+  `shipper_rate_per_km` int(10) unsigned DEFAULT NULL COMMENT 'Đơn giá tài xế tại thời điểm giao',
+  `shipper_earning` decimal(12,2) DEFAULT NULL COMMENT 'Thu nhập tài xế đã chốt',
   `subtotal` decimal(12,2) NOT NULL COMMENT 'Tổng tiền món ăn',
   `shipping_fee` decimal(12,2) NOT NULL DEFAULT 0.00 COMMENT 'Phí giao hàng',
   `discount_amount` decimal(12,2) NOT NULL DEFAULT 0.00 COMMENT 'Số tiền được giảm',
@@ -1707,6 +1710,7 @@ UNLOCK TABLES;
 -- Table structure for table `reviews`
 --
 
+DROP TABLE IF EXISTS `shipper_reviews`;
 DROP TABLE IF EXISTS `reviews`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
@@ -1750,6 +1754,28 @@ INSERT INTO `reviews` VALUES
 (7,8,21,1,2,'ughh',NULL,'2026-11-25 11:03:32','2026-11-25 11:03:32');
 /*!40000 ALTER TABLE `reviews` ENABLE KEYS */;
 UNLOCK TABLES;
+
+--
+-- Table structure for table `shipper_reviews`
+--
+
+CREATE TABLE `shipper_reviews` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `order_id` bigint(20) unsigned NOT NULL,
+  `user_id` bigint(20) unsigned NOT NULL,
+  `shipper_id` bigint(20) unsigned NOT NULL,
+  `rating` tinyint(3) unsigned NOT NULL COMMENT 'Điểm tài xế từ 1 đến 5 sao',
+  `comment` text DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_shipper_reviews_order` (`order_id`),
+  KEY `idx_shipper_reviews_shipper_rating` (`shipper_id`,`rating`),
+  CONSTRAINT `fk_shipper_reviews_order` FOREIGN KEY (`order_id`) REFERENCES `orders` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_shipper_reviews_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_shipper_reviews_shipper` FOREIGN KEY (`shipper_id`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `chk_shipper_reviews_rating` CHECK (`rating` >= 1 and `rating` <= 5)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Table structure for table `roles`

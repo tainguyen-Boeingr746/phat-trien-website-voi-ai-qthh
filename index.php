@@ -10,31 +10,62 @@ $extraCss  = ['css/home.css'];
 
 $db = getDB();
 
-// 1. Lấy cấu hình Best Seller & danh sách món (Bảng cam duy nhất, ít nhất 5 món, thời gian 1 tiếng)
+// 1. Lấy cấu hình Best Seller và xếp hạng theo doanh số 30 ngày gần nhất
 $bsContent = $db->query("SELECT content FROM website_content WHERE collection_name = 'bestseller' LIMIT 1")->fetchColumn();
 $bsConfig = $bsContent ? json_decode($bsContent, true) : null;
 if (!$bsConfig) {
     $bsConfig = [
         'title'         => 'Món Ăn Bán Chạy Nhất (Best Sellers)',
-        'subtitle'      => 'Được khách hàng đặt nhiều nhất trong ngày - Ưu đãi giờ vàng giới hạn!',
+        'subtitle'      => 'Được khách hàng đặt nhiều nhất trong 30 ngày gần đây',
         'badge'         => 'GIỜ VÀNG BEST SELLER',
         'timer_enabled' => 1,
         'end_time'      => date('Y-m-d H:i:s', strtotime('+1 hour')),
         'discount_text' => 'Ưu đãi có hạn',
-        'product_ids'   => [1, 2, 3, 5, 6] // Ít nhất 5 món
+        'product_ids'   => []
     ];
-} else {
-    // Đảm bảo danh sách product_ids có ít nhất 5 món
-    if (empty($bsConfig['product_ids']) || count($bsConfig['product_ids']) < 5) {
-        $bsConfig['product_ids'] = array_unique(array_merge($bsConfig['product_ids'] ?? [], [1, 2, 3, 5, 6]));
-    }
+} elseif (str_contains(mb_strtolower((string)($bsConfig['subtitle'] ?? '')), 'trong ngày')) {
+    $bsConfig['subtitle'] = 'Được khách hàng đặt nhiều nhất trong 30 ngày gần đây';
 }
 
-// Xếp hạng Best Sellers tự động theo số lượng mua nhiều nhất trong 1 ngày bán hàng (từ cao đến thấp)
-$dailyBsResult = getDailyBestSellers($db, $bsConfig['product_ids'] ?? [1, 2, 3, 5, 6], 5);
-$bestSellers = $dailyBsResult['products'];
-$bsSalesDate = $dailyBsResult['sales_date'];
-$bsSalesIsToday = !empty($dailyBsResult['is_today']);
+$monthlyBsResult = getMonthlyBestSellers($db, 5);
+$bestSellers = $monthlyBsResult['products'];
+
+$flashSaleContent = $db->query("SELECT content FROM website_content WHERE collection_name = 'flash_sale' LIMIT 1")->fetchColumn();
+$flashSaleConfig = $flashSaleContent ? json_decode($flashSaleContent, true) : [
+    'title' => 'Flash Sale - Món ngon giá tốt',
+    'subtitle' => 'Ưu đãi hấp dẫn cho các món ăn đang giảm giá',
+    'badge' => 'FLASH SALE'
+];
+if (!is_array($flashSaleConfig)) {
+    $flashSaleConfig = [];
+}
+$flashSaleConfig = array_merge([
+    'title' => 'Flash Sale - Món ngon giá tốt',
+    'subtitle' => 'Ưu đãi hấp dẫn cho các món ăn đang giảm giá',
+    'badge' => 'FLASH SALE'
+], $flashSaleConfig);
+$flashSaleHasSelection = is_array($flashSaleConfig) && array_key_exists('product_ids', $flashSaleConfig);
+$flashSaleIds = $flashSaleHasSelection && is_array($flashSaleConfig['product_ids'])
+    ? array_slice(array_values(array_unique(array_filter(array_map('intval', $flashSaleConfig['product_ids']), fn($id) => $id > 0))), 0, 5)
+    : [];
+$flashSaleProducts = [];
+if (!$flashSaleHasSelection || !empty($flashSaleIds)) {
+    $saleFilter = (!$flashSaleHasSelection)
+        ? ''
+        : ' AND p.id IN (' . implode(',', $flashSaleIds) . ')';
+    $flashSaleProducts = $db->query("
+        SELECT p.*, r.name AS restaurant_name, c.name AS category_name
+        FROM products p
+        LEFT JOIN restaurants r ON p.restaurant_id = r.id
+        LEFT JOIN categories c ON p.category_id = c.id
+        WHERE p.is_available = 1
+          AND p.discount_price > 0
+          AND p.discount_price < p.base_price
+          $saleFilter
+        ORDER BY " . ($flashSaleHasSelection ? "FIELD(p.id, " . implode(',', $flashSaleIds) . "), " : '') . "p.id DESC
+        LIMIT 5
+    ")->fetchAll();
+}
 
 // 3. Lấy danh sách 24 món ăn trong Menu (Khoảng 20-25 món, đúng tên & đúng hình ảnh chuẩn vị)
 $menuCats = ['Burger & Gà Rán', 'Cơm & Món Việt', 'Pizza & Mỳ Ý', 'Sushi & Món Nhật', 'Trà Sữa & Đồ Uống', 'Cà Phê & Trà', 'Salad & Healthy', 'Ăn Vặt & Bánh'];
@@ -220,12 +251,10 @@ require_once ROOT_PATH . '/includes/header.php';
               <?= escapeHtml($bsConfig['badge']) ?>
             </span>
           <?php endif; ?>
-          <?php if (!empty($bsSalesDate)): ?>
-            <span class="bs-board-pill is-rank-date" style="display:inline-flex; align-items:center; gap:5px;">
-              <?= ffIcon('trending', 14) ?>
-              <span><?= $bsSalesIsToday ? 'Top bán chạy hôm nay' : 'Top bán chạy ngày ' . date('d/m/Y', strtotime($bsSalesDate)) ?></span>
-            </span>
-          <?php endif; ?>
+          <span class="bs-board-pill is-rank-date" style="display:inline-flex; align-items:center; gap:5px;">
+            <?= ffIcon('trending', 14) ?>
+            <span>Top bán chạy 30 ngày gần nhất</span>
+          </span>
         </div>
         <p class="bs-board-subtitle" id="bs-display-subtitle">
           <?= escapeHtml($bsConfig['subtitle']) ?>
@@ -259,10 +288,46 @@ require_once ROOT_PATH . '/includes/header.php';
     </div>
 
     <div class="grid flash-deals-products" id="best-sellers-container">
-      <?php foreach ($bestSellers as $p): ?>
-        <?= renderProductCard($p) ?>
-      <?php endforeach; ?>
+      <?php if (!empty($bestSellers)): ?>
+        <?php foreach ($bestSellers as $p): ?>
+          <?= renderProductCard($p) ?>
+        <?php endforeach; ?>
+      <?php else: ?>
+        <p style="grid-column:1/-1;color:#fff;text-align:center;padding:1.5rem;">Chưa có dữ liệu đơn hàng trong 30 ngày gần đây.</p>
+      <?php endif; ?>
     </div>
+  </section>
+
+  <section class="bestseller-orange-board flash-sale-section" id="flash-sale">
+    <div class="bs-board-header">
+      <div class="bs-board-heading">
+        <div class="bs-board-title-row">
+          <h2 class="bs-board-title"><?= escapeHtml($flashSaleConfig['title'] ?? 'Flash Sale - Món ngon giá tốt') ?></h2>
+          <?php if (!empty($flashSaleConfig['badge'])): ?>
+            <span class="bs-board-pill"><?= escapeHtml($flashSaleConfig['badge']) ?></span>
+          <?php endif; ?>
+          <span class="bs-board-pill is-rank-date" style="display:inline-flex;align-items:center;gap:5px;">
+            <?= ffIcon('flame', 14) ?><span>Tối đa 5 món giảm giá</span>
+          </span>
+        </div>
+        <p class="bs-board-subtitle"><?= escapeHtml($flashSaleConfig['subtitle'] ?? 'Ưu đãi hấp dẫn cho các món ăn đang giảm giá') ?></p>
+      </div>
+      <div class="bs-board-controls">
+        <a href="<?= getUrl('foods.php') ?>" class="bs-cta-btn">
+          <span>Xem thực đơn</span>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+        </a>
+      </div>
+    </div>
+    <?php if (!empty($flashSaleProducts)): ?>
+      <div class="grid flash-deals-products">
+        <?php foreach ($flashSaleProducts as $p): ?>
+          <?= renderProductCard($p) ?>
+        <?php endforeach; ?>
+      </div>
+    <?php else: ?>
+      <p style="color:#fff;text-align:center;padding:1.5rem;">Hiện chưa có món ăn giảm giá trong Flash Sale.</p>
+    <?php endif; ?>
   </section>
 
   <!-- 4. THỰC ĐƠN MÓN ĂN TRONG MENU (24 MÓN ĐÚNG TÊN & ĐÚNG HÌNH ẢNH) -->
@@ -326,7 +391,7 @@ require_once ROOT_PATH . '/includes/header.php';
     </div>
 
     <div style="text-align:center; margin-top:2.75rem;">
-      <a href="<?= getUrl('foods.php') ?>" class="btn btn-primary" style="padding:0.85rem 2.25rem; font-size:1rem; font-weight:800; border-radius:9999px; box-shadow:0 8px 25px rgba(242,138,36,0.35); text-decoration:none; display:inline-flex; align-items:center; gap:8px;">
+      <a href="<?= getUrl('foods.php') ?>" class="btn btn-primary menu-view-all-btn" style="padding:0.85rem 2.25rem; font-size:1rem; font-weight:800; border-radius:9999px; box-shadow:0 8px 25px rgba(242,138,36,0.35); text-decoration:none; display:inline-flex; align-items:center; gap:8px;">
         <?= ffIcon('utensils', 18) ?>
         <span>Xem toàn bộ thực đơn FASTFOOD (260+ món)</span>
         <span>➔</span>

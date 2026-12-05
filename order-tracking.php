@@ -90,6 +90,15 @@ if (!$order) {
     die("Không tìm thấy đơn hàng $orderCode.");
 }
 
+$canViewShipper = $isManager
+    || ($currentUser && !empty($order['customer_id']) && (int)$currentUser['id'] === (int)$order['customer_id']);
+$shipperInfo = ['full_name' => '', 'phone' => ''];
+if ($canViewShipper && !empty($order['shipper_id'])) {
+    $shipperStmt = $db->prepare("SELECT full_name, phone FROM users WHERE id = ? AND role_id = 4 LIMIT 1");
+    $shipperStmt->execute([(int)$order['shipper_id']]);
+    $shipperInfo = $shipperStmt->fetch(PDO::FETCH_ASSOC) ?: $shipperInfo;
+}
+
 // Lấy danh sách món trong đơn
 $itemStmt = $db->prepare("SELECT * FROM order_items WHERE order_id = ?");
 $itemStmt->execute([$order['id']]);
@@ -102,6 +111,18 @@ try {
     $revStmt->execute([(int)$order['id']]);
     $existingReview = $revStmt->fetch() ?: null;
 } catch (Exception $e) {}
+$existingShipperReview = null;
+$canSubmitReview = $currentUser && (int)$currentUser['id'] === (int)$order['customer_id'];
+if (!empty($order['shipper_id']) && $canSubmitReview) {
+    try {
+        $shipperReviewStmt = $db->prepare(
+            'SELECT id, rating, comment FROM shipper_reviews WHERE order_id = ? AND user_id = ? LIMIT 1'
+        );
+        $shipperReviewStmt->execute([(int)$order['id'], (int)$currentUser['id']]);
+        $existingShipperReview = $shipperReviewStmt->fetch() ?: null;
+    } catch (Exception $e) {}
+}
+$hasCompleteReview = !$canSubmitReview || ($existingReview && (empty($order['shipper_id']) || $existingShipperReview));
 
 $pageTitle = "Theo dõi đơn hàng #$orderCode - FASTFOOD";
 $activeNav = 'orders';
@@ -853,9 +874,11 @@ require_once ROOT_PATH . '/includes/header.php';
               <span>Đặt lại đơn</span>
             </button>
           </form>
-          <button type="button" id="btn-open-review-modal" class="btn btn-primary btn-sm" style="white-space:nowrap; display:inline-flex; align-items:center; gap:6px;">
-            <?= ffIcon('star', 15) ?> <span><?= $existingReview ? 'Xem / Sửa đánh giá (' . (int)$existingReview['rating'] . '★)' : 'Đánh giá đơn hàng' ?></span>
-          </button>
+          <?php if ($canSubmitReview): ?>
+            <button type="button" id="btn-open-review-modal" class="btn btn-primary btn-sm" style="white-space:nowrap; display:inline-flex; align-items:center; gap:6px;">
+              <?= ffIcon('star', 15) ?> <span><?= $existingReview ? 'Xem / Sửa đánh giá (' . (int)$existingReview['rating'] . '★)' : 'Đánh giá đơn hàng' ?></span>
+            </button>
+          <?php endif; ?>
         </div>
       </div>
     <?php endif; ?>
@@ -882,6 +905,19 @@ require_once ROOT_PATH . '/includes/header.php';
             <span class="ot-field-val" id="ot-disp-address"><?= escapeHtml($order['delivery_address']) ?></span>
           </div>
         </div>
+
+        <?php if ($canViewShipper): ?>
+          <div class="ot-field-item">
+            <div class="ot-field-icon" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="17" r="3"/><circle cx="18" cy="17" r="3"/><path d="M9 17h6l-3-7h4l2 4M6 14l2-4h5"/></svg>
+            </div>
+            <div>
+              <span class="ot-field-label">Tài xế giao hàng</span>
+              <span class="ot-field-val" id="ot-disp-shipper-name"><?= escapeHtml($shipperInfo['full_name'] ?: 'Chưa được phân công') ?></span>
+              <a class="ot-field-val" id="ot-disp-shipper-phone" href="<?= !empty($shipperInfo['phone']) ? 'tel:' . escapeHtml($shipperInfo['phone']) : '#' ?>" <?= empty($shipperInfo['phone']) ? 'hidden' : '' ?>><?= escapeHtml($shipperInfo['phone'] ?? '') ?></a>
+            </div>
+          </div>
+        <?php endif; ?>
 
         <?php if (!empty($order['note_for_restaurant'])): ?>
           <div class="ot-field-item">
@@ -1095,9 +1131,26 @@ require_once ROOT_PATH . '/includes/header.php';
         <input type="hidden" id="review-rating-input" value="<?= $initRating ?>">
       </div>
 
+      <?php if (!empty($order['shipper_id']) && $currentUser && (int)$currentUser['id'] === (int)$order['customer_id']): ?>
+        <div style="padding:1rem; margin-bottom:1.1rem; border:1px solid #e2e8f0; border-radius:14px; background:#f8fafc;">
+          <div style="font-weight:800; color:#0f172a; margin-bottom:0.2rem;">Đánh giá tài xế: <?= escapeHtml($shipperInfo['full_name'] ?: 'Tài xế') ?></div>
+          <div style="font-size:0.82rem; color:#64748b; margin-bottom:0.55rem;">Đánh giá này chỉ dành cho tài xế giao đơn.</div>
+          <div id="shipper-review-stars-picker" aria-label="Chọn số sao cho tài xế" style="display:inline-flex; gap:0.4rem; font-size:1.8rem; cursor:pointer; user-select:none;">
+            <?php $initShipperRating = $existingShipperReview ? (int)$existingShipperReview['rating'] : 5; ?>
+            <?php for ($s = 1; $s <= 5; $s++): ?>
+              <span class="shipper-review-star-item" data-star="<?= $s ?>" style="color:<?= $s <= $initShipperRating ? '#f59e0b' : '#cbd5e1' ?>; transition:transform .15s;">★</span>
+            <?php endfor; ?>
+          </div>
+          <div id="shipper-review-rating-label" style="font-size:0.82rem; font-weight:700; color:#ea580c; margin-top:0.15rem;">Tuyệt vời (5/5 sao)</div>
+          <input type="hidden" id="shipper-review-rating-input" value="<?= $initShipperRating ?>">
+          <label for="shipper-review-comment-input" class="ot-form-label" style="margin-top:0.75rem;">Nhận xét về tài xế (không bắt buộc):</label>
+          <textarea id="shipper-review-comment-input" rows="2" placeholder="Thái độ phục vụ, thời gian giao hàng..." class="ot-form-input"><?= escapeHtml($existingShipperReview['comment'] ?? '') ?></textarea>
+        </div>
+      <?php endif; ?>
+
       <div style="margin-bottom:1.1rem;">
         <label for="review-comment-input" class="ot-form-label">Nhận xét của bạn:</label>
-        <textarea id="review-comment-input" rows="3" placeholder="Món ăn nóng hổi, giao hàng nhanh chóng..." class="ot-form-input"></textarea>
+        <textarea id="review-comment-input" rows="3" placeholder="Món ăn nóng hổi, giao hàng nhanh chóng..." class="ot-form-input"><?= escapeHtml($existingReview['comment'] ?? '') ?></textarea>
       </div>
 
       <div style="display:flex; gap:0.65rem; justify-content:flex-end;">
@@ -1195,7 +1248,18 @@ require_once ROOT_PATH . '/includes/header.php';
     let currentStepVal = <?= (int)$currentStep ?>;
     let trackingTimerId = null;
 
-    function applyTrackingUpdate(newStatus, newPaymentStatus) {
+    function applyTrackingUpdate(newStatus, newPaymentStatus, shipperName, shipperPhone) {
+      const shipperNameEl = document.getElementById('ot-disp-shipper-name');
+      const shipperPhoneEl = document.getElementById('ot-disp-shipper-phone');
+      if (shipperNameEl && typeof shipperName === 'string') {
+        shipperNameEl.textContent = shipperName.trim() || 'Chưa được phân công';
+      }
+      if (shipperPhoneEl && typeof shipperPhone === 'string') {
+        const normalizedPhone = shipperPhone.trim();
+        shipperPhoneEl.textContent = normalizedPhone;
+        shipperPhoneEl.href = normalizedPhone ? `tel:${normalizedPhone.replace(/[^\d+]/g, '')}` : '#';
+        shipperPhoneEl.hidden = !normalizedPhone;
+      }
       if (newPaymentStatus === 'completed' || newPaymentStatus === 'paid') {
         const payEl = document.getElementById('tracking-payment-status');
         if (payEl) {
@@ -1277,7 +1341,7 @@ require_once ROOT_PATH . '/includes/header.php';
           const d = e.data.data || e.data;
           const code = String(d.id || d.orderCode || d.orderNo || '').replace(/^#/, '');
           if (code === window.TRACKED_ORDER_CODE) {
-            applyTrackingUpdate(d.status || d.order_status, d.paymentStatus || d.payment_status);
+            applyTrackingUpdate(d.status || d.order_status, d.paymentStatus || d.payment_status, d.shipperName, d.shipperPhone);
           }
         } else if (e.data.type === 'payment:updated') {
           const d = e.data.data || e.data;
@@ -1296,7 +1360,7 @@ require_once ROOT_PATH . '/includes/header.php';
       if (!d) return;
       const code = String(d.id || d.orderCode || d.orderNo || '').replace(/^#/, '');
       if (code === window.TRACKED_ORDER_CODE) {
-        applyTrackingUpdate(d.status || d.order_status, d.paymentStatus || d.payment_status);
+        applyTrackingUpdate(d.status || d.order_status, d.paymentStatus || d.payment_status, d.shipperName, d.shipperPhone);
       }
     });
 
@@ -1306,11 +1370,14 @@ require_once ROOT_PATH . '/includes/header.php';
         const pollUrl = (typeof window.getApiUrl === 'function')
           ? window.getApiUrl('api/realtime.php')
           : ((window.BASE_URL || '').replace(/\/+$/, '') + '/api/realtime.php');
-        const res = await fetch(`${pollUrl}?action=poll&orderCode=${encodeURIComponent(window.TRACKED_ORDER_CODE)}`);
+        const res = await fetch(`${pollUrl}?action=poll&orderCode=${encodeURIComponent(window.TRACKED_ORDER_CODE)}`, {
+          credentials: 'same-origin',
+          headers: { 'Accept': 'application/json' }
+        });
         const json = await res.json();
         if (json.success && json.data && json.data.trackedOrder) {
           const ord = json.data.trackedOrder;
-          applyTrackingUpdate(ord.order_status, ord.payment_status);
+          applyTrackingUpdate(ord.order_status, ord.payment_status, ord.shipper_name, ord.shipper_phone);
         }
       } catch (e) {}
     }
@@ -1320,7 +1387,7 @@ require_once ROOT_PATH . '/includes/header.php';
     }
 
     // Pop-up Đánh Giá Đơn Hàng
-    window.__orderReviewed = <?= $existingReview ? 'true' : 'false' ?>;
+    window.__orderReviewed = <?= $hasCompleteReview ? 'true' : 'false' ?>;
     window.__reviewModalOpenedOnce = false;
     const reviewModal = document.getElementById('order-review-modal');
     const starLabels = { 1: 'Rất tệ (1/5 sao)', 2: 'Không hài lòng (2/5 sao)', 3: 'Bình thường (3/5 sao)', 4: 'Hài lòng (4/5 sao)', 5: 'Tuyệt vời (5/5 sao)' };
@@ -1331,25 +1398,31 @@ require_once ROOT_PATH . '/includes/header.php';
     function closeReviewModal() {
       if (reviewModal) reviewModal.classList.remove('is-open');
     }
-    function setStars(val) {
+    function setStars(pickerId, inputId, labelId, val) {
       const n = Math.max(1, Math.min(5, Number(val) || 5));
-      document.getElementById('review-rating-input').value = String(n);
-      document.getElementById('review-rating-label').textContent = starLabels[n] || '';
-      document.querySelectorAll('.review-star-item').forEach(el => {
+      document.getElementById(inputId).value = String(n);
+      document.getElementById(labelId).textContent = starLabels[n] || '';
+      document.querySelectorAll(`#${pickerId} [data-star]`).forEach(el => {
         const s = Number(el.dataset.star);
         el.style.color = s <= n ? '#f59e0b' : '#cbd5e1';
       });
     }
 
-    document.querySelectorAll('.review-star-item').forEach(el => {
-      el.addEventListener('click', () => setStars(el.dataset.star));
+    document.querySelectorAll('#review-stars-picker [data-star]').forEach(el => {
+      el.addEventListener('click', () => setStars('review-stars-picker', 'review-rating-input', 'review-rating-label', el.dataset.star));
+    });
+    document.querySelectorAll('#shipper-review-stars-picker [data-star]').forEach(el => {
+      el.addEventListener('click', () => setStars('shipper-review-stars-picker', 'shipper-review-rating-input', 'shipper-review-rating-label', el.dataset.star));
     });
     document.getElementById('btn-open-review-modal')?.addEventListener('click', openReviewModal);
     document.getElementById('btn-close-review-modal')?.addEventListener('click', closeReviewModal);
     document.getElementById('btn-skip-review-modal')?.addEventListener('click', closeReviewModal);
     reviewModal?.addEventListener('click', (e) => { if (e.target === reviewModal) closeReviewModal(); });
 
-    setStars(document.getElementById('review-rating-input')?.value || 5);
+    setStars('review-stars-picker', 'review-rating-input', 'review-rating-label', document.getElementById('review-rating-input')?.value || 5);
+    if (document.getElementById('shipper-review-rating-input')) {
+      setStars('shipper-review-stars-picker', 'shipper-review-rating-input', 'shipper-review-rating-label', document.getElementById('shipper-review-rating-input').value);
+    }
     if (currentStepVal >= 4 && !window.__orderReviewed) {
       window.__reviewModalOpenedOnce = true;
       setTimeout(openReviewModal, 400);
@@ -1360,6 +1433,9 @@ require_once ROOT_PATH . '/includes/header.php';
       const btn = document.getElementById('btn-submit-review');
       const rating = Number(document.getElementById('review-rating-input').value || 5);
       const comment = document.getElementById('review-comment-input').value.trim();
+      const shipperRatingInput = document.getElementById('shipper-review-rating-input');
+      const shipperRating = shipperRatingInput ? Number(shipperRatingInput.value || 5) : null;
+      const shipperComment = document.getElementById('shipper-review-comment-input')?.value.trim() || '';
       btn.disabled = true;
       btn.textContent = 'Đang gửi...';
       try {
@@ -1373,7 +1449,9 @@ require_once ROOT_PATH . '/includes/header.php';
             action: 'submit_review',
             orderCode: window.TRACKED_ORDER_CODE,
             rating,
-            comment
+            comment,
+            shipperRating,
+            shipperComment
           })
         });
         const json = await res.json();

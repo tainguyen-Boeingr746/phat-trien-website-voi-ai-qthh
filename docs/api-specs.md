@@ -45,6 +45,12 @@ Tất cả các API đều trả về cấu trúc chuẩn:
 - `POST /api/v1/payment/vietqr/webhook` - Webhook VietQR qua REST API v1.
 - `GET /api/v1/auth/me` - Lấy thông tin tài khoản hiện tại; yêu cầu `Authorization: Bearer <token>`.
 
+### Cổng tài xế trên website PHP
+- Đăng nhập bằng tài khoản có `role_id = 4` sẽ chuyển tới `/shipper/index.php`.
+- `GET /shipper/api.php?action=orders` - Lấy các đơn được phân công cho tài xế đang đăng nhập; tài khoản phải còn hoạt động.
+- `POST /shipper/api.php?action=update_status` - Gửi JSON `{ "csrfToken": "...", "orderCode": "...", "status": "delivering|completed" }`; chỉ cho phép bắt đầu giao từ `confirmed`/`preparing` và hoàn tất từ `delivering`.
+- `POST /admin/api.php` với `{ "action": "assign_shipper", "orderCode": "...", "shipperId": 4 }` - Admin/nhân viên phân công hoặc bỏ phân công tài xế; chỉ nhận tài khoản tài xế đang hoạt động.
+
 Socket.IO bridge phía client dùng BroadcastChannel + HTTP Polling. Các sự kiện cập nhật được phát đến tài khoản liên quan, không phát thông tin đơn hàng cho khách không liên quan.
 
 Trước khi chạy phiên bản mới, cập nhật cơ sở dữ liệu bằng `php database/setup_db.php` (hoặc `database/import_db.bat` trên Windows). Mỗi lượt thanh toán QR có hiệu lực 15 phút; sau khi hết hạn, khách có thể đổi sang COD.

@@ -22,12 +22,28 @@ class AuthMiddleware {
             }
         }
 
-        // Hỗ trợ phiên đăng nhập PHP Session (Tab Admin hoặc Khách Hàng)
+        // Chọn phiên theo tab gọi API; các cookie cùng được gửi trên cùng origin.
         if (session_status() === PHP_SESSION_NONE) {
-            if (!empty($_COOKIE['FF_SESS_ADMIN'])) {
+            $requestUri = $_SERVER['REQUEST_URI'] ?? '';
+            $referer = $_SERVER['HTTP_REFERER'] ?? '';
+            $requestedRole = $_SERVER['HTTP_X_REQUESTED_ROLE'] ?? '';
+            $isShipperContext = strcasecmp($requestedRole, 'shipper') === 0
+                || strpos($requestUri, '/shipper') !== false
+                || strpos($referer, '/shipper') !== false;
+            $isAdminContext = strcasecmp($requestedRole, 'admin') === 0
+                || strpos($requestUri, '/admin') !== false
+                || strpos($referer, '/admin') !== false;
+
+            if ($isAdminContext) {
                 session_name('FF_SESS_ADMIN');
+            } elseif ($isShipperContext) {
+                session_name('FF_SESS_SHIPPER');
             } elseif (!empty($_COOKIE['FASTFOOD_SESSID'])) {
                 session_name('FASTFOOD_SESSID');
+            } elseif (!empty($_COOKIE['FF_SESS_ADMIN'])) {
+                session_name('FF_SESS_ADMIN');
+            } elseif (!empty($_COOKIE['FF_SESS_SHIPPER'])) {
+                session_name('FF_SESS_SHIPPER');
             } else {
                 foreach ($_COOKIE as $k => $v) {
                     if (str_starts_with($k, 'FF_SESS_')) {
@@ -48,6 +64,15 @@ class AuthMiddleware {
                 'role'     => $au['role'] ?? 'admin',
                 'fullName' => $au['full_name'] ?? 'Quản trị viên',
                 'email'    => $au['email'] ?? ''
+            ];
+        } elseif (!empty($_SESSION['shipper_user']['id'])) {
+            $su = $_SESSION['shipper_user'];
+            $sessionUser = [
+                'id'       => (int)$su['id'],
+                'roleId'   => (int)($su['role_id'] ?? Roles::SHIPPER),
+                'role'     => $su['role'] ?? 'shipper',
+                'fullName' => $su['full_name'] ?? 'Tài xế',
+                'email'    => $su['email'] ?? ''
             ];
         } elseif (!empty($_SESSION['customer_user']['id'])) {
             $cu = $_SESSION['customer_user'];
