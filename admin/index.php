@@ -6481,7 +6481,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
       color: #0f172a;
     }
 
-    .bulk-discount-info span {
+    .bulk-discount-info > div > span {
       display: block;
       font-size: 12px;
       color: #64748b;
@@ -10616,9 +10616,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
               </h2>
               <p class="bs-header-desc">Danh sách Best Seller được xếp tự động theo số lượng món đã bán trong 30 ngày gần nhất. Bạn có thể chỉnh nội dung hiển thị và ưu đãi cho Top 5.</p>
             </div>
-            <button type="button" class="primary-button" id="btn-save-bestseller" style="background:#ea580c; border-color:#ea580c; padding:10px 22px; font-size:14px; font-weight:700; border-radius:10px; display:inline-flex; align-items:center; gap:7px; box-shadow:0 6px 16px rgba(234,88,12,.22);">
-              <?= ffIcon('save', 16) ?><span>Lưu Cài Đặt Best Seller</span>
-            </button>
+            <span id="bs-autosave-status" role="status" aria-live="polite" style="font-size:12px;color:#64748b;font-weight:600;"></span>
           </div>
 
           <div class="bs-top-grid">
@@ -10802,9 +10800,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
               <h2 class="bs-header-title"><span class="bs-header-icon"><?= ffIcon('bolt', 20) ?></span><span>Quản Lý Flash Sale</span></h2>
               <p class="bs-header-desc">Chọn tối đa 5 món và đặt giảm giá; mục Flash Sale trên Trang Chủ sẽ hiển thị theo giao diện Best Seller.</p>
             </div>
-            <button type="button" class="primary-button" id="btn-save-flash-sale" style="background:#dc2626;border-color:#dc2626;padding:10px 22px;font-size:14px;font-weight:700;border-radius:10px;display:inline-flex;align-items:center;gap:7px;">
-              <?= ffIcon('save', 16) ?><span>Lưu Cài Đặt Flash Sale</span>
-            </button>
+            <span id="flash-autosave-status" role="status" aria-live="polite" style="font-size:12px;color:#64748b;font-weight:600;"></span>
           </div>
 
           <div class="bs-top-grid" style="grid-template-columns:1fr 1fr;">
@@ -15120,6 +15116,32 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         if (prevTimer) prevTimer.style.display = isEnabled ? 'inline-flex' : 'none';
       }
 
+      function createConfigAutosave(saveConfig, statusId) {
+        const status = document.getElementById(statusId);
+        let timer = null;
+        let saveQueue = Promise.resolve();
+        let revision = 0;
+
+        return () => {
+          const currentRevision = ++revision;
+          window.clearTimeout(timer);
+          if (status) status.textContent = 'Đang chờ lưu...';
+          timer = window.setTimeout(() => {
+            if (status) status.textContent = 'Đang lưu...';
+            saveQueue = saveQueue
+              .catch(() => {})
+              .then(saveConfig)
+              .then(() => {
+                if (status && currentRevision === revision) status.textContent = 'Đã tự lưu';
+              })
+              .catch((error) => {
+                if (status && currentRevision === revision) status.textContent = 'Lưu thất bại';
+                showToast('Không thể tự lưu: ' + (error.message || 'Lỗi không xác định.'), true);
+              });
+          }, 500);
+        };
+      }
+
       function renderPreviewProducts() {
         const checkedBoxes = Array.from(document.querySelectorAll('.bs-prod-checkbox:checked'));
         if (prevCount) prevCount.textContent = checkedBoxes.length;
@@ -15171,24 +15193,33 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
       // Bind input to live preview
       bsTitleInput?.addEventListener('input', () => {
         if (prevTitle) prevTitle.textContent = bsTitleInput.value.trim() || 'Món Ăn Bán Chạy Nhất';
+        scheduleBestsellerAutosave();
       });
       bsSubtitleInput?.addEventListener('input', () => {
         if (prevSubtitle) prevSubtitle.textContent = bsSubtitleInput.value.trim() || '';
+        scheduleBestsellerAutosave();
       });
       bsBadgeInput?.addEventListener('input', () => {
-        if (!prevBadge) return;
         const val = bsBadgeInput.value.trim();
-        prevBadge.textContent = val;
-        prevBadge.style.display = val ? 'inline-flex' : 'none';
+        if (prevBadge) {
+          prevBadge.textContent = val;
+          prevBadge.style.display = val ? 'inline-flex' : 'none';
+        }
+        scheduleBestsellerAutosave();
       });
-      bsTimerEnabled?.addEventListener('change', syncTimerVisibility);
+      bsTimerEnabled?.addEventListener('change', () => {
+        syncTimerVisibility();
+        scheduleBestsellerAutosave();
+      });
       bsEndDatePart?.addEventListener('change', () => {
         document.querySelectorAll('.bs-preset-btn').forEach(b => b.classList.remove('is-active'));
         syncHiddenEndTimeFromParts();
+        scheduleBestsellerAutosave();
       });
       bsEndTimePart?.addEventListener('change', () => {
         document.querySelectorAll('.bs-preset-btn').forEach(b => b.classList.remove('is-active'));
         syncHiddenEndTimeFromParts();
+        scheduleBestsellerAutosave();
       });
 
       // Preset buttons (+6h, +12h, etc.)
@@ -15207,6 +15238,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           document.querySelectorAll('.bs-preset-btn').forEach(b => b.classList.remove('is-active'));
           btn.classList.add('is-active');
           updatePreviewCountdown();
+          scheduleBestsellerAutosave();
           showToast(`Đã chỉnh thời gian kết thúc: +${hours} tiếng`, false);
         });
       });
@@ -15391,8 +15423,10 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           if (checkbox.checked && document.querySelectorAll('.fs-prod-checkbox:checked').length > 5) {
             checkbox.checked = false;
             showToast('Flash Sale chỉ hiển thị tối đa 5 món.', true);
+            return;
           }
           checkbox.closest('.fs-prod-card')?.classList.toggle('is-selected', checkbox.checked);
+          scheduleFlashSaleAutosave();
         });
       });
       document.getElementById('flash-search-product')?.addEventListener('input', (event) => {
@@ -15409,102 +15443,67 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         clearBtnId: 'flash-bulk-clear-btn'
       });
 
-      // Save Best Seller configuration
-      document.getElementById('btn-save-bestseller')?.addEventListener('click', async () => {
-        const saveBtn = document.getElementById('btn-save-bestseller');
-        const title = bsTitleInput?.value.trim() || 'Món Ăn Bán Chạy Nhất (Best Sellers)';
-        const subtitle = bsSubtitleInput?.value.trim() || '';
-        const badge = bsBadgeInput?.value.trim() || '';
-        const timerEnabled = bsTimerEnabled?.checked ? 1 : 0;
+      async function saveBestsellerConfig() {
         const rawEnd = bsEndTimeInput?.value || '';
-        const endTime = rawEnd ? rawEnd.replace('T', ' ') + ':00' : '';
-
-        saveBtn.disabled = true;
-        saveBtn.innerHTML = `${ffIcon('clock', 15)}<span>Đang lưu...</span>`;
-
-        try {
-          const payload = {
+        const res = await fetch('/api/v1/realtime/content/bestseller', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + (sessionStorage.getItem('fastfood_auth_token') || serverToken)
+          },
+          body: JSON.stringify({
             records: {
-              title,
-              subtitle,
-              badge,
-              timer_enabled: timerEnabled,
-              end_time: endTime,
+              title: bsTitleInput?.value.trim() || 'Món Ăn Bán Chạy Nhất (Best Sellers)',
+              subtitle: bsSubtitleInput?.value.trim() || '',
+              badge: bsBadgeInput?.value.trim() || '',
+              timer_enabled: bsTimerEnabled?.checked ? 1 : 0,
+              end_time: rawEnd ? rawEnd.replace('T', ' ') + ':00' : '',
               product_ids: monthlyTopProductIds
             }
-          };
-
-          const res = await fetch('/api/v1/realtime/content/bestseller', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': 'Bearer ' + (sessionStorage.getItem('fastfood_auth_token') || serverToken)
-            },
-            body: JSON.stringify(payload)
-          });
-
-          const result = await res.json();
-          if (!res.ok || !result.success) {
-            throw new Error(result.message || 'Không thể lưu cấu hình.');
-          }
-
-          showToast('Đã lưu cài đặt Best Seller tháng thành công!');
-
-          // Phát sự kiện realtime đồng bộ sang trang chủ các tab khác
-          try {
-            const channel = new BroadcastChannel('fastfood_realtime');
-            channel.postMessage({ type: 'content:updated', collection: 'bestseller' });
-          } catch(e) {}
-        } catch (err) {
-          showToast('Lỗi: ' + err.message, true);
-        } finally {
-          saveBtn.disabled = false;
-          saveBtn.innerHTML = `${ffIcon('save', 16)}<span>Lưu Cài Đặt Best Seller</span>`;
+          })
+        });
+        const result = await res.json();
+        if (!res.ok || !result.success) {
+          throw new Error(result.message || 'Không thể tự lưu cấu hình Best Seller.');
         }
-      });
+        try {
+          new BroadcastChannel('fastfood_realtime').postMessage({ type: 'content:updated', collection: 'bestseller' });
+        } catch (error) {}
+      }
 
-      document.getElementById('btn-save-flash-sale')?.addEventListener('click', async () => {
-        const saveBtn = document.getElementById('btn-save-flash-sale');
+      async function saveFlashSaleConfig() {
         const productIds = Array.from(document.querySelectorAll('.fs-prod-checkbox:checked'))
           .map((checkbox) => Number(checkbox.value))
           .filter((id) => id > 0);
-        if (productIds.length > 5) {
-          showToast('Flash Sale chỉ được chọn tối đa 5 món.', true);
-          return;
+        const res = await fetch('/api/v1/realtime/content/flash_sale', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + (sessionStorage.getItem('fastfood_auth_token') || serverToken)
+          },
+          body: JSON.stringify({
+            records: {
+              title: document.getElementById('flash-cfg-title')?.value.trim() || 'Flash Sale - Món ngon giá tốt',
+              subtitle: document.getElementById('flash-cfg-subtitle')?.value.trim() || '',
+              badge: document.getElementById('flash-cfg-badge')?.value.trim() || '',
+              product_ids: productIds
+            }
+          })
+        });
+        const result = await res.json();
+        if (!res.ok || !result.success) {
+          throw new Error(result.message || 'Không thể tự lưu cấu hình Flash Sale.');
         }
-        const originalHtml = saveBtn.innerHTML;
-        saveBtn.disabled = true;
-        saveBtn.innerHTML = `${ffIcon('clock', 15)}<span>Đang lưu...</span>`;
         try {
-          const res = await fetch('/api/v1/realtime/content/flash_sale', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': 'Bearer ' + (sessionStorage.getItem('fastfood_auth_token') || serverToken)
-            },
-            body: JSON.stringify({
-              records: {
-                title: document.getElementById('flash-cfg-title')?.value.trim() || 'Flash Sale - Món ngon giá tốt',
-                subtitle: document.getElementById('flash-cfg-subtitle')?.value.trim() || '',
-                badge: document.getElementById('flash-cfg-badge')?.value.trim() || '',
-                product_ids: productIds
-              }
-            })
-          });
-          const result = await res.json();
-          if (!res.ok || !result.success) {
-            throw new Error(result.message || 'Không thể lưu cấu hình Flash Sale.');
-          }
-          showToast('Đã lưu cài đặt Flash Sale thành công!');
-          try {
-            new BroadcastChannel('fastfood_realtime').postMessage({ type: 'content:updated', collection: 'flash_sale' });
-          } catch (error) {}
-        } catch (error) {
-          showToast('Lỗi: ' + error.message, true);
-        } finally {
-          saveBtn.disabled = false;
-          saveBtn.innerHTML = originalHtml;
-        }
+          new BroadcastChannel('fastfood_realtime').postMessage({ type: 'content:updated', collection: 'flash_sale' });
+        } catch (error) {}
+      }
+
+      const scheduleBestsellerAutosave = createConfigAutosave(saveBestsellerConfig, 'bs-autosave-status');
+      const scheduleFlashSaleAutosave = createConfigAutosave(saveFlashSaleConfig, 'flash-autosave-status');
+
+      ['flash-cfg-title', 'flash-cfg-subtitle', 'flash-cfg-badge'].forEach((id) => {
+        document.getElementById(id)?.addEventListener('input', scheduleFlashSaleAutosave);
       });
 
       // === CÀI ĐẶT THÔNG TIN CHÂN TRANG (FOOTER SETTINGS) LOGIC ===
