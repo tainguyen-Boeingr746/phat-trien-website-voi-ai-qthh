@@ -274,10 +274,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // 1. Lưu vào bảng orders bao gồm delivery_latitude, delivery_longitude, points_used và points_discount
             $delivLat = $shippingInfo['customer_lat'] !== null ? (float)$shippingInfo['customer_lat'] : null;
             $delivLng = $shippingInfo['customer_lng'] !== null ? (float)$shippingInfo['customer_lng'] : null;
+            $deliveryDistanceKm = $shippingInfo['distance_km'] !== null ? (float)$shippingInfo['distance_km'] : null;
             $stmt = $db->prepare("INSERT INTO orders 
-                (order_code, customer_id, restaurant_id, coupon_id, recipient_name, recipient_phone, delivery_address, delivery_latitude, delivery_longitude, note_for_restaurant, 
+                (order_code, customer_id, restaurant_id, coupon_id, recipient_name, recipient_phone, delivery_address, delivery_latitude, delivery_longitude, delivery_distance_km, note_for_restaurant,
                  subtotal, shipping_fee, discount_amount, points_used, points_discount, total_amount, payment_method, payment_status, order_status, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())");
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())");
             $stmt->execute([
                 $orderCode,
                 $userId,
@@ -288,6 +289,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $address,
                 $delivLat,
                 $delivLng,
+                $deliveryDistanceKm,
                 $notes,
                 $subtotal,
                 $shippingFee,

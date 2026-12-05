@@ -391,7 +391,7 @@ require_once ROOT_PATH . '/includes/header.php';
     </div>
 
     <div style="text-align:center; margin-top:2.75rem;">
-      <a href="<?= getUrl('foods.php') ?>" class="btn btn-primary" style="padding:0.85rem 2.25rem; font-size:1rem; font-weight:800; border-radius:9999px; box-shadow:0 8px 25px rgba(242,138,36,0.35); text-decoration:none; display:inline-flex; align-items:center; gap:8px;">
+      <a href="<?= getUrl('foods.php') ?>" class="btn btn-primary menu-view-all-btn" style="padding:0.85rem 2.25rem; font-size:1rem; font-weight:800; border-radius:9999px; box-shadow:0 8px 25px rgba(242,138,36,0.35); text-decoration:none; display:inline-flex; align-items:center; gap:8px;">
         <?= ffIcon('utensils', 18) ?>
         <span>Xem toàn bộ thực đơn FASTFOOD (260+ món)</span>
         <span>➔</span>

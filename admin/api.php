@@ -6,6 +6,7 @@ require_once dirname(__DIR__) . '/config/config.php';
 require_once ROOT_PATH . '/helpers/response.php';
 require_once ROOT_PATH . '/helpers/ad_popups.php';
 require_once ROOT_PATH . '/helpers/notifications.php';
+require_once ROOT_PATH . '/helpers/shipper_earnings.php';
 
 if (!isLoggedIn()) {
     jsonError('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.', 401);
@@ -25,6 +26,40 @@ switch ($action) {
         jsonSuccess('Lấy thống kê toàn thời gian thành công', getLifetimeOrderStats($db));
         break;
 
+    case 'get_shipper_earnings_settings':
+        $earningsSummary = $db->query(
+            "SELECT COUNT(*) AS completed_orders, COALESCE(SUM(shipper_earning), 0) AS total_earnings
+             FROM orders
+             WHERE LOWER(order_status) IN ('completed', 'delivered') AND shipper_earning IS NOT NULL"
+        )->fetch(PDO::FETCH_ASSOC);
+        jsonSuccess('Lấy cấu hình thu nhập tài xế thành công.', [
+            'ratePerKm' => getShipperRatePerKm($db),
+            'completedOrders' => (int)($earningsSummary['completed_orders'] ?? 0),
+            'totalEarnings' => (float)($earningsSummary['total_earnings'] ?? 0),
+        ]);
+        break;
+
+    case 'save_shipper_earnings_settings':
+        if (!isAdmin()) {
+            jsonError('Chỉ quản trị viên mới được thay đổi đơn giá tài xế.', 403);
+        }
+        $ratePerKm = filter_var($body['ratePerKm'] ?? null, FILTER_VALIDATE_INT);
+        if ($ratePerKm === false || $ratePerKm < 1 || $ratePerKm > 100000) {
+            jsonError('Đơn giá cần là số nguyên từ 1 đến 100.000 đồng/km.', 400);
+        }
+        $content = json_encode(['rate_per_km' => $ratePerKm], JSON_UNESCAPED_UNICODE);
+        if ($content === false) {
+            jsonError('Không thể mã hóa cấu hình đơn giá.', 500);
+        }
+        $saveRateStmt = $db->prepare(
+            "INSERT INTO website_content (collection_name, content, updated_at)
+             VALUES ('shipper_earnings', ?, NOW())
+             ON DUPLICATE KEY UPDATE content = VALUES(content), updated_at = NOW()"
+        );
+        $saveRateStmt->execute([$content]);
+        jsonSuccess('Đã lưu đơn giá tài xế.', ['ratePerKm' => $ratePerKm]);
+        break;
+
     case 'get_all_data':
         $categories = $db->query("SELECT id, name, slug, icon_url, display_order, is_active FROM categories ORDER BY display_order ASC, id ASC")->fetchAll();
         $products = $db->query("SELECT p.id, p.product_code, p.name, p.slug, p.description, p.base_price, p.discount_price, p.is_available, p.is_featured, p.prep_time_minutes, p.image_url, p.category_id, p.restaurant_id, p.options, c.name AS category_name, r.name AS restaurant_name 
@@ -41,7 +76,8 @@ switch ($action) {
         unset($prod);
 
         $ordersRaw = $db->query(
-            "SELECT o.order_code, o.order_status, o.shipper_id, o.created_at, o.recipient_name,
+            "SELECT o.order_code, o.order_status, o.shipper_id, o.delivery_distance_km,
+                    o.shipper_rate_per_km, o.shipper_earning, o.created_at, o.recipient_name,
                     o.recipient_phone, o.delivery_address, o.total_amount, o.payment_method,
                     o.payment_status, ro.order_data, ro.status AS realtime_status,
                     r.name AS restaurant_name, shipper.full_name AS shipper_name,
@@ -79,6 +115,9 @@ switch ($action) {
             $data['shipperId'] = $row['shipper_id'] ? (int)$row['shipper_id'] : null;
             $data['shipperName'] = $row['shipper_name'] ?? '';
             $data['shipperPhone'] = $row['shipper_phone'] ?? '';
+            $data['deliveryDistanceKm'] = $row['delivery_distance_km'] !== null ? (float)$row['delivery_distance_km'] : null;
+            $data['shipperRatePerKm'] = $row['shipper_rate_per_km'] !== null ? (int)$row['shipper_rate_per_km'] : null;
+            $data['shipperEarning'] = $row['shipper_earning'] !== null ? (float)$row['shipper_earning'] : null;
             $orders[] = $data;
         }
 
@@ -117,7 +156,7 @@ switch ($action) {
         if (!$order) {
             jsonError('Không tìm thấy đơn hàng.', 404);
         }
-        if (in_array(strtolower((string)$order['order_status']), ['completed', 'cancelled'], true)) {
+        if (in_array(strtolower((string)$order['order_status']), ['completed', 'delivered', 'cancelled'], true)) {
             jsonError('Không thể phân công lại đơn đã hoàn tất hoặc đã hủy.', 409);
         }
 
@@ -135,14 +174,14 @@ switch ($action) {
 
         $assignStmt = $db->prepare(
             "UPDATE orders SET shipper_id = ?, updated_at = NOW()
-             WHERE id = ? AND order_status NOT IN ('completed', 'cancelled')"
+             WHERE id = ? AND order_status NOT IN ('completed', 'delivered', 'cancelled')"
         );
         $assignStmt->execute([$shipperId > 0 ? $shipperId : null, (int)$order['id']]);
         if ($assignStmt->rowCount() === 0) {
             $currentStmt = $db->prepare('SELECT order_status, shipper_id FROM orders WHERE id = ? LIMIT 1');
             $currentStmt->execute([(int)$order['id']]);
             $currentOrder = $currentStmt->fetch(PDO::FETCH_ASSOC);
-            if (!$currentOrder || in_array(strtolower((string)$currentOrder['order_status']), ['completed', 'cancelled'], true)) {
+            if (!$currentOrder || in_array(strtolower((string)$currentOrder['order_status']), ['completed', 'delivered', 'cancelled'], true)) {
                 jsonError('Không thể phân công lại đơn đã hoàn tất hoặc đã hủy.', 409);
             }
             if ((int)($currentOrder['shipper_id'] ?? 0) !== $shipperId) {
@@ -190,27 +229,47 @@ switch ($action) {
         $orderDbStatus = ($newStatus === 'delivered') ? 'completed' : $newStatus;
         $rtDbStatus    = ($newStatus === 'completed') ? 'delivered' : $newStatus;
 
-        // Query existing order
-        $ordStmt = $db->prepare("SELECT id, order_code, customer_id, total_amount, order_status, points_earned, points_used FROM orders WHERE order_code = ? LIMIT 1");
-        $ordStmt->execute([$orderCode]);
-        $order = $ordStmt->fetch();
+        $orderId = 0;
+        $previousStatus = '';
+        $earningSnapshot = null;
+        $db->beginTransaction();
+        try {
+            $ordStmt = $db->prepare(
+                'SELECT id, order_code, customer_id, shipper_id, restaurant_id, total_amount, order_status,
+                        points_earned, points_used, delivery_address, delivery_latitude, delivery_longitude,
+                        delivery_distance_km, shipper_rate_per_km, shipper_earning, payment_method
+                 FROM orders WHERE order_code = ? LIMIT 1 FOR UPDATE'
+            );
+            $ordStmt->execute([$orderCode]);
+            $order = $ordStmt->fetch(PDO::FETCH_ASSOC);
+            if (!$order) {
+                throw new DomainException('Không tìm thấy đơn hàng: ' . $orderCode, 404);
+            }
 
-        if (!$order) {
-            jsonError('Không tìm thấy đơn hàng: ' . $orderCode, 404);
+            $orderId = (int)$order['id'];
+            $previousStatus = strtolower($order['order_status'] ?? '');
+            if ($orderDbStatus === 'completed') {
+                $upStmt = $db->prepare("UPDATE orders SET order_status = ?, payment_status = CASE WHEN LOWER(payment_method) = 'cod' THEN 'completed' ELSE payment_status END, completed_at = IFNULL(completed_at, NOW()), updated_at = NOW() WHERE id = ?");
+            } elseif ($orderDbStatus === 'cancelled') {
+                $upStmt = $db->prepare("UPDATE orders SET order_status = ?, cancelled_at = IFNULL(cancelled_at, NOW()), cancellation_reason = IFNULL(cancellation_reason, 'Quản trị viên hủy đơn hàng'), updated_at = NOW() WHERE id = ?");
+            } else {
+                $upStmt = $db->prepare("UPDATE orders SET order_status = ?, updated_at = NOW() WHERE id = ?");
+            }
+            $upStmt->execute([$orderDbStatus, $orderId]);
+            if ($orderDbStatus === 'completed' && !empty($order['shipper_id'])) {
+                $earningSnapshot = persistShipperEarning($db, $order);
+            }
+            $db->commit();
+        } catch (Throwable $e) {
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
+            if ($e instanceof DomainException) {
+                jsonError($e->getMessage(), $e->getCode() ?: 409);
+            }
+            error_log('[Admin API update_order_status] ' . $e->getMessage());
+            jsonError('Không thể cập nhật trạng thái và thu nhập tài xế lúc này.', 500);
         }
-
-        $orderId = (int)$order['id'];
-        $previousStatus = strtolower($order['order_status'] ?? '');
-
-        // Update orders table with timestamp fields
-        if ($orderDbStatus === 'completed') {
-            $upStmt = $db->prepare("UPDATE orders SET order_status = ?, payment_status = CASE WHEN LOWER(payment_method) = 'cod' THEN 'completed' ELSE payment_status END, completed_at = IFNULL(completed_at, NOW()), updated_at = NOW() WHERE id = ?");
-        } elseif ($orderDbStatus === 'cancelled') {
-            $upStmt = $db->prepare("UPDATE orders SET order_status = ?, cancelled_at = IFNULL(cancelled_at, NOW()), cancellation_reason = IFNULL(cancellation_reason, 'Quản trị viên hủy đơn hàng'), updated_at = NOW() WHERE id = ?");
-        } else {
-            $upStmt = $db->prepare("UPDATE orders SET order_status = ?, updated_at = NOW() WHERE id = ?");
-        }
-        $upStmt->execute([$orderDbStatus, $orderId]);
 
         // Sync realtime_orders
         $rtStmt = $db->prepare("UPDATE realtime_orders SET status = ?, updated_at = NOW() WHERE order_code = ?");
@@ -258,6 +317,9 @@ switch ($action) {
             'order_code'      => $orderCode,
             'previous_status' => $previousStatus,
             'order_status'    => $orderDbStatus,
+            'delivery_distance_km' => $earningSnapshot['distance_km'] ?? ($order['delivery_distance_km'] !== null ? (float)$order['delivery_distance_km'] : null),
+            'shipper_rate_per_km' => $earningSnapshot['rate_per_km'] ?? ($order['shipper_rate_per_km'] !== null ? (int)$order['shipper_rate_per_km'] : null),
+            'shipper_earning' => $earningSnapshot['earning'] ?? ($order['shipper_earning'] !== null ? (float)$order['shipper_earning'] : null),
             'loyalty'         => $loyaltyResult
         ]);
         break;
