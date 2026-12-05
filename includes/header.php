@@ -67,7 +67,7 @@ if (!empty($_SESSION['user_favorites']) && is_array($_SESSION['user_favorites'])
     <div class="container navbar">
       <!-- Brand Logo -->
       <a href="<?= getUrl('index.php') ?>" class="brand-logo">
-        <img src="<?= getAssetUrl('assets/images/logo.svg') ?>" alt="FASTFOOD Buôn Ma Thuột" class="brand-logo-img">
+        <img src="<?= getAssetUrl('assets/images/logo.svg') ?>?v=<?= @filemtime(__DIR__ . '/../assets/images/logo.svg') ?: '20261205' ?>" alt="FASTFOOD Buôn Ma Thuột" class="brand-logo-img">
       </a>
 
       <!-- Header Search Bar -->
@@ -91,15 +91,55 @@ if (!empty($_SESSION['user_favorites']) && is_array($_SESSION['user_favorites'])
       <!-- Right Actions Controls -->
       <div class="header-actions">
         <?php if (!$isManager): ?>
-          <!-- Cart Link -->
-          <a href="<?= getUrl('cart.php') ?>" class="cart-btn-link" title="Xem giỏ hàng" aria-label="Xem giỏ hàng">
-            <svg class="header-action-svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="9" cy="21" r="1"/>
-              <circle cx="20" cy="21" r="1"/>
-              <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
-            </svg>
-            <span id="nav-cart-badge" class="cart-counter" style="<?= $cartCount > 0 ? '' : 'display:none;' ?>"><?= $cartCount ?></span>
-          </a>
+          <?php if ($currentUser): ?>
+            <!-- Thông báo bên User (Cập nhật Admin, Voucher mới, Chat Admin, Quà Sinh Nhật) -->
+            <div class="user-notif-wrap" id="user-notif-wrap">
+              <button type="button" class="notif-nav-btn" id="user-notif-trigger" aria-expanded="false" aria-haspopup="true" title="Thông báo của bạn" aria-label="Thông báo của bạn">
+                <?= ffIcon('bell', 20, 'header-action-svg') ?>
+                <span id="nav-notif-badge" class="cart-counter" style="display:none;">0</span>
+              </button>
+
+              <div class="user-notif-dropdown" id="user-notif-dropdown" role="dialog" aria-label="Danh sách thông báo">
+                <div class="notif-dd-header">
+                  <div class="notif-dd-title-wrap">
+                    <strong>Thông báo</strong>
+                    <span class="notif-unread-pill" id="notif-unread-pill" style="display:none;">0 mới</span>
+                  </div>
+                  <button type="button" class="notif-mark-all-btn" id="notif-mark-all-btn">Đánh dấu đã đọc</button>
+                </div>
+
+                <div class="notif-filter-row" id="notif-filter-row">
+                  <button type="button" class="notif-filter-btn active" data-filter="all">Tất cả</button>
+                  <button type="button" class="notif-filter-btn" data-filter="voucher">Voucher &amp; Sinh nhật</button>
+                  <button type="button" class="notif-filter-btn" data-filter="admin">Từ Admin</button>
+                  <button type="button" class="notif-filter-btn" data-filter="chat">Chat</button>
+                </div>
+
+                <div class="notif-list" id="user-notif-list">
+                  <div class="notif-empty-state">
+                    <div class="notif-empty-icon"><?= ffIcon('bell', 22) ?></div>
+                    <p>Đang tải thông báo...</p>
+                  </div>
+                </div>
+
+                <div class="notif-dd-footer">
+                  <a href="<?= getUrl('vouchers.php#tab-wallet') ?>">Ví Voucher</a>
+                  <a href="<?= getUrl('order-history.php') ?>">Đơn hàng</a>
+                  <a href="#" id="notif-open-chat-link">Chat Admin</a>
+                </div>
+              </div>
+            </div>
+          <?php else: ?>
+            <!-- Cart Link cho khách chưa đăng nhập -->
+            <a href="<?= getUrl('cart.php') ?>" class="cart-btn-link" title="Xem giỏ hàng" aria-label="Xem giỏ hàng">
+              <svg class="header-action-svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="9" cy="21" r="1"/>
+                <circle cx="20" cy="21" r="1"/>
+                <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
+              </svg>
+              <span id="nav-cart-badge" class="cart-counter" style="<?= $cartCount > 0 ? '' : 'display:none;' ?>"><?= $cartCount ?></span>
+            </a>
+          <?php endif; ?>
 
           <!-- Favorite Link -->
           <a href="<?= getUrl('favorites.php') ?>" class="favorite-nav-btn<?= $favCount > 0 ? ' is-liked' : '' ?>" title="Yêu thích của bạn" aria-label="Yêu thích của bạn">
@@ -153,7 +193,40 @@ if (!empty($_SESSION['user_favorites']) && is_array($_SESSION['user_favorites'])
                     <a href="<?= getUrl('profile.php') ?>" class="user-dropdown-item">
                       <div class="dropdown-item-text">
                         <strong>Hồ sơ tài khoản</strong>
-                        <small>Xem và sửa thông tin cá nhân</small>
+                        <small>Thông tin cá nhân &amp; hạng thành viên</small>
+                      </div>
+                    </a>
+                  </li>
+                  <li>
+                    <a href="<?= getUrl('cart.php') ?>" class="user-dropdown-item">
+                      <div class="dropdown-item-text">
+                        <strong>Giỏ hàng</strong>
+                        <small>Xem món đã chọn &amp; thanh toán</small>
+                      </div>
+                      <span id="nav-cart-badge" class="dropdown-item-badge" style="<?= $cartCount > 0 ? 'display:flex;' : 'display:none;' ?>"><?= $cartCount ?></span>
+                    </a>
+                  </li>
+                  <li>
+                    <a href="<?= getUrl('rewards.php?tab=vouchers') ?>" class="user-dropdown-item">
+                      <div class="dropdown-item-text">
+                        <strong>Đổi Thưởng &amp; Kho Voucher</strong>
+                        <small>Đổi điểm thưởng &amp; kho ưu đãi</small>
+                      </div>
+                    </a>
+                  </li>
+                  <li>
+                    <a href="<?= getUrl('rewards.php?tab=tiers') ?>" class="user-dropdown-item">
+                      <div class="dropdown-item-text">
+                        <strong>Đặc Quyền Cấp Bậc</strong>
+                        <small>Quyền lợi các hạng thành viên</small>
+                      </div>
+                    </a>
+                  </li>
+                  <li>
+                    <a href="<?= getUrl('rewards.php?tab=history') ?>" class="user-dropdown-item">
+                      <div class="dropdown-item-text">
+                        <strong>Lịch Sử Điểm Thưởng</strong>
+                        <small>Biến động tích lũy &amp; đổi điểm</small>
                       </div>
                     </a>
                   </li>
@@ -161,7 +234,7 @@ if (!empty($_SESSION['user_favorites']) && is_array($_SESSION['user_favorites'])
                     <a href="<?= getUrl('vouchers.php#tab-wallet') ?>" class="user-dropdown-item">
                       <div class="dropdown-item-text">
                         <strong>Ví Voucher</strong>
-                        <small>Kho voucher &amp; ưu đãi của bạn</small>
+                        <small>Săn voucher &amp; ví ưu đãi shop</small>
                       </div>
                     </a>
                   </li>
@@ -256,6 +329,9 @@ if (!empty($_SESSION['user_favorites']) && is_array($_SESSION['user_favorites'])
       const isOpen = wrap.classList.toggle('open');
       const trigger = document.getElementById('user-menu-trigger');
       if (trigger) trigger.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+      if (isOpen && window.FASTFOOD_NOTIF && typeof window.FASTFOOD_NOTIF.close === 'function') {
+        window.FASTFOOD_NOTIF.close();
+      }
     }
 
     document.addEventListener('click', function(e) {

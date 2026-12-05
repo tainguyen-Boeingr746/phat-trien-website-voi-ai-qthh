@@ -648,6 +648,87 @@
   box-shadow: 0 6px 16px rgba(234, 88, 12, 0.4);
 }
 
+/* Section Headers inside Unified Modal (Freeship first, Food Voucher below) */
+.vm-group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.48rem 0.78rem;
+  border-radius: 11px;
+  font-size: 0.82rem;
+  font-weight: 850;
+  margin-top: 0.15rem;
+}
+
+.vm-group-header.is-ship {
+  background: linear-gradient(90deg, #e0f2fe 0%, #f0f9ff 100%);
+  border: 1px solid #bae6fd;
+  color: #0369a1;
+}
+
+.vm-group-header.is-food {
+  background: linear-gradient(90deg, #ffedd5 0%, #fff7ed 100%);
+  border: 1px solid #fed7aa;
+  color: #c2410c;
+  margin-top: 0.55rem;
+}
+
+.vm-group-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.vm-group-count {
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.85);
+}
+
+.voucher-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 1.6rem;
+  border-top: 1px solid #f1f5f9;
+  background: #f8fafc;
+}
+
+.vm-footer-summary {
+  font-size: 0.8rem;
+  font-weight: 650;
+  color: #475569;
+  min-width: 0;
+}
+
+.vm-done-btn {
+  padding: 0.55rem 1.4rem;
+  border: 0;
+  border-radius: 11px;
+  background: linear-gradient(135deg, #f97316, #ea580c);
+  color: #ffffff;
+  font-size: 0.86rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(234, 88, 12, 0.28);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+.vm-done-btn:hover {
+  background: linear-gradient(135deg, #ea580c, #c2410c);
+  transform: translateY(-1px);
+}
+
+.vm-done-btn:active {
+  background: #9a3412;
+  transform: scale(0.97);
+}
+
 /* Responsive */
 @media (max-width: 600px) {
   .voucher-modal-card {
@@ -708,9 +789,9 @@
     <div class="voucher-modal-header">
       <div>
         <h3 id="voucher-modal-title" class="voucher-modal-title">
-          <?= ffIcon('ticket', 20) ?> Chọn Voucher Giảm Giá
+          <?= ffIcon('ticket', 20) ?> Chọn Freeship &amp; Voucher
         </h3>
-        <p class="voucher-modal-subtitle">Chọn 1 voucher tối ưu hoặc nhập mã ưu đãi của bạn</p>
+        <p class="voucher-modal-subtitle">Chọn mã Freeship ở trên và Voucher giảm món ở dưới (dùng được đồng thời)</p>
       </div>
       <button type="button" class="voucher-modal-close" onclick="VoucherModal.close()" aria-label="Đóng popup">✕</button>
     </div>
@@ -721,7 +802,7 @@
       <div class="voucher-modal-manual-input">
         <div class="voucher-modal-input-wrap">
           <span class="voucher-modal-input-icon"><?= ffIcon('ticket', 16) ?></span>
-          <input type="text" id="voucher-manual-code-input" placeholder="Nhập mã ưu đãi (VD: FASTFOOD20...)" maxlength="30" onkeydown="if(event.key==='Enter'){event.preventDefault();VoucherModal.applyManual();}">
+          <input type="text" id="voucher-manual-code-input" placeholder="Nhập mã Freeship hoặc giảm giá (VD: FREESHIP0D, GIAM5K...)" maxlength="30" onkeydown="if(event.key==='Enter'){event.preventDefault();VoucherModal.applyManual();}">
         </div>
         <button type="button" id="btn-apply-manual-code" onclick="VoucherModal.applyManual()">Áp Dụng</button>
       </div>
@@ -729,7 +810,7 @@
       <!-- Tiêu đề danh sách voucher -->
       <div class="voucher-modal-subheader">
         <span class="voucher-modal-subheading">
-          <?= ffIcon('sparkles', 16) ?> Voucher Khả Dụng Trong Ví &amp; Sàn
+          <?= ffIcon('sparkles', 16) ?> Tất cả Freeship &amp; Voucher khả dụng
         </span>
         <a href="<?= getUrl('vouchers.php') ?>" class="voucher-modal-link-more" onclick="VoucherModal.close()" style="display:inline-flex; align-items:center; gap:5px;">
           <?= ffIcon('gift', 14) ?> Săn thêm voucher →
@@ -744,6 +825,11 @@
         </div>
       </div>
     </div>
+
+    <div class="voucher-modal-footer">
+      <span class="vm-footer-summary" id="vm-footer-summary">Có thể chọn cùng lúc 1 Freeship + 1 Voucher</span>
+      <button type="button" class="vm-done-btn" onclick="VoucherModal.close()">Xong</button>
+    </div>
   </div>
 </div>
 
@@ -753,16 +839,20 @@ window.VoucherModal = (function() {
     subtotal: 0,
     currentCode: '',
     onApplied: null,
-    onRemoved: null
+    onRemoved: null,
+    onCloseChanged: null
   };
+  let hasChanged = false;
 
   function open(opts) {
     activeOptions = Object.assign({
       subtotal: 0,
       currentCode: '',
       onApplied: null,
-      onRemoved: null
+      onRemoved: null,
+      onCloseChanged: null
     }, opts || {});
+    hasChanged = false;
 
     const modal = document.getElementById('voucher-picker-modal');
     if (!modal) return;
@@ -783,6 +873,10 @@ window.VoucherModal = (function() {
     if (!modal) return;
     modal.style.display = 'none';
     document.body.style.overflow = '';
+    if (hasChanged && typeof activeOptions.onCloseChanged === 'function') {
+      hasChanged = false;
+      activeOptions.onCloseChanged();
+    }
   }
 
   function handleBackdrop(e) {
@@ -859,98 +953,130 @@ window.VoucherModal = (function() {
     return { icon, label, val };
   }
 
-  function renderList(vouchers, container) {
-    let html = '';
-    vouchers.forEach(v => {
-      const isEligible = !!v.is_eligible;
-      const isApplied  = !!v.is_applied;
-      const vType      = v.voucher_type || 'percentage';
-      const cardClass  = 'voucher-picker-item type-' + vType + (isApplied ? ' is-selected' : (!isEligible ? ' is-disabled' : ''));
+  function buildVoucherItemHtml(v) {
+    const isEligible = !!v.is_eligible;
+    const isApplied  = !!v.is_applied;
+    const vType      = v.voucher_type || 'percentage';
+    const cardClass  = 'voucher-picker-item type-' + vType + (isApplied ? ' is-selected' : (!isEligible ? ' is-disabled' : ''));
 
-      let actionBtn = '';
-      if (isApplied) {
-        actionBtn = `
-          <button type="button" class="btn-picker-applied" onclick="VoucherModal.removeVoucher('${escapeHtml(v.code)}')" title="Đang áp dụng voucher này. Bấm để hủy dùng">
-            ✓ Đang dùng
-          </button>
-        `;
-      } else if (isEligible) {
-        actionBtn = `
-          <button type="button" class="btn-picker-apply" onclick="VoucherModal.applyVoucher('${escapeHtml(v.code)}')">
-            Áp Dụng
-          </button>
-        `;
-      } else {
-        actionBtn = `
-          <button type="button" class="btn-picker-disabled" disabled title="${escapeHtml(v.ineligibility_reason || 'Chưa đủ điều kiện')}">
-            Chưa đạt
-          </button>
-        `;
-      }
-
-      let condText = '';
-      if (v.min_order > 0) {
-        condText = `Đơn tối thiểu ${Number(v.min_order).toLocaleString('vi-VN')}đ`;
-      } else {
-        condText = 'Áp dụng mọi đơn hàng';
-      }
-
-      let warningHtml = '';
-      if (!isEligible && v.ineligibility_reason) {
-        warningHtml = `<div class="voucher-picker-warning">${window.ffIcon ? window.ffIcon('alert', 13) : ''} ${escapeHtml(v.ineligibility_reason)}</div>`;
-      }
-
-      const tagInfo = formatTag(v);
-      const vLockIc = window.ffIcon ? window.ffIcon('lock', 12) : '';
-      const vTickIc = window.ffIcon ? window.ffIcon('ticket', 12) : '';
-      const vCrownIc = window.ffIcon ? window.ffIcon('crown', 12) : '';
-      const vDishIc = window.ffIcon ? window.ffIcon('utensils', 12) : '';
-
-      html += `
-        <div class="${cardClass}">
-          <!-- Left side ticket stub -->
-          <div class="voucher-picker-tag">
-            <div class="voucher-tag-icon-wrap">${tagInfo.icon}</div>
-            <div class="voucher-tag-label">${tagInfo.label}</div>
-            <div class="voucher-tag-val">${tagInfo.val}</div>
-          </div>
-
-          <!-- Middle details -->
-          <div class="voucher-picker-info">
-            <div class="voucher-picker-top-row">
-              <span class="voucher-picker-code" style="${v.is_used ? 'user-select:none; color:#94a3b8; background:#f1f5f9; border-color:#cbd5e1;' : ''}">${v.is_used ? `${vLockIc} ` + 'x'.repeat(Math.max(8, String(v.code || '').length)) : `${vTickIc} ` + escapeHtml(v.code)}</span>
-              ${v.min_member_tier && v.min_member_tier !== 'ALL' ? `<span class="voucher-picker-tier">${vCrownIc} Hạng ${escapeHtml(v.min_member_tier)}+</span>` : ''}
-              ${v.applicable_scope === 'specific' && v.applicable_label ? `<span style="font-size:0.7rem; font-weight:750; color:#1d4ed8; background:#eff6ff; border:1px solid #bfdbfe; padding:0.15rem 0.45rem; border-radius:6px; display:inline-flex; align-items:center; gap:3px;">${vDishIc} ${escapeHtml(v.applicable_label)}</span>` : ''}
-              ${Number(v.user_limit || 1) === 1 ? `<span style="font-size:0.7rem; font-weight:750; color:#9a3412; background:#fff7ed; border:1px solid #fed7aa; padding:0.15rem 0.45rem; border-radius:6px; display:inline-flex; align-items:center; gap:3px;">${vLockIc} 1 lần/tài khoản</span>` : ''}
-              ${v.max_discount ? `<span style="font-size:0.7rem; font-weight:700; color:#64748b; background:#f8fafc; border:1px solid #e2e8f0; padding:0.15rem 0.45rem; border-radius:6px;">Tối đa ${Number(v.max_discount).toLocaleString('vi-VN')}đ</span>` : ''}
-            </div>
-            
-            <h4 class="voucher-picker-title">${escapeHtml(v.title)}</h4>
-
-            <div class="voucher-picker-condition">
-              <span>${condText}</span>
-              <span class="voucher-picker-dot">•</span>
-              <span>HSD: ${escapeHtml(v.end_date)}</span>
-            </div>
-
-            ${warningHtml}
-          </div>
-
-          <!-- Right side action button -->
-          <div class="voucher-picker-action">
-            ${actionBtn}
-          </div>
-        </div>
+    let actionBtn = '';
+    if (isApplied) {
+      actionBtn = `
+        <button type="button" class="btn-picker-applied" onclick="VoucherModal.removeVoucher('${escapeHtml(v.code)}', this)" title="Đang áp dụng mã này. Bấm để hủy dùng">
+          ✓ Đang dùng
+        </button>
       `;
-    });
+    } else if (isEligible) {
+      actionBtn = `
+        <button type="button" class="btn-picker-apply" onclick="VoucherModal.applyVoucher('${escapeHtml(v.code)}', this)">
+          Áp Dụng
+        </button>
+      `;
+    } else {
+      actionBtn = `
+        <button type="button" class="btn-picker-disabled" disabled title="${escapeHtml(v.ineligibility_reason || 'Chưa đủ điều kiện')}">
+          Chưa đạt
+        </button>
+      `;
+    }
 
-    container.innerHTML = html;
+    const condText = v.min_order > 0
+      ? `Đơn tối thiểu ${Number(v.min_order).toLocaleString('vi-VN')}đ`
+      : 'Áp dụng mọi đơn hàng';
+
+    const warningHtml = (!isEligible && v.ineligibility_reason)
+      ? `<div class="voucher-picker-warning">${window.ffIcon ? window.ffIcon('alert', 13) : ''} ${escapeHtml(v.ineligibility_reason)}</div>`
+      : '';
+
+    const tagInfo = formatTag(v);
+    const vLockIc = window.ffIcon ? window.ffIcon('lock', 12) : '';
+    const vTickIc = window.ffIcon ? window.ffIcon('ticket', 12) : '';
+    const vCrownIc = window.ffIcon ? window.ffIcon('crown', 12) : '';
+    const vDishIc = window.ffIcon ? window.ffIcon('utensils', 12) : '';
+
+    return `
+      <div class="${cardClass}">
+        <div class="voucher-picker-tag">
+          <div class="voucher-tag-icon-wrap">${tagInfo.icon}</div>
+          <div class="voucher-tag-label">${tagInfo.label}</div>
+          <div class="voucher-tag-val">${tagInfo.val}</div>
+        </div>
+        <div class="voucher-picker-info">
+          <div class="voucher-picker-top-row">
+            <span class="voucher-picker-code" style="${v.is_used ? 'user-select:none; color:#94a3b8; background:#f1f5f9; border-color:#cbd5e1;' : ''}">${v.is_used ? `${vLockIc} ` + 'x'.repeat(Math.max(8, String(v.code || '').length)) : `${vTickIc} ` + escapeHtml(v.code)}</span>
+            ${v.min_member_tier && v.min_member_tier !== 'ALL' ? `<span class="voucher-picker-tier">${vCrownIc} Hạng ${escapeHtml(v.min_member_tier)}+</span>` : ''}
+            ${v.applicable_scope === 'specific' && v.applicable_label ? `<span style="font-size:0.7rem; font-weight:750; color:#1d4ed8; background:#eff6ff; border:1px solid #bfdbfe; padding:0.15rem 0.45rem; border-radius:6px; display:inline-flex; align-items:center; gap:3px;">${vDishIc} ${escapeHtml(v.applicable_label)}</span>` : ''}
+            ${Number(v.user_limit || 1) === 1 ? `<span style="font-size:0.7rem; font-weight:750; color:#9a3412; background:#fff7ed; border:1px solid #fed7aa; padding:0.15rem 0.45rem; border-radius:6px; display:inline-flex; align-items:center; gap:3px;">${vLockIc} 1 lần/tài khoản</span>` : ''}
+            ${v.max_discount ? `<span style="font-size:0.7rem; font-weight:700; color:#64748b; background:#f8fafc; border:1px solid #e2e8f0; padding:0.15rem 0.45rem; border-radius:6px;">Tối đa ${Number(v.max_discount).toLocaleString('vi-VN')}đ</span>` : ''}
+          </div>
+          <h4 class="voucher-picker-title">${escapeHtml(v.title)}</h4>
+          <div class="voucher-picker-condition">
+            <span>${condText}</span>
+            <span class="voucher-picker-dot">•</span>
+            <span>HSD: ${escapeHtml(v.end_date)}</span>
+          </div>
+          ${warningHtml}
+        </div>
+        <div class="voucher-picker-action">${actionBtn}</div>
+      </div>
+    `;
   }
 
-  async function applyVoucher(code) {
+  function renderList(vouchers, container) {
+    const sortWithinGroup = (arr) => [...arr].sort((a, b) => {
+      const app = (b.is_applied ? 1 : 0) - (a.is_applied ? 1 : 0);
+      if (app !== 0) return app;
+      const elig = (b.is_eligible ? 1 : 0) - (a.is_eligible ? 1 : 0);
+      if (elig !== 0) return elig;
+      return Number(b.estimated_discount || 0) - Number(a.estimated_discount || 0);
+    });
+
+    const freeshipList = sortWithinGroup(vouchers.filter(v => (v.voucher_type || '') === 'free_shipping'));
+    const foodList = sortWithinGroup(vouchers.filter(v => (v.voucher_type || '') !== 'free_shipping'));
+
+    const truckIc = window.ffIcon ? window.ffIcon('truck', 15) : '';
+    const ticketIc = window.ffIcon ? window.ffIcon('ticket', 15) : '';
+
+    let html = '';
+    if (freeshipList.length > 0) {
+      html += `
+        <div class="vm-group-header is-ship">
+          <span class="vm-group-title">${truckIc} <span>1. Mã Miễn Phí Vận Chuyển (Freeship)</span></span>
+          <span class="vm-group-count">${freeshipList.length} mã</span>
+        </div>
+      `;
+      freeshipList.forEach(v => { html += buildVoucherItemHtml(v); });
+    }
+
+    if (foodList.length > 0) {
+      html += `
+        <div class="vm-group-header is-food">
+          <span class="vm-group-title">${ticketIc} <span>2. Voucher Giảm Giá Món Ăn</span></span>
+          <span class="vm-group-count">${foodList.length} mã</span>
+        </div>
+      `;
+      foodList.forEach(v => { html += buildVoucherItemHtml(v); });
+    }
+
+    container.innerHTML = html;
+
+    const summaryEl = document.getElementById('vm-footer-summary');
+    if (summaryEl) {
+      const activeShip = freeshipList.find(v => v.is_applied);
+      const activeFood = foodList.find(v => v.is_applied);
+      const picked = [];
+      if (activeShip) picked.push(`Freeship: ${escapeHtml(activeShip.code)}`);
+      if (activeFood) picked.push(`Voucher: ${escapeHtml(activeFood.code)}`);
+      summaryEl.innerHTML = picked.length
+        ? `<strong style="color:#0f172a;">Đang chọn:</strong> ${picked.join(' + ')}`
+        : 'Có thể chọn cùng lúc 1 Freeship + 1 Voucher';
+    }
+  }
+
+  async function applyVoucher(code, btnEl) {
     if (!code) return;
     try {
-      const applyBtn = event && event.target ? event.target : null;
+      const applyBtn = btnEl || (typeof event !== 'undefined' && event?.target ? event.target : null);
       if (applyBtn && applyBtn.tagName === 'BUTTON') {
         applyBtn.disabled = true;
         applyBtn.textContent = 'Đang áp...';
@@ -969,11 +1095,10 @@ window.VoucherModal = (function() {
       const data = await res.json();
 
       if (data.success) {
-        close();
+        hasChanged = true;
+        await loadEligibleVouchers();
         if (typeof activeOptions.onApplied === 'function') {
           activeOptions.onApplied(data.data, data.message);
-        } else {
-          window.location.reload();
         }
       } else {
         alert(data.message || 'Không thể áp dụng voucher này.');
@@ -998,10 +1123,15 @@ window.VoucherModal = (function() {
       return;
     }
     await applyVoucher(code);
+    input.value = '';
   }
 
-  async function removeVoucher(code = '') {
+  async function removeVoucher(code = '', btnEl = null) {
     try {
+      if (btnEl && btnEl.tagName === 'BUTTON') {
+        btnEl.disabled = true;
+        btnEl.textContent = 'Đang gỡ...';
+      }
       const url = window.getApiUrl ? window.getApiUrl('api/vouchers.php') : 'api/vouchers.php';
       const res = await fetch(url, {
         method: 'POST',
@@ -1011,11 +1141,10 @@ window.VoucherModal = (function() {
       const data = await res.json();
 
       if (data.success) {
-        close();
+        hasChanged = true;
+        await loadEligibleVouchers();
         if (typeof activeOptions.onRemoved === 'function') {
           activeOptions.onRemoved(data.data, data.message);
-        } else {
-          window.location.reload();
         }
       } else {
         alert(data.message || 'Không thể gỡ voucher.');

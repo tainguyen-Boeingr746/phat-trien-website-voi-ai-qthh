@@ -222,12 +222,28 @@
         const targetId = tab.getAttribute('data-target');
         activateTab(targetId);
         try {
-          history.replaceState(null, '', '#' + targetId);
-        } catch (e) {}
+          if (window.location.pathname.indexOf('rewards.php') !== -1) {
+            const shortTab = String(targetId || '').replace(/^tab-/, '');
+            history.replaceState(null, '', '?tab=' + encodeURIComponent(shortTab));
+          } else {
+            history.replaceState(null, '', '#' + targetId);
+          }
+        } catch (err) {}
       });
     });
 
-    // Check hash on page load
+    // Check query ?tab= or #hash on page load
+    try {
+      const sp = new URLSearchParams(window.location.search);
+      const qTab = sp.get('tab');
+      if (qTab) {
+        const qTargetId = qTab.startsWith('tab-') ? qTab : 'tab-' + qTab;
+        if (document.getElementById(qTargetId)) {
+          activateTab(qTargetId);
+        }
+      }
+    } catch (err) {}
+
     const hash = window.location.hash.replace('#', '');
     if (hash) {
       const targetId = hash.startsWith('tab-') ? hash : 'tab-' + hash;

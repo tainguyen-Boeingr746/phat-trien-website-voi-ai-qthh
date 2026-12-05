@@ -411,7 +411,7 @@ function getAllPublicVouchers(?int $userId = null, ?string $typeFilter = null): 
         // Badge loại voucher
         $r['type_badge'] = match($r['voucher_type']) {
             'percentage'    => 'Giảm %',
-            'fixed'         => 'Giảm Tiền',
+            'fixed'         => 'Giảm VND',
             'free_shipping' => 'Freeship',
             'bogo'          => 'Mua 1 Tặng 1',
             default         => 'Ưu Đãi'
@@ -495,7 +495,7 @@ function getUserWalletVouchers(int $userId, ?string $typeFilter = null): array {
 
         $r['type_badge'] = match($r['voucher_type']) {
             'percentage'    => 'Giảm %',
-            'fixed'         => 'Giảm Tiền',
+            'fixed'         => 'Giảm VND',
             'free_shipping' => 'Freeship',
             'bogo'          => 'Mua 1 Tặng 1',
             default         => 'Ưu Đãi'
@@ -972,16 +972,24 @@ function checkAndGiftBirthdayVoucher(int $userId): ?array {
         ");
         $insLog->execute([$userId, $currentYear, $voucherId, $tier, $discountPercent]);
 
-        // 5. Gửi thông báo nếu có bảng notifications
+        // 5. Gửi thông báo vào bảng notifications
         try {
-            $db->prepare("INSERT INTO notifications (user_id, title, message, type, created_at)
-                          VALUES (?, ?, ?, 'birthday', NOW())")
-               ->execute([
-                   $userId, 
-                   '🎂 Chúc Mừng Sinh Nhật Bạn!', 
-                   "FASTFOOD thân gửi tặng bạn mã voucher {$code} giảm {$discountPercent}% (HSD 7 ngày). Hãy tận hưởng bữa tiệc sinh nhật ngon miệng nhé!"
-               ]);
-        } catch (Exception $e) {}
+            if (!function_exists('createUserNotification')) {
+                require_once ROOT_PATH . '/helpers/notifications.php';
+            }
+            createUserNotification(
+                $db,
+                $userId,
+                'Chúc Mừng Sinh Nhật Bạn! Quà Voucher Đặc Biệt',
+                "FASTFOOD thân gửi tặng bạn mã voucher {$code} giảm {$discountPercent}% (HSD 7 ngày). Hãy tận hưởng bữa tiệc sinh nhật ngon miệng nhé!",
+                'birthday',
+                [
+                    'category' => 'birthday',
+                    'code'     => $code,
+                    'url'      => 'vouchers.php#tab-wallet',
+                ]
+            );
+        } catch (Throwable $e) {}
 
         $db->commit();
 
@@ -1246,6 +1254,26 @@ function saveAdminVoucher(array $data, ?int $voucherId = null): array {
                           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)")
                ->execute([$newId, $code, $title, $type, $type, $discVal, $minOrder, $maxDisc, $usageLimit, $isActive, $startDate, $endDate]);
         } catch (Exception $e) {}
+
+        // Gửi thông báo Voucher mới cho toàn bộ khách hàng nếu công khai & đang bật
+        if ($isActive === 1 && $isPublic === 1) {
+            try {
+                if (!function_exists('broadcastCustomerNotification')) {
+                    require_once ROOT_PATH . '/helpers/notifications.php';
+                }
+                broadcastCustomerNotification(
+                    $db,
+                    "Voucher mới: {$code}",
+                    "{$title} — Lưu ngay vào Ví Voucher để áp dụng cho đơn hàng tiếp theo!",
+                    'new_voucher',
+                    [
+                        'category' => 'new_voucher',
+                        'code'     => $code,
+                        'url'      => 'vouchers.php',
+                    ]
+                );
+            } catch (Throwable $e) {}
+        }
 
         return ['success' => true, 'message' => "Tạo mới voucher {$code} thành công!", 'voucher_id' => $newId];
     }

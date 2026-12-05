@@ -15,6 +15,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 
 require_once dirname(__DIR__) . '/config/config.php';
 require_once ROOT_PATH . '/helpers/response.php';
+require_once ROOT_PATH . '/helpers/notifications.php';
 
 $db = getDB();
 $currentUser = currentUser();
@@ -37,6 +38,8 @@ switch ($action) {
         $lastOrderId = (int)($body['lastOrderId'] ?? $_GET['lastOrderId'] ?? 0);
         $lastChatId  = (int)($body['lastChatId'] ?? $_GET['lastChatId'] ?? 0);
         $lastUserId  = (int)($body['lastUserId'] ?? $_GET['lastUserId'] ?? 0);
+        $lastNotifId = (int)($body['lastNotifId'] ?? $_GET['lastNotifId'] ?? 0);
+        $notifInit   = !empty($body['notifInit'] ?? $_GET['notifInit'] ?? 0);
         $lastOrderUpdate = trim($body['lastOrderUpdate'] ?? $_GET['lastOrderUpdate'] ?? '');
         $orderCode   = trim($body['orderCode'] ?? $_GET['orderCode'] ?? '');
         $customerId  = (int)($body['customerId'] ?? $_GET['customerId'] ?? ($currentUser['id'] ?? 0));
@@ -213,6 +216,26 @@ switch ($action) {
 
         if ($isAdminUser) {
             $pollData['unreadChatCount'] = $unreadChatCount;
+        } elseif ($customerId > 0) {
+            $maxNotifStmt = $db->prepare("SELECT COALESCE(MAX(id), 0) FROM notifications WHERE user_id = ?");
+            $maxNotifStmt->execute([$customerId]);
+            $maxNotifId = (int)$maxNotifStmt->fetchColumn();
+
+            $unreadNotifStmt = $db->prepare("SELECT COUNT(*) FROM notifications WHERE user_id = ? AND is_read = 0");
+            $unreadNotifStmt->execute([$customerId]);
+            $unreadNotifCount = (int)$unreadNotifStmt->fetchColumn();
+
+            $newNotifications = [];
+            if ($lastNotifId > 0 || $notifInit) {
+                $nnStmt = $db->prepare("SELECT * FROM notifications WHERE user_id = ? AND id > ? ORDER BY id ASC LIMIT 10");
+                $nnStmt->execute([$customerId, $lastNotifId]);
+                foreach ($nnStmt->fetchAll(PDO::FETCH_ASSOC) as $nr) {
+                    $newNotifications[] = formatNotificationRow($nr);
+                }
+            }
+            $pollData['maxNotifId'] = $maxNotifId;
+            $pollData['unreadNotifCount'] = $unreadNotifCount;
+            $pollData['newNotifications'] = $newNotifications;
         }
 
         jsonSuccess('Poll thành công', $pollData);
@@ -254,6 +277,17 @@ switch ($action) {
                               VALUES (?, ?, ?, ?, ?, NOW())");
         $stmt->execute([$targetCustomerId, $senderId, $senderRole, $message, $isRead]);
         $msgId = (int)$db->lastInsertId();
+
+        if ($isAdminUser && $targetCustomerId > 0) {
+            createUserNotification(
+                $db,
+                $targetCustomerId,
+                'Tin nhắn mới từ Admin FASTFOOD',
+                mb_strimwidth($message, 0, 140, '...', 'UTF-8'),
+                'admin_chat',
+                ['category' => 'admin_chat', 'action' => 'open_admin_chat']
+            );
+        }
 
         $msgRecord = [
             'id'          => $msgId,

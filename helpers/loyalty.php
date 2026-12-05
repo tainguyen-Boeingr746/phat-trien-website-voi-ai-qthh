@@ -365,13 +365,22 @@ function giftTierUpgradeVoucher(int $userId, string $oldTier, string $newTier, ?
 
     // 4. Thông báo (nếu bảng notifications tồn tại)
     try {
-        $db->prepare("INSERT INTO notifications (user_id, title, message, type, created_at) VALUES (?, ?, ?, 'loyalty', NOW())")
-           ->execute([
-               $userId,
-               "👑 Chúc mừng bạn thăng hạng {$label}!",
-               "FASTFOOD tặng riêng bạn mã voucher {$code} giảm " . number_format($discount, 0, ',', '.') . "đ (sử dụng 1 lần duy nhất, HSD 30 ngày). Hãy vào Ví Voucher để sử dụng nhé!"
-           ]);
-    } catch (Exception $e) {}
+        if (!function_exists('createUserNotification')) {
+            require_once ROOT_PATH . '/helpers/notifications.php';
+        }
+        createUserNotification(
+            $db,
+            $userId,
+            "Chúc mừng bạn thăng hạng {$label}!",
+            "FASTFOOD tặng riêng bạn mã voucher {$code} giảm " . number_format($discount, 0, ',', '.') . "đ (sử dụng 1 lần duy nhất, HSD 30 ngày). Hãy vào Ví Voucher để sử dụng nhé!",
+            'loyalty',
+            [
+                'category' => 'admin_update',
+                'code'     => $code,
+                'url'      => 'vouchers.php#tab-wallet',
+            ]
+        );
+    } catch (Throwable $e) {}
 
     return [
         'voucher_id'      => $voucherId,

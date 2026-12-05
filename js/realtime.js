@@ -192,6 +192,8 @@
   let lastOrderId = 0;
   let lastChatId = 0;
   let lastUserId = 0;
+  let lastNotifId = 0;
+  let notifBaselineInitialized = false;
   let lastOrderUpdate = '';
   let lastBannersUpdatedAt = '';
   let isPolling = false;
@@ -209,6 +211,8 @@
         lastOrderId: String(lastOrderId),
         lastChatId: String(lastChatId),
         lastUserId: String(lastUserId),
+        lastNotifId: String(lastNotifId),
+        notifInit: notifBaselineInitialized ? '1' : '0',
         lastOrderUpdate: lastOrderUpdate,
         orderCode: trackedOrder
       });
@@ -242,6 +246,15 @@
           lastUserId = d.maxUserId;
         } else if (d.maxUserId) {
           lastUserId = Math.max(lastUserId, d.maxUserId);
+        }
+
+        if (!notifBaselineInitialized) {
+          if (typeof d.maxNotifId === 'number') {
+            lastNotifId = d.maxNotifId;
+            notifBaselineInitialized = true;
+          }
+        } else if (d.maxNotifId) {
+          lastNotifId = Math.max(lastNotifId, d.maxNotifId);
         }
 
         if (d.serverTime) {
@@ -320,6 +333,17 @@
               window.updateMessagesNavBadge(d.unreadChatCount);
             }
           }
+        }
+
+        // E. Thông báo khách hàng (Cập nhật Admin, Voucher mới, Chat Admin, Sinh nhật)
+        if (d.unreadNotifCount !== undefined || (Array.isArray(d.newNotifications) && d.newNotifications.length > 0)) {
+          window.dispatchEvent(new CustomEvent('fastfood:notif-poll', {
+            detail: {
+              unreadCount: d.unreadNotifCount,
+              newNotifications: Array.isArray(d.newNotifications) ? d.newNotifications : [],
+              maxNotifId: d.maxNotifId || 0
+            }
+          }));
         }
       }
     } catch (err) {

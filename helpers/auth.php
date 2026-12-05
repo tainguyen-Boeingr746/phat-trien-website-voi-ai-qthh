@@ -180,7 +180,24 @@ function logoutUser($context = null) {
     global $isAdminContext;
     $target = $context ?: ($isAdminContext ? 'admin' : 'customer');
     if ($target === 'admin') {
-        unset($_SESSION['admin_user'], $_SESSION['admin_user_id']);
+        $GLOBALS['FF_FALLBACK_ADMIN_USER'] = null;
+        if (session_name() === 'FF_SESS_ADMIN') {
+            unset($_SESSION['admin_user'], $_SESSION['admin_user_id']);
+        } elseif (!empty($_COOKIE['FF_SESS_ADMIN']) && preg_match('/^[a-zA-Z0-9,-]{16,128}$/', $_COOKIE['FF_SESS_ADMIN']) && !headers_sent()) {
+            $prevId = session_id();
+            $prevName = session_name();
+            @session_write_close();
+            @session_name('FF_SESS_ADMIN');
+            @session_id($_COOKIE['FF_SESS_ADMIN']);
+            @session_start();
+            unset($_SESSION['admin_user'], $_SESSION['admin_user_id']);
+            @session_write_close();
+            @session_name($prevName ?: 'FASTFOOD_SESSID');
+            if ($prevId) {
+                @session_id($prevId);
+            }
+            @session_start();
+        }
     } else {
         $uid = (int)($_SESSION['user_id'] ?? 0);
         if ($uid > 0 && isset($_SESSION['cart'])) {
@@ -199,7 +216,8 @@ function logoutUser($context = null) {
             $_SESSION['user_avatar'],
             $_SESSION['cart'],
             $_SESSION['user_favorites'],
-            $_SESSION['applied_coupon']
+            $_SESSION['applied_coupon'],
+            $_SESSION['applied_freeship_coupon']
         );
     }
 }

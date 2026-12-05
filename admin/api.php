@@ -5,6 +5,7 @@
 require_once dirname(__DIR__) . '/config/config.php';
 require_once ROOT_PATH . '/helpers/response.php';
 require_once ROOT_PATH . '/helpers/ad_popups.php';
+require_once ROOT_PATH . '/helpers/notifications.php';
 
 requireAdminOrStaff();
 $currentUser = currentUser();
@@ -113,6 +114,31 @@ switch ($action) {
             } elseif ($orderDbStatus === 'cancelled') {
                 $loyaltyResult = handleOrderCancellation($orderId);
             }
+            if ($orderDbStatus !== $previousStatus) {
+                $statusTextMap = [
+                    'pending'          => 'Chờ xác nhận',
+                    'confirmed'        => 'Đã xác nhận',
+                    'preparing'        => 'Nhà bếp đang chuẩn bị món',
+                    'delivering'       => 'Shipper đang giao hàng',
+                    'completed'        => 'Đã giao thành công',
+                    'delivered'        => 'Đã giao thành công',
+                    'cancelled'        => 'Đã hủy',
+                    'awaiting_payment' => 'Chờ thanh toán',
+                ];
+                $stLabel = $statusTextMap[$orderDbStatus] ?? $orderDbStatus;
+                createUserNotification(
+                    $db,
+                    (int)$order['customer_id'],
+                    "Cập nhật đơn hàng #{$orderCode}",
+                    "Admin vừa cập nhật trạng thái đơn hàng #{$orderCode}: {$stLabel}.",
+                    'order_status',
+                    [
+                        'category'  => 'admin_update',
+                        'orderCode' => $orderCode,
+                        'url'       => 'order-tracking.php?id=' . urlencode($orderCode),
+                    ]
+                );
+            }
         }
 
         jsonSuccess('Cập nhật trạng thái đơn hàng thành công!', [
@@ -216,12 +242,30 @@ switch ($action) {
                 $stmt->execute([$name, $basePrice, $discountPrice, $categoryId, $imageUrl, $isAvailable, $id]);
             }
             $syncGallery($db, $id, $galleryList, $hasGalleryPayload);
+            if ($isAvailable === 1) {
+                broadcastCustomerNotification(
+                    $db,
+                    "Admin vừa cập nhật món: {$name}",
+                    "Thông tin món {$name} vừa được Admin cập nhật. Xem ngay trong thực đơn!",
+                    'admin_update',
+                    ['category' => 'admin_update', 'url' => 'food-detail.php?id=' . $id]
+                );
+            }
             jsonSuccess('Cập nhật món ăn và biến thể tùy chọn thành công!', ['id' => $id, 'gallery' => $galleryList]);
         } else {
             $stmt = $db->prepare("INSERT INTO products (name, slug, restaurant_id, category_id, base_price, discount_price, image_url, is_available, options, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())");
             $stmt->execute([$name, $slug, $restaurantId, $categoryId, $basePrice, $discountPrice, $imageUrl, $isAvailable, $optionsJson]);
             $newId = (int)$db->lastInsertId();
             $syncGallery($db, $newId, $galleryList, true);
+            if ($isAvailable === 1 && $newId > 0) {
+                broadcastCustomerNotification(
+                    $db,
+                    "Món mới từ Admin: {$name}",
+                    "FASTFOOD vừa ra mắt món mới {$name}. Bấm để khám phá ngay!",
+                    'admin_update',
+                    ['category' => 'admin_update', 'url' => 'food-detail.php?id=' . $newId]
+                );
+            }
             jsonSuccess('Thêm món ăn mới kèm biến thể thành công!', ['id' => $newId, 'gallery' => $galleryList]);
         }
         break;
@@ -318,6 +362,16 @@ switch ($action) {
         $msg = $percent === 0
             ? 'Đã gỡ giảm giá gốc cho ' . count($updatedList) . ' sản phẩm.'
             : 'Đã áp dụng mức giảm ' . $percent . '% cho ' . count($updatedList) . ' sản phẩm.';
+
+        if ($percent > 0 && !empty($updatedList)) {
+            broadcastCustomerNotification(
+                $db,
+                "Ưu đãi mới từ Admin: Giảm {$percent}%",
+                "Admin vừa cập nhật chương trình giảm {$percent}% cho " . count($updatedList) . " món ăn nổi bật. Đặt món ngay!",
+                'admin_update',
+                ['category' => 'admin_update', 'url' => 'foods.php']
+            );
+        }
 
         jsonSuccess($msg, [
             'updated' => count($updatedList),
@@ -471,6 +525,15 @@ switch ($action) {
                              VALUES ('banners', ?, NOW()) 
                              ON DUPLICATE KEY UPDATE content = VALUES(content), updated_at = NOW()");
         $stmt->execute([$jsonStr]);
+        if (!empty($banners)) {
+            broadcastCustomerNotification(
+                $db,
+                'Cập nhật ưu đãi mới trên Trang Chủ',
+                'Admin FASTFOOD vừa cập nhật banner & chương trình khuyến mãi mới nhất.',
+                'admin_update',
+                ['category' => 'admin_update', 'url' => 'index.php']
+            );
+        }
         jsonSuccess('Đã lưu cấu hình banner và tốc độ chuyển slide thành công!', $saveData);
         break;
 
@@ -502,6 +565,15 @@ switch ($action) {
                              VALUES ('ad_popups', ?, NOW())
                              ON DUPLICATE KEY UPDATE content = VALUES(content), updated_at = NOW()");
         $stmt->execute([$jsonStr]);
+        if (!empty($popups)) {
+            broadcastCustomerNotification(
+                $db,
+                'Thông báo khuyến mãi nổi bật từ Admin',
+                'Admin vừa cập nhật chương trình ưu đãi mới. Bấm để xem chi tiết trên Trang Chủ!',
+                'admin_update',
+                ['category' => 'admin_update', 'url' => 'index.php']
+            );
+        }
         jsonSuccess('Đã lưu cấu hình pop-up quảng cáo thành công!', $saveData);
         break;
 
@@ -730,6 +802,15 @@ switch ($action) {
         $respData = $res['member'] ?? [];
         if (!empty($res['tier_upgrade_voucher'])) {
             $respData['tier_upgrade_voucher'] = $res['tier_upgrade_voucher'];
+        } else {
+            createUserNotification(
+                $db,
+                $targetUserId,
+                'Admin đã cập nhật hạng & điểm thưởng của bạn',
+                'Thông tin điểm thưởng / hạng thành viên của bạn vừa được Quản trị viên cập nhật. Xem chi tiết trong Hồ sơ!',
+                'admin_update',
+                ['category' => 'admin_update', 'url' => 'profile.php']
+            );
         }
         jsonSuccess($res['message'] ?? 'Cập nhật thành viên thành công!', $respData);
         break;
@@ -1017,6 +1098,17 @@ switch ($action) {
         }
         $stmt = $db->prepare("UPDATE product_reviews SET reply_content = ?, replied_by = ?, replied_at = NOW(), updated_at = NOW() WHERE id = ?");
         $stmt->execute([$reply, (int)$currentUser['id'], $revId]);
+        $revOwner = $db->query("SELECT user_id, product_id FROM product_reviews WHERE id = $revId LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+        if ($revOwner && !empty($revOwner['user_id'])) {
+            createUserNotification(
+                $db,
+                (int)$revOwner['user_id'],
+                'Admin đã phản hồi đánh giá của bạn',
+                mb_strimwidth($reply, 0, 140, '...', 'UTF-8'),
+                'admin_update',
+                ['category' => 'admin_update', 'url' => 'food-detail.php?id=' . (int)($revOwner['product_id'] ?? 0)]
+            );
+        }
         jsonSuccess('Đã gửi phản hồi tới khách hàng!', ['reply_content' => $reply]);
         break;
 

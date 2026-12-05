@@ -11434,7 +11434,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
             <div class="vc-quick-tabs" id="vc-quick-tabs">
               <button type="button" class="vc-quick-tab active" data-quick-type="" data-quick-scope="">Tất cả</button>
               <button type="button" class="vc-quick-tab" data-quick-type="percentage" data-quick-scope=""><?= ffIcon('percent', 13) ?><span>Giảm %</span></button>
-              <button type="button" class="vc-quick-tab" data-quick-type="fixed" data-quick-scope=""><?= ffIcon('banknote', 13) ?><span>Giảm tiền</span></button>
+              <button type="button" class="vc-quick-tab" data-quick-type="fixed" data-quick-scope=""><?= ffIcon('banknote', 13) ?><span>Giảm VND</span></button>
               <button type="button" class="vc-quick-tab" data-quick-type="free_shipping" data-quick-scope=""><?= ffIcon('truck', 13) ?><span>Freeship</span></button>
               <button type="button" class="vc-quick-tab" data-quick-type="bogo" data-quick-scope=""><?= ffIcon('gift', 13) ?><span>Mua 1 Tặng 1</span></button>
               <button type="button" class="vc-quick-tab" data-quick-type="" data-quick-scope="specific"><?= ffIcon('utensils', 13) ?><span>Theo món ăn</span></button>
@@ -11610,7 +11610,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           </div>
           <div class="vc-type-card" data-type="fixed" onclick="window.selectVoucherTypeModal('fixed')">
             <div class="vc-type-icon" style="color:#d97706;"><?= ffIcon('banknote', 20) ?></div>
-            <div class="vc-type-title">Giảm Tiền</div>
+            <div class="vc-type-title">Giảm VND</div>
             <div class="vc-type-desc">Cố định VNĐ</div>
           </div>
           <div class="vc-type-card" data-type="free_shipping" onclick="window.selectVoucherTypeModal('free_shipping')">
@@ -17257,7 +17257,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         tbody.innerHTML = vouchers.map(v => {
           const typeBadge = {
             percentage: `<span class="badge" style="background:#fff7ed; color:#ea580c; border:1px solid #fed7aa; font-weight:800; font-size:11px; display:inline-flex; align-items:center; gap:4px;">${ffIcon('percent', 12)} Giảm %</span>`,
-            fixed: `<span class="badge" style="background:#fef3c7; color:#b45309; border:1px solid #fde68a; font-weight:800; font-size:11px; display:inline-flex; align-items:center; gap:4px;">${ffIcon('banknote', 12)} Giảm tiền</span>`,
+            fixed: `<span class="badge" style="background:#fef3c7; color:#b45309; border:1px solid #fde68a; font-weight:800; font-size:11px; display:inline-flex; align-items:center; gap:4px;">${ffIcon('banknote', 12)} Giảm VND</span>`,
             free_shipping: `<span class="badge" style="background:#dcfce7; color:#15803d; border:1px solid #bbf7d0; font-weight:800; font-size:11px; display:inline-flex; align-items:center; gap:4px;">${ffIcon('truck', 12)} Freeship</span>`,
             bogo: `<span class="badge" style="background:#fce7f3; color:#be185d; border:1px solid #fbcfe8; font-weight:800; font-size:11px; display:inline-flex; align-items:center; gap:4px;">${ffIcon('gift', 12)} Mua 1 Tặng 1</span>`
           }[v.voucher_type] || '<span class="badge">Ưu đãi</span>';
