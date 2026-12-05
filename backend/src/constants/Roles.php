@@ -77,6 +77,13 @@ class Roles {
                     'can_chat_support'    => true,
                     'scope'               => 'STAFF_OPERATIONS'
                 ];
+            case self::SHIPPER:
+                return [
+                    'role'                => 'shipper',
+                    'can_view_assigned_orders' => true,
+                    'can_update_delivery_status' => true,
+                    'scope'               => 'ASSIGNED_DELIVERIES'
+                ];
             case self::CUSTOMER:
             default:
                 return [

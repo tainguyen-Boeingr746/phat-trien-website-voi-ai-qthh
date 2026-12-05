@@ -8,9 +8,12 @@
  */
 
 function isLoggedIn() {
-    global $isAdminContext;
+    global $isAdminContext, $isShipperContext;
     if ($isAdminContext) {
         return !empty($_SESSION['admin_user']['id']) || (!empty($_SESSION['user_id']) && ((int)($_SESSION['user_role_id'] ?? 0) === 1 || (int)($_SESSION['user_role_id'] ?? 0) === 5));
+    }
+    if ($isShipperContext) {
+        return !empty($_SESSION['shipper_user']['id']) || (!empty($_SESSION['shipper_user_id']) && (int)($_SESSION['shipper_role_id'] ?? 0) === 4);
     }
     return !empty($_SESSION['customer_user']['id'])
         || !empty($_SESSION['user_id'])
@@ -18,7 +21,7 @@ function isLoggedIn() {
 }
 
 function currentUser() {
-    global $isAdminContext;
+    global $isAdminContext, $isShipperContext;
     if ($isAdminContext) {
         if (!empty($_SESSION['admin_user'])) {
             return $_SESSION['admin_user'];
@@ -34,6 +37,26 @@ function currentUser() {
                 'role'      => $_SESSION['user_role'] ?? 'admin',
                 'avatar'    => $_SESSION['user_avatar'] ?? '',
                 'avatar_url'=> $_SESSION['user_avatar'] ?? '',
+            ];
+        }
+        return null;
+    }
+
+    if ($isShipperContext) {
+        if (!empty($_SESSION['shipper_user'])) {
+            return $_SESSION['shipper_user'];
+        }
+        if (!empty($_SESSION['shipper_user_id']) && (int)($_SESSION['shipper_role_id'] ?? 0) === 4) {
+            return [
+                'id'         => (int)$_SESSION['shipper_user_id'],
+                'full_name'  => $_SESSION['shipper_user_name'] ?? 'Tài xế',
+                'name'       => $_SESSION['shipper_user_name'] ?? 'Tài xế',
+                'email'      => $_SESSION['shipper_user_email'] ?? '',
+                'phone'      => $_SESSION['shipper_user_phone'] ?? '',
+                'role_id'    => 4,
+                'role'       => 'shipper',
+                'avatar'     => $_SESSION['shipper_user_avatar'] ?? '',
+                'avatar_url' => $_SESSION['shipper_user_avatar'] ?? '',
             ];
         }
         return null;
@@ -80,6 +103,12 @@ function isCustomer() {
     return (int)($user['role_id'] ?? 0) === 2;
 }
 
+function isShipper() {
+    $user = currentUser();
+    if (!$user) return false;
+    return (int)($user['role_id'] ?? 0) === 4;
+}
+
 function isAdminOrStaff() {
     return isAdmin() || isStaff();
 }
@@ -111,6 +140,17 @@ function requireAdminOrStaff() {
     }
 }
 
+function requireShipper() {
+    if (!isShipper()) {
+        if (!isLoggedIn()) {
+            header('Location: ' . BASE_URL . '/login.php?for=shipper&redirect=' . urlencode(BASE_URL . '/shipper/index.php'));
+            exit;
+        }
+        http_response_code(403);
+        die('<h1>403 Forbidden</h1><p>Khu vực này chỉ dành cho tài xế giao hàng.</p>');
+    }
+}
+
 function setUserSession($user, $forceContext = null) {
     $roleId = (int)($user['role_id'] ?? 2);
     $isAdminRole = ($roleId === 1 || $roleId === 5);
@@ -139,6 +179,14 @@ function setUserSession($user, $forceContext = null) {
     if ($isAdminRole || $forceContext === 'admin') {
         $_SESSION['admin_user'] = $userData;
         $_SESSION['admin_user_id'] = (int)$user['id'];
+    } elseif ($roleId === 4 || $forceContext === 'shipper') {
+        $_SESSION['shipper_user'] = $userData;
+        $_SESSION['shipper_user_id'] = (int)$user['id'];
+        $_SESSION['shipper_user_name'] = $user['full_name'];
+        $_SESSION['shipper_user_email'] = $user['email'] ?? '';
+        $_SESSION['shipper_user_phone'] = $user['phone'] ?? '';
+        $_SESSION['shipper_role_id'] = 4;
+        $_SESSION['shipper_user_avatar'] = $user['avatar_url'] ?? '';
     } else {
         $userId = (int)$user['id'];
         $_SESSION['customer_user'] = $userData;
@@ -177,8 +225,8 @@ function setUserSession($user, $forceContext = null) {
 }
 
 function logoutUser($context = null) {
-    global $isAdminContext;
-    $target = $context ?: ($isAdminContext ? 'admin' : 'customer');
+    global $isAdminContext, $isShipperContext;
+    $target = $context ?: ($isAdminContext ? 'admin' : ($isShipperContext ? 'shipper' : 'customer'));
     if ($target === 'admin') {
         $GLOBALS['FF_FALLBACK_ADMIN_USER'] = null;
         if (session_name() === 'FF_SESS_ADMIN') {
@@ -191,6 +239,40 @@ function logoutUser($context = null) {
             @session_id($_COOKIE['FF_SESS_ADMIN']);
             @session_start();
             unset($_SESSION['admin_user'], $_SESSION['admin_user_id']);
+            @session_write_close();
+            @session_name($prevName ?: 'FASTFOOD_SESSID');
+            if ($prevId) {
+                @session_id($prevId);
+            }
+            @session_start();
+        }
+    } elseif ($target === 'shipper') {
+        if (session_name() === 'FF_SESS_SHIPPER') {
+            unset(
+                $_SESSION['shipper_user'],
+                $_SESSION['shipper_user_id'],
+                $_SESSION['shipper_user_name'],
+                $_SESSION['shipper_user_email'],
+                $_SESSION['shipper_user_phone'],
+                $_SESSION['shipper_role_id'],
+                $_SESSION['shipper_user_avatar']
+            );
+        } elseif (!empty($_COOKIE['FF_SESS_SHIPPER']) && preg_match('/^[a-zA-Z0-9,-]{16,128}$/', $_COOKIE['FF_SESS_SHIPPER']) && !headers_sent()) {
+            $prevId = session_id();
+            $prevName = session_name();
+            @session_write_close();
+            @session_name('FF_SESS_SHIPPER');
+            @session_id($_COOKIE['FF_SESS_SHIPPER']);
+            @session_start();
+            unset(
+                $_SESSION['shipper_user'],
+                $_SESSION['shipper_user_id'],
+                $_SESSION['shipper_user_name'],
+                $_SESSION['shipper_user_email'],
+                $_SESSION['shipper_user_phone'],
+                $_SESSION['shipper_role_id'],
+                $_SESSION['shipper_user_avatar']
+            );
             @session_write_close();
             @session_name($prevName ?: 'FASTFOOD_SESSID');
             if ($prevId) {

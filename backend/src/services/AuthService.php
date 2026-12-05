@@ -59,6 +59,8 @@ class AuthService {
         if (!headers_sent()) {
             if ($roleId === Roles::ADMIN || $roleId === Roles::STAFF) {
                 @session_name('FF_SESS_ADMIN');
+            } elseif ($roleId === Roles::SHIPPER) {
+                @session_name('FF_SESS_SHIPPER');
             } else {
                 $tabParam = !empty($_POST['tab']) ? trim($_POST['tab']) : (!empty($_GET['tab']) ? trim($_GET['tab']) : '');
                 if ($tabParam && $tabParam !== 'admin') {
@@ -79,8 +81,25 @@ class AuthService {
         $_SESSION['user_role_id'] = $roleId;
         $_SESSION['user_role']    = $roleName;
         $_SESSION['user_avatar']  = $user['avatar_url'] ?? '';
+        if ($roleId === Roles::SHIPPER) {
+            $_SESSION['shipper_user'] = [
+                'id' => (int)$user['id'],
+                'full_name' => $user['full_name'],
+                'name' => $user['full_name'],
+                'email' => $user['email'] ?? '',
+                'phone' => $user['phone'] ?? '',
+                'role_id' => $roleId,
+                'role' => $roleName,
+                'avatar' => $user['avatar_url'] ?? '',
+                'avatar_url' => $user['avatar_url'] ?? '',
+            ];
+            $_SESSION['shipper_user_id'] = (int)$user['id'];
+            $_SESSION['shipper_role_id'] = $roleId;
+        }
 
-        $redirectUrl = ($roleId === Roles::ADMIN || $roleId === Roles::STAFF) ? '/admin/index.php' : '/index.php';
+        $redirectUrl = ($roleId === Roles::ADMIN || $roleId === Roles::STAFF)
+            ? '/admin/index.php'
+            : ($roleId === Roles::SHIPPER ? '/shipper/index.php' : '/index.php');
 
         return [
             'token' => $token,

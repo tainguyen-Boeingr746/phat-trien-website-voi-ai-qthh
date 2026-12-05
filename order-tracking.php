@@ -90,6 +90,15 @@ if (!$order) {
     die("Không tìm thấy đơn hàng $orderCode.");
 }
 
+$canViewShipper = $isManager
+    || ($currentUser && !empty($order['customer_id']) && (int)$currentUser['id'] === (int)$order['customer_id']);
+$shipperInfo = ['full_name' => '', 'phone' => ''];
+if ($canViewShipper && !empty($order['shipper_id'])) {
+    $shipperStmt = $db->prepare("SELECT full_name, phone FROM users WHERE id = ? AND role_id = 4 LIMIT 1");
+    $shipperStmt->execute([(int)$order['shipper_id']]);
+    $shipperInfo = $shipperStmt->fetch(PDO::FETCH_ASSOC) ?: $shipperInfo;
+}
+
 // Lấy danh sách món trong đơn
 $itemStmt = $db->prepare("SELECT * FROM order_items WHERE order_id = ?");
 $itemStmt->execute([$order['id']]);
@@ -883,6 +892,19 @@ require_once ROOT_PATH . '/includes/header.php';
           </div>
         </div>
 
+        <?php if ($canViewShipper): ?>
+          <div class="ot-field-item">
+            <div class="ot-field-icon" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="17" r="3"/><circle cx="18" cy="17" r="3"/><path d="M9 17h6l-3-7h4l2 4M6 14l2-4h5"/></svg>
+            </div>
+            <div>
+              <span class="ot-field-label">Tài xế giao hàng</span>
+              <span class="ot-field-val" id="ot-disp-shipper-name"><?= escapeHtml($shipperInfo['full_name'] ?: 'Chưa được phân công') ?></span>
+              <a class="ot-field-val" id="ot-disp-shipper-phone" href="<?= !empty($shipperInfo['phone']) ? 'tel:' . escapeHtml($shipperInfo['phone']) : '#' ?>" <?= empty($shipperInfo['phone']) ? 'hidden' : '' ?>><?= escapeHtml($shipperInfo['phone'] ?? '') ?></a>
+            </div>
+          </div>
+        <?php endif; ?>
+
         <?php if (!empty($order['note_for_restaurant'])): ?>
           <div class="ot-field-item">
             <div class="ot-field-icon" aria-hidden="true">
@@ -1195,7 +1217,18 @@ require_once ROOT_PATH . '/includes/header.php';
     let currentStepVal = <?= (int)$currentStep ?>;
     let trackingTimerId = null;
 
-    function applyTrackingUpdate(newStatus, newPaymentStatus) {
+    function applyTrackingUpdate(newStatus, newPaymentStatus, shipperName, shipperPhone) {
+      const shipperNameEl = document.getElementById('ot-disp-shipper-name');
+      const shipperPhoneEl = document.getElementById('ot-disp-shipper-phone');
+      if (shipperNameEl && typeof shipperName === 'string') {
+        shipperNameEl.textContent = shipperName.trim() || 'Chưa được phân công';
+      }
+      if (shipperPhoneEl && typeof shipperPhone === 'string') {
+        const normalizedPhone = shipperPhone.trim();
+        shipperPhoneEl.textContent = normalizedPhone;
+        shipperPhoneEl.href = normalizedPhone ? `tel:${normalizedPhone.replace(/[^\d+]/g, '')}` : '#';
+        shipperPhoneEl.hidden = !normalizedPhone;
+      }
       if (newPaymentStatus === 'completed' || newPaymentStatus === 'paid') {
         const payEl = document.getElementById('tracking-payment-status');
         if (payEl) {
@@ -1277,7 +1310,7 @@ require_once ROOT_PATH . '/includes/header.php';
           const d = e.data.data || e.data;
           const code = String(d.id || d.orderCode || d.orderNo || '').replace(/^#/, '');
           if (code === window.TRACKED_ORDER_CODE) {
-            applyTrackingUpdate(d.status || d.order_status, d.paymentStatus || d.payment_status);
+            applyTrackingUpdate(d.status || d.order_status, d.paymentStatus || d.payment_status, d.shipperName, d.shipperPhone);
           }
         } else if (e.data.type === 'payment:updated') {
           const d = e.data.data || e.data;
@@ -1296,7 +1329,7 @@ require_once ROOT_PATH . '/includes/header.php';
       if (!d) return;
       const code = String(d.id || d.orderCode || d.orderNo || '').replace(/^#/, '');
       if (code === window.TRACKED_ORDER_CODE) {
-        applyTrackingUpdate(d.status || d.order_status, d.paymentStatus || d.payment_status);
+        applyTrackingUpdate(d.status || d.order_status, d.paymentStatus || d.payment_status, d.shipperName, d.shipperPhone);
       }
     });
 
@@ -1306,11 +1339,14 @@ require_once ROOT_PATH . '/includes/header.php';
         const pollUrl = (typeof window.getApiUrl === 'function')
           ? window.getApiUrl('api/realtime.php')
           : ((window.BASE_URL || '').replace(/\/+$/, '') + '/api/realtime.php');
-        const res = await fetch(`${pollUrl}?action=poll&orderCode=${encodeURIComponent(window.TRACKED_ORDER_CODE)}`);
+        const res = await fetch(`${pollUrl}?action=poll&orderCode=${encodeURIComponent(window.TRACKED_ORDER_CODE)}`, {
+          credentials: 'same-origin',
+          headers: { 'Accept': 'application/json' }
+        });
         const json = await res.json();
         if (json.success && json.data && json.data.trackedOrder) {
           const ord = json.data.trackedOrder;
-          applyTrackingUpdate(ord.order_status, ord.payment_status);
+          applyTrackingUpdate(ord.order_status, ord.payment_status, ord.shipper_name, ord.shipper_phone);
         }
       } catch (e) {}
     }

@@ -7,7 +7,12 @@ require_once ROOT_PATH . '/helpers/response.php';
 require_once ROOT_PATH . '/helpers/ad_popups.php';
 require_once ROOT_PATH . '/helpers/notifications.php';
 
-requireAdminOrStaff();
+if (!isLoggedIn()) {
+    jsonError('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.', 401);
+}
+if (!isAdminOrStaff()) {
+    jsonError('Bạn không có quyền sử dụng API quản trị.', 403);
+}
 $currentUser = currentUser();
 $db = getDB();
 
@@ -35,13 +40,45 @@ switch ($action) {
         }
         unset($prod);
 
-        $ordersRaw = $db->query("SELECT * FROM realtime_orders ORDER BY id DESC LIMIT 200")->fetchAll();
+        $ordersRaw = $db->query(
+            "SELECT o.order_code, o.order_status, o.shipper_id, o.created_at, o.recipient_name,
+                    o.recipient_phone, o.delivery_address, o.total_amount, o.payment_method,
+                    o.payment_status, ro.order_data, ro.status AS realtime_status,
+                    r.name AS restaurant_name, shipper.full_name AS shipper_name,
+                    shipper.phone AS shipper_phone
+             FROM orders o
+             LEFT JOIN realtime_orders ro ON ro.order_code = o.order_code
+             LEFT JOIN restaurants r ON r.id = o.restaurant_id
+             LEFT JOIN users shipper ON shipper.id = o.shipper_id
+             ORDER BY o.id DESC LIMIT 200"
+        )->fetchAll(PDO::FETCH_ASSOC);
         $orders = [];
         foreach ($ordersRaw as $row) {
-            $data = json_decode($row['order_data'], true) ?: [];
+            $data = json_decode((string)($row['order_data'] ?? ''), true) ?: [];
+            $status = strtolower((string)($row['order_status'] ?: $row['realtime_status'] ?: 'pending'));
+            if ($status === 'placed') {
+                $status = 'pending';
+            } elseif ($status === 'completed') {
+                $status = 'delivered';
+            }
             $data['id'] = $row['order_code'];
-            $data['status'] = $row['status'];
+            $data['orderNo'] = '#' . $row['order_code'];
+            $data['orderCode'] = $row['order_code'];
+            $data['customer'] = $row['recipient_name'];
+            $data['recipient'] = [
+                'name' => $row['recipient_name'],
+                'phone' => $row['recipient_phone'],
+                'address' => $row['delivery_address'],
+            ];
+            $data['total'] = (float)$row['total_amount'];
+            $data['paymentMethod'] = $row['payment_method'];
+            $data['paymentStatus'] = $row['payment_status'];
+            $data['restaurantName'] = $row['restaurant_name'] ?? '';
+            $data['status'] = $status;
             $data['createdAt'] = $row['created_at'];
+            $data['shipperId'] = $row['shipper_id'] ? (int)$row['shipper_id'] : null;
+            $data['shipperName'] = $row['shipper_name'] ?? '';
+            $data['shipperPhone'] = $row['shipper_phone'] ?? '';
             $orders[] = $data;
         }
 
@@ -64,6 +101,77 @@ switch ($action) {
             'restaurants' => $restaurants,
             'reviews'     => $reviews,
             'currentUser' => $currentUser,
+        ]);
+        break;
+
+    case 'assign_shipper':
+        $orderCode = preg_replace('/^#/', '', trim((string)($body['orderCode'] ?? '')));
+        $shipperId = array_key_exists('shipperId', $body) ? filter_var($body['shipperId'], FILTER_VALIDATE_INT) : false;
+        if ($orderCode === '' || $shipperId === false || $shipperId < 0) {
+            jsonError('Mã đơn hàng hoặc tài xế không hợp lệ.', 400);
+        }
+
+        $orderStmt = $db->prepare('SELECT id, order_status, shipper_id FROM orders WHERE order_code = ? LIMIT 1');
+        $orderStmt->execute([$orderCode]);
+        $order = $orderStmt->fetch(PDO::FETCH_ASSOC);
+        if (!$order) {
+            jsonError('Không tìm thấy đơn hàng.', 404);
+        }
+        if (in_array(strtolower((string)$order['order_status']), ['completed', 'cancelled'], true)) {
+            jsonError('Không thể phân công lại đơn đã hoàn tất hoặc đã hủy.', 409);
+        }
+
+        $shipper = null;
+        if ($shipperId > 0) {
+            $shipperStmt = $db->prepare(
+                "SELECT id, full_name, phone FROM users WHERE id = ? AND role_id = 4 AND status = 'active' LIMIT 1"
+            );
+            $shipperStmt->execute([$shipperId]);
+            $shipper = $shipperStmt->fetch(PDO::FETCH_ASSOC);
+            if (!$shipper) {
+                jsonError('Tài khoản tài xế không tồn tại hoặc đang bị khóa.', 400);
+            }
+        }
+
+        $assignStmt = $db->prepare(
+            "UPDATE orders SET shipper_id = ?, updated_at = NOW()
+             WHERE id = ? AND order_status NOT IN ('completed', 'cancelled')"
+        );
+        $assignStmt->execute([$shipperId > 0 ? $shipperId : null, (int)$order['id']]);
+        if ($assignStmt->rowCount() === 0) {
+            $currentStmt = $db->prepare('SELECT order_status, shipper_id FROM orders WHERE id = ? LIMIT 1');
+            $currentStmt->execute([(int)$order['id']]);
+            $currentOrder = $currentStmt->fetch(PDO::FETCH_ASSOC);
+            if (!$currentOrder || in_array(strtolower((string)$currentOrder['order_status']), ['completed', 'cancelled'], true)) {
+                jsonError('Không thể phân công lại đơn đã hoàn tất hoặc đã hủy.', 409);
+            }
+            if ((int)($currentOrder['shipper_id'] ?? 0) !== $shipperId) {
+                jsonError('Đơn hàng vừa được phân công ở nơi khác. Vui lòng tải lại danh sách.', 409);
+            }
+        }
+        $realtimeStmt = $db->prepare('UPDATE realtime_orders SET updated_at = NOW() WHERE order_code = ?');
+        $realtimeStmt->execute([$orderCode]);
+
+        if ($shipper && (int)($order['shipper_id'] ?? 0) !== $shipperId) {
+            createUserNotification(
+                $db,
+                $shipperId,
+                "Đơn giao mới #{$orderCode}",
+                "Bạn được phân công giao đơn hàng #{$orderCode}.",
+                'order_status',
+                [
+                    'category' => 'shipper_assignment',
+                    'orderCode' => $orderCode,
+                    'url' => 'shipper/index.php',
+                ]
+            );
+        }
+
+        jsonSuccess('Đã cập nhật phân công tài xế.', [
+            'orderCode' => $orderCode,
+            'shipperId' => $shipper ? $shipperId : null,
+            'shipperName' => $shipper['full_name'] ?? '',
+            'shipperPhone' => $shipper['phone'] ?? '',
         ]);
         break;
 

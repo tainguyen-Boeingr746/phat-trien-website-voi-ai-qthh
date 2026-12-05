@@ -182,21 +182,26 @@ $footerConfig = $footerRaw ? json_decode($footerRaw, true) : [
 ];
 
 // 3. Orders
-$ordersRaw = $db->query("SELECT o.order_code, o.total_amount, o.order_status, o.created_at, o.recipient_name, o.recipient_phone, o.delivery_address AS recipient_address,
+$ordersRaw = $db->query("SELECT o.order_code, o.total_amount, o.order_status, o.shipper_id,
+                                shipper.full_name AS shipper_name, shipper.phone AS shipper_phone,
+                                o.created_at, o.recipient_name, o.recipient_phone, o.delivery_address AS recipient_address,
                                 ro.order_data, ro.status AS rt_status,
                                 COALESCE(p.payment_method, o.payment_method) AS payment_method,
                                 COALESCE(p.status, o.payment_status) AS payment_status
                          FROM orders o
                          LEFT JOIN realtime_orders ro ON ro.order_code = o.order_code
                          LEFT JOIN realtime_payments p ON p.order_code = o.order_code
+                         LEFT JOIN users shipper ON shipper.id = o.shipper_id
                          ORDER BY o.id DESC LIMIT 200")->fetchAll();
 $orders = [];
 $statusMap = [
     'pending' => 'Chờ xác nhận',
     'awaiting_payment' => 'Chờ thanh toán',
+    'confirmed' => 'Đã xác nhận',
     'preparing' => 'Đang chuẩn bị',
     'delivering' => 'Đang giao',
     'delivered' => 'Đã giao',
+    'completed' => 'Đã giao',
     'cancelled' => 'Đã hủy'
 ];
 
@@ -222,6 +227,9 @@ foreach ($ordersRaw as $row) {
         'date' => date('d/m/Y H:i', strtotime($row['created_at'])),
         'createdAt' => $row['created_at'],
         'status' => $stVN,
+        'shipperId' => $row['shipper_id'] ? (int)$row['shipper_id'] : null,
+        'shipperName' => $row['shipper_name'] ?? '',
+        'shipperPhone' => $row['shipper_phone'] ?? '',
         'items' => $data['items'] ?? []
     ];
 }
@@ -9294,6 +9302,20 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
       color: #ffffff;
     }
 
+    .content > .table-panel .order-shipper-select {
+      max-width: 150px;
+      min-height: 31px;
+      padding: 5px 25px 5px 8px;
+      border: 1px solid #fed7aa;
+      border-radius: 8px;
+      background: #fffaf5;
+      color: #9a3412;
+      font: inherit;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
     .content > .table-panel .table-footer {
       display: flex;
       flex-wrap: wrap;
@@ -14135,7 +14157,10 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         };
         const raw = String(update.status || update.order_status || '').toLowerCase();
         const displayStatus = update.displayStatus || rawMap[raw] || update.status || '';
-        if (!displayStatus) return;
+        const hasShipperUpdate = Object.prototype.hasOwnProperty.call(update, 'shipperId')
+          || Object.prototype.hasOwnProperty.call(update, 'shipperName')
+          || Object.prototype.hasOwnProperty.call(update, 'shipperPhone');
+        if (!displayStatus && !hasShipperUpdate) return;
 
         const record = data.orders.find((item) => String(item.id).replace(/^#/, '') === code);
         if (!record) {
@@ -14143,9 +14168,23 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           refreshLifetimeOrderStats();
           return;
         }
-        if (record.status === displayStatus && (!update.paymentStatus || record.paymentStatus === update.paymentStatus)) return;
-        record.status = displayStatus;
-        record.statusText = displayStatus;
+        const nextShipperId = update.shipperId ? Number(update.shipperId) : null;
+        const shipperChanged = hasShipperUpdate
+          && (Number(record.shipperId || 0) !== Number(nextShipperId || 0)
+            || (update.shipperName !== undefined && record.shipperName !== update.shipperName)
+            || (update.shipperPhone !== undefined && record.shipperPhone !== update.shipperPhone));
+        if ((!displayStatus || record.status === displayStatus)
+          && (!update.paymentStatus || record.paymentStatus === update.paymentStatus)
+          && !shipperChanged) return;
+        if (displayStatus) {
+          record.status = displayStatus;
+          record.statusText = displayStatus;
+        }
+        if (hasShipperUpdate) {
+          record.shipperId = nextShipperId;
+          record.shipperName = update.shipperName || '';
+          record.shipperPhone = update.shipperPhone || '';
+        }
         if (update.paymentStatus === 'completed') {
           record.paymentStatus = 'completed';
           record.paymentLabel = 'Đã thanh toán';
@@ -14155,7 +14194,9 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         if (displayStatus === 'Đã giao' || displayStatus === 'Đã hủy') {
           refreshLifetimeOrderStats();
         }
-        showToast(`Đơn #${code} đã cập nhật: ${displayStatus}.`);
+        showToast(shipperChanged
+          ? `Đơn #${code} đã cập nhật phân công tài xế.`
+          : `Đơn #${code} đã cập nhật: ${displayStatus}.`);
       }
 
       function handlePaymentUpdate(update) {
@@ -14842,8 +14883,21 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
               return `<td>${escapeHtml(value)}</td>`;
             }).join('');
             const detailBtn = `<button class="action-button" type="button" data-action="detail" data-id="${escapeHtml(record.id)}" aria-label="Xem chi tiết ${escapeHtml(record.name || record.orderNo || record.email || '')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>Chi tiết</button>`;
+            const activeShippers = (data.users || []).filter((user) => Number(user.roleId) === 4 && user.status === 'Đang hoạt động');
+            if (collection === 'orders' && record.shipperId && !activeShippers.some((user) => Number(user.id) === Number(record.shipperId))) {
+              activeShippers.unshift({ id: record.shipperId, name: record.shipperName || 'Tài xế đã khóa' });
+            }
+            const shipperOptions = activeShippers.map((user) => {
+              const label = user.status === 'Đang hoạt động' ? user.name : `${user.name} (không hoạt động)`;
+              return `<option value="${escapeHtml(user.id)}" ${Number(user.id) === Number(record.shipperId) ? 'selected' : ''}>${escapeHtml(label)}</option>`;
+            }).join('');
+            const shipperSelect = collection === 'orders'
+              ? `<select class="order-shipper-select" data-action="assign-shipper" data-id="${escapeHtml(record.id)}" aria-label="Phân công tài xế cho đơn ${escapeHtml(record.orderNo || record.id)}" ${['Đã giao', 'Đã hủy'].includes(record.status) ? 'disabled' : ''}>
+                   <option value="" ${!record.shipperId ? 'selected' : ''}>${activeShippers.length ? 'Chọn tài xế' : 'Chưa có tài xế'}</option>${shipperOptions}
+                 </select>`
+              : '';
             const orderActions = collection === 'orders'
-              ? `${detailBtn}<button class="action-button" type="button" data-action="edit" data-id="${escapeHtml(record.id)}" aria-label="Cập nhật ${escapeHtml(record.orderNo || '')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m14 5 5 5M4 20l4.5-1 11-11a2.1 2.1 0 0 0-3-3l-11 11z"/></svg>Cập nhật</button>`
+              ? `${shipperSelect}${detailBtn}`
               : (collection === 'users' && !isSuperAdmin
                 ? `${detailBtn}<span class="status-pill status-active" style="font-size:11px; padding:4px 8px; color:var(--muted); background:#f1f5f9;">Chỉ xem</span>`
                 : `${detailBtn}<button class="action-button" type="button" data-action="edit" data-id="${escapeHtml(record.id)}" aria-label="Sửa ${escapeHtml(record.name || record.email || '')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m14 5 5 5M4 20l4.5-1 11-11a2.1 2.1 0 0 0-3-3l-11 11z"/></svg>Sửa</button><button class="action-button delete" type="button" data-action="delete" data-id="${escapeHtml(record.id)}" aria-label="Xóa ${escapeHtml(record.name || record.email || '')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M5 7l1 14h12l1-14M9 7V4h6v3"/></svg>Xóa</button>`);
@@ -15538,6 +15592,63 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
       window.addEventListener('scroll', () => closeOrderStatusMenus(), true);
 
       tableBody.addEventListener('change', async (event) => {
+        const shipperSelect = event.target.closest('select[data-action="assign-shipper"]');
+        if (shipperSelect) {
+          const record = data.orders.find((item) => String(item.id) === String(shipperSelect.dataset.id));
+          if (!record) return;
+          const previousShipperId = record.shipperId ? String(record.shipperId) : '';
+          const nextShipperId = shipperSelect.value;
+          if (nextShipperId === previousShipperId) return;
+          shipperSelect.disabled = true;
+          try {
+            const response = await fetch('api.php', {
+              method: 'POST',
+              credentials: 'same-origin',
+              headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+              body: JSON.stringify({
+                action: 'assign_shipper',
+                orderCode: String(record.orderNo || record.id).replace(/^#/, ''),
+                shipperId: nextShipperId ? Number(nextShipperId) : 0
+              })
+            });
+            const contentType = response.headers.get('content-type') || '';
+            if (!contentType.includes('application/json')) {
+              throw new Error(response.status === 401
+                ? 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'
+                : 'Máy chủ không trả về phản hồi JSON. Vui lòng tải lại trang hoặc kiểm tra nhật ký máy chủ.');
+            }
+            const result = await response.json();
+            if (!response.ok || !result.success) throw new Error(result.message || 'Không thể phân công tài xế.');
+            record.shipperId = result.data.shipperId;
+            record.shipperName = result.data.shipperName;
+            record.shipperPhone = result.data.shipperPhone;
+            try {
+              const channel = new BroadcastChannel('fastfood_realtime');
+              channel.postMessage({
+                type: 'order:updated',
+                data: {
+                  id: String(record.orderNo || record.id).replace(/^#/, ''),
+                  orderCode: String(record.orderNo || record.id).replace(/^#/, ''),
+                  shipperId: result.data.shipperId,
+                  shipperName: result.data.shipperName,
+                  shipperPhone: result.data.shipperPhone
+                }
+              });
+              channel.close();
+            } catch (error) {
+              console.warn('[Shipper assignment broadcast]', error);
+            }
+            renderTable();
+            showToast(result.message || 'Đã cập nhật tài xế giao hàng.');
+          } catch (error) {
+            shipperSelect.value = previousShipperId;
+            showToast(error.message || 'Không thể phân công tài xế.', true);
+          } finally {
+            shipperSelect.disabled = false;
+          }
+          return;
+        }
+
         const select = event.target.closest('select[data-action="change-status"]');
         if (!select) return;
         const collection = sections[activeSection].collection;

@@ -8,6 +8,8 @@ require_once __DIR__ . '/config/config.php';
 if (isLoggedIn() && empty($_POST) && !isset($_GET['switch'])) {
     if (isAdminOrStaff()) {
         header('Location: ' . BASE_URL . '/admin/index.php');
+    } elseif (isShipper()) {
+        header('Location: ' . BASE_URL . '/shipper/index.php');
     } else {
         header('Location: ' . getUrl('index.php'));
     }
@@ -47,7 +49,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($valid) {
             $isAdminRole = ((int)$user['role_id'] === 1 || (int)$user['role_id'] === 5);
-            $targetSessName = $isAdminRole ? 'FF_SESS_ADMIN' : 'FASTFOOD_SESSID';
+            $isShipperRole = (int)$user['role_id'] === 4;
+            $targetSessName = $isAdminRole
+                ? 'FF_SESS_ADMIN'
+                : ($isShipperRole ? 'FF_SESS_SHIPPER' : 'FASTFOOD_SESSID');
 
             if (session_status() === PHP_SESSION_ACTIVE && session_name() !== $targetSessName) {
                 session_write_close();
@@ -71,6 +76,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     header('Location: ' . BASE_URL . '/admin/index.php');
                 }
                 exit;
+            } elseif ($isShipperRole) {
+                setUserSession($user, 'shipper');
+                header('Location: ' . BASE_URL . '/shipper/index.php');
+                exit;
             } else {
                 // Khách hàng lưu vào phiên làm việc Khách hàng (FASTFOOD_SESSID)
                 setUserSession($user, 'customer');
@@ -82,7 +91,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 unset($_SESSION['show_voucher_claim_modal']);
                 unset($_SESSION['pending_voucher_user']);
 
-                if ($redirect && strpos($redirect, 'admin') === false) {
+                if ($redirect && strpos($redirect, 'admin') === false && strpos($redirect, 'shipper') === false) {
                     header('Location: ' . $redirect);
                 } else {
                     header('Location: ' . getUrl('index.php'));

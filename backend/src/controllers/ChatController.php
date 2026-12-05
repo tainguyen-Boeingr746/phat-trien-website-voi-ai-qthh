@@ -67,12 +67,27 @@ class ChatController extends BaseController {
             }
         }
 
-        // Hỗ trợ phiên PHP Session khách hàng (hỗ trợ cả FASTFOOD_SESSID, FF_SESS_ADMIN và tab độc lập FF_SESS_*)
+        // Ưu tiên phiên của tab gọi API thay vì cookie đầu tiên cùng được gửi trên origin.
         if (session_status() === PHP_SESSION_NONE) {
-            if (!empty($_COOKIE['FASTFOOD_SESSID'])) {
+            $requestUri = $_SERVER['REQUEST_URI'] ?? '';
+            $referer = $_SERVER['HTTP_REFERER'] ?? '';
+            $requestedRole = $_SERVER['HTTP_X_REQUESTED_ROLE'] ?? '';
+            $isShipperContext = strcasecmp($requestedRole, 'shipper') === 0
+                || strpos($requestUri, '/shipper') !== false
+                || strpos($referer, '/shipper') !== false;
+            $isAdminContext = strcasecmp($requestedRole, 'admin') === 0
+                || strpos($requestUri, '/admin') !== false
+                || strpos($referer, '/admin') !== false;
+            if ($isAdminContext) {
+                session_name('FF_SESS_ADMIN');
+            } elseif ($isShipperContext) {
+                session_name('FF_SESS_SHIPPER');
+            } elseif (!empty($_COOKIE['FASTFOOD_SESSID'])) {
                 session_name('FASTFOOD_SESSID');
             } elseif (!empty($_COOKIE['FF_SESS_ADMIN'])) {
                 session_name('FF_SESS_ADMIN');
+            } elseif (!empty($_COOKIE['FF_SESS_SHIPPER'])) {
+                session_name('FF_SESS_SHIPPER');
             } else {
                 foreach ($_COOKIE as $k => $v) {
                     if (str_starts_with($k, 'FF_SESS_')) {
@@ -84,8 +99,10 @@ class ChatController extends BaseController {
             @session_start();
         }
 
-        $sessUserId = $_SESSION['user_id'] ?? null;
-        $sessUserName = $_SESSION['user_name'] ?? null;
+        $sessUserId = $_SESSION['user_id'] ?? $_SESSION['shipper_user_id'] ?? $_SESSION['admin_user_id'] ?? null;
+        $sessUserName = $_SESSION['user_name']
+            ?? $_SESSION['shipper_user_name']
+            ?? ($_SESSION['admin_user']['full_name'] ?? null);
         // Mở khóa file session ngay lập tức để giải phóng tiến trình PHP đơn luồng
         session_write_close();
 
@@ -196,10 +213,25 @@ class ChatController extends BaseController {
         }
 
         if (!$userId && session_status() === PHP_SESSION_NONE) {
-            if (!empty($_COOKIE['FASTFOOD_SESSID'])) {
+            $requestUri = $_SERVER['REQUEST_URI'] ?? '';
+            $referer = $_SERVER['HTTP_REFERER'] ?? '';
+            $requestedRole = $_SERVER['HTTP_X_REQUESTED_ROLE'] ?? '';
+            $isShipperContext = strcasecmp($requestedRole, 'shipper') === 0
+                || strpos($requestUri, '/shipper') !== false
+                || strpos($referer, '/shipper') !== false;
+            $isAdminContext = strcasecmp($requestedRole, 'admin') === 0
+                || strpos($requestUri, '/admin') !== false
+                || strpos($referer, '/admin') !== false;
+            if ($isAdminContext) {
+                session_name('FF_SESS_ADMIN');
+            } elseif ($isShipperContext) {
+                session_name('FF_SESS_SHIPPER');
+            } elseif (!empty($_COOKIE['FASTFOOD_SESSID'])) {
                 session_name('FASTFOOD_SESSID');
             } elseif (!empty($_COOKIE['FF_SESS_ADMIN'])) {
                 session_name('FF_SESS_ADMIN');
+            } elseif (!empty($_COOKIE['FF_SESS_SHIPPER'])) {
+                session_name('FF_SESS_SHIPPER');
             } else {
                 foreach ($_COOKIE as $k => $v) {
                     if (str_starts_with($k, 'FF_SESS_')) {
@@ -209,8 +241,9 @@ class ChatController extends BaseController {
                 }
             }
             @session_start();
-            if (!empty($_SESSION['user_id'])) {
-                $userId = (int)$_SESSION['user_id'];
+            $sessionUserId = (int)($_SESSION['user_id'] ?? $_SESSION['shipper_user_id'] ?? $_SESSION['admin_user_id'] ?? 0);
+            if ($sessionUserId > 0) {
+                $userId = $sessionUserId;
             }
             session_write_close();
         }

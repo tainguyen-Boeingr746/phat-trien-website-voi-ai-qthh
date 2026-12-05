@@ -42,7 +42,8 @@ switch ($action) {
         $notifInit   = !empty($body['notifInit'] ?? $_GET['notifInit'] ?? 0);
         $lastOrderUpdate = trim($body['lastOrderUpdate'] ?? $_GET['lastOrderUpdate'] ?? '');
         $orderCode   = trim($body['orderCode'] ?? $_GET['orderCode'] ?? '');
-        $customerId  = (int)($body['customerId'] ?? $_GET['customerId'] ?? ($currentUser['id'] ?? 0));
+        $requestedCustomerId = (int)($body['customerId'] ?? $_GET['customerId'] ?? ($currentUser['id'] ?? 0));
+        $customerId = $isAdminUser ? $requestedCustomerId : (int)($currentUser['id'] ?? 0);
 
         $normalizeOrderStatus = function ($st) {
             $s = strtolower(trim((string)$st));
@@ -92,10 +93,12 @@ switch ($action) {
             }
 
             if ($lastOrderUpdate !== '') {
-                $upStmt = $db->prepare("SELECT o.order_code, o.order_status, COALESCE(p.status, o.payment_status) AS p_status, o.updated_at
+                $upStmt = $db->prepare("SELECT o.order_code, o.order_status, o.shipper_id, u.full_name AS shipper_name, u.phone AS shipper_phone,
+                                               COALESCE(p.status, o.payment_status) AS p_status, o.updated_at
                                         FROM orders o
                                         LEFT JOIN realtime_payments p ON p.order_code = o.order_code
-                                        WHERE o.updated_at > ?
+                                        LEFT JOIN users u ON u.id = o.shipper_id
+                                        WHERE o.updated_at >= ?
                                         ORDER BY o.updated_at DESC LIMIT 50");
                 $upStmt->execute([$lastOrderUpdate]);
                 foreach ($upStmt->fetchAll() as $ur) {
@@ -104,15 +107,21 @@ switch ($action) {
                         'order_status'  => $normalizeOrderStatus($ur['order_status']),
                         'status'        => $normalizeOrderStatus($ur['order_status']),
                         'paymentStatus' => $ur['p_status'],
+                        'shipperId'     => $ur['shipper_id'] ? (int)$ur['shipper_id'] : null,
+                        'shipperName'   => $ur['shipper_name'] ?? '',
+                        'shipperPhone'  => $ur['shipper_phone'] ?? '',
                         'updatedAt'     => $ur['updated_at'],
                     ];
                 }
             }
         } elseif ($customerId > 0 && $lastOrderUpdate !== '') {
-            $upStmt = $db->prepare("SELECT o.order_code, o.order_status, COALESCE(p.status, o.payment_status) AS p_status, o.updated_at
+            $upStmt = $db->prepare("SELECT o.order_code, o.order_status, o.shipper_id,
+                                           u.full_name AS shipper_name, u.phone AS shipper_phone,
+                                           COALESCE(p.status, o.payment_status) AS p_status, o.updated_at
                                     FROM orders o
                                     LEFT JOIN realtime_payments p ON p.order_code = o.order_code
-                                    WHERE o.customer_id = ? AND o.updated_at > ?
+                                    LEFT JOIN users u ON u.id = o.shipper_id
+                                    WHERE o.customer_id = ? AND o.updated_at >= ?
                                     ORDER BY o.updated_at DESC LIMIT 30");
             $upStmt->execute([$customerId, $lastOrderUpdate]);
             foreach ($upStmt->fetchAll() as $ur) {
@@ -121,6 +130,9 @@ switch ($action) {
                     'order_status'  => $normalizeOrderStatus($ur['order_status']),
                     'status'        => $normalizeOrderStatus($ur['order_status']),
                     'paymentStatus' => $ur['p_status'],
+                    'shipperId'     => $ur['shipper_id'] ? (int)$ur['shipper_id'] : null,
+                    'shipperName'   => $ur['shipper_name'] ?? '',
+                    'shipperPhone'  => $ur['shipper_phone'] ?? '',
                     'updatedAt'     => $ur['updated_at'],
                 ];
             }
@@ -128,14 +140,31 @@ switch ($action) {
 
         // B. Nếu đang theo dõi 1 đơn cụ thể (Khách hàng ở order-tracking.php)
         if ($orderCode) {
-            $stmt = $db->prepare("SELECT o.order_code, COALESCE(NULLIF(o.order_status, ''), 'pending') AS order_status, COALESCE(p.status, o.payment_status) AS payment_status, o.total_amount, o.updated_at 
+            $stmt = $db->prepare("SELECT o.order_code, o.customer_id,
+                                         COALESCE(NULLIF(o.order_status, ''), 'pending') AS order_status,
+                                         COALESCE(p.status, o.payment_status) AS payment_status, o.total_amount,
+                                         o.shipper_id, shipper.full_name AS shipper_name, shipper.phone AS shipper_phone,
+                                         o.updated_at
                                   FROM orders o
                                   LEFT JOIN realtime_payments p ON p.order_code = o.order_code
+                                  LEFT JOIN users shipper ON shipper.id = o.shipper_id
                                   WHERE o.order_code = ? LIMIT 1");
             $stmt->execute([$orderCode]);
             $trackedOrder = $stmt->fetch();
             if ($trackedOrder) {
                 $trackedOrder['order_status'] = $normalizeOrderStatus($trackedOrder['order_status']);
+                $canViewShipper = $isAdminUser
+                    || ($currentUser && (int)$currentUser['id'] === (int)$trackedOrder['customer_id']);
+                if (!$canViewShipper) {
+                    $trackedOrder['shipper_id'] = null;
+                    $trackedOrder['shipper_name'] = '';
+                    $trackedOrder['shipper_phone'] = '';
+                } else {
+                    $trackedOrder['shipper_id'] = $trackedOrder['shipper_id'] ? (int)$trackedOrder['shipper_id'] : null;
+                }
+                unset($trackedOrder['customer_id']);
+            } else {
+                $trackedOrder = null;
             }
         }
 
