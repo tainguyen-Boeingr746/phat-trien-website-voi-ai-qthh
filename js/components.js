@@ -348,10 +348,40 @@ const UIComponents = {
   },
 
   // Toggle mobile navigation
-  toggleMobileMenu() {
+  toggleMobileMenu(forceState) {
     const nav = document.querySelector('.nav-menu');
-    if (nav) {
-      nav.classList.toggle('is-mobile-open');
+    const btn = document.getElementById('mobile-menu-btn');
+    if (!nav) return;
+
+    const shouldOpen = typeof forceState === 'boolean'
+      ? forceState
+      : !nav.classList.contains('is-mobile-open');
+
+    nav.classList.toggle('is-mobile-open', shouldOpen);
+    if (btn) {
+      btn.setAttribute('aria-expanded', shouldOpen ? 'true' : 'false');
+      btn.textContent = shouldOpen ? '✕' : '☰';
+    }
+
+    if (!this._mobileMenuListenersBound) {
+      this._mobileMenuListenersBound = true;
+      document.addEventListener('click', (e) => {
+        const curNav = document.querySelector('.nav-menu.is-mobile-open');
+        if (!curNav) return;
+        const header = document.getElementById('site-header');
+        if (header && !header.contains(e.target)) {
+          UIComponents.toggleMobileMenu(false);
+        }
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          const curNav = document.querySelector('.nav-menu.is-mobile-open');
+          if (curNav) UIComponents.toggleMobileMenu(false);
+        }
+      });
+      nav.querySelectorAll('a.nav-link').forEach((link) => {
+        link.addEventListener('click', () => UIComponents.toggleMobileMenu(false));
+      });
     }
   },
 
@@ -677,8 +707,26 @@ const UIComponents = {
     if (overlay) overlay.classList.remove('active');
   },
 
+  initMobileBottomCartSync() {
+    const navBadge = document.getElementById('nav-cart-badge');
+    const mobBadge = document.getElementById('mobile-bottom-cart-badge');
+    if (!navBadge || !mobBadge || this._mobCartObserved) return;
+    this._mobCartObserved = true;
+    const sync = () => {
+      const txt = (navBadge.textContent || '0').trim();
+      const num = parseInt(txt, 10) || 0;
+      mobBadge.textContent = String(num);
+      mobBadge.style.display = num > 0 ? 'flex' : 'none';
+    };
+    sync();
+    if (typeof MutationObserver !== 'undefined') {
+      new MutationObserver(sync).observe(navBadge, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['style'] });
+    }
+  },
+
   // Tự động khởi tạo Trợ lý FASTFOOD AI Chatbot nổi trên toàn hệ thống
   initChatbot() {
+    this.initMobileBottomCartSync();
     if (document.querySelector('script[src*="chatbot.js"]') || window.FASTFOODChatbot) return;
     const script = document.createElement('script');
     script.src = '/js/chatbot.js';

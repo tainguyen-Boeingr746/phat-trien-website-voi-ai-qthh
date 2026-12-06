@@ -49,7 +49,7 @@ require_once ROOT_PATH . '/includes/header.php';
   <section class="policy-section" id="complaints" style="background:#fff; border-radius:14px; padding:1.75rem; box-shadow:0 3px 14px rgba(0,0,0,0.03);">
     <h2 style="font-size:1.3rem; font-weight:800; color:var(--text-main); margin-top:0;">Giải quyết khiếu nại</h2>
     <p>Khi cần phản ánh về đơn hàng, vui lòng chuẩn bị mã đơn và mô tả vấn đề để được hỗ trợ nhanh nhất.</p>
-    <div style="display:flex; gap:1rem; margin-top:1.25rem;">
+    <div style="display:flex; flex-wrap:wrap; gap:0.85rem; margin-top:1.25rem;">
       <a class="btn btn-primary" href="mailto:hotro@fastfood.vn">Gửi email hỗ trợ</a>
       <a class="btn btn-outline" href="<?= getUrl('order-history.php') ?>">Xem đơn hàng của bạn</a>
     </div>

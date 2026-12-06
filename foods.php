@@ -79,7 +79,42 @@ require_once ROOT_PATH . '/includes/header.php';
   </div>
 </div>
 
-<main class="container">
+<main class="container foods-page">
+  <!-- Mobile Quick Category & Sort Chips (GrabFood style) -->
+  <div class="foods-mobile-chips-bar" role="navigation" aria-label="Danh mục món ăn nhanh">
+    <a href="<?= getUrl('foods.php' . ($search ? '?search=' . urlencode($search) : '')) ?>"
+       class="foods-mobile-chip <?= $selectedCat === 'all' ? 'active' : '' ?>">Tất cả</a>
+    <?php foreach ($categories as $cat):
+      $val = $cat['slug'] ?: (string)$cat['id'];
+      $isChecked = ($selectedCat === $val || $selectedCat == $cat['id']);
+      $catHref = getUrl('foods.php?category=' . urlencode($val) . ($search ? '&search=' . urlencode($search) : '') . ($sort !== 'default' ? '&sort=' . urlencode($sort) : ''));
+    ?>
+      <a href="<?= $catHref ?>" class="foods-mobile-chip <?= $isChecked ? 'active' : '' ?>">
+        <?= escapeHtml($cat['name']) ?>
+      </a>
+    <?php endforeach; ?>
+  </div>
+
+  <?php
+    $sortChipList = [
+      'default'    => 'Tất cả',
+      'popular'    => 'Bán chạy',
+      'price-asc'  => 'Giá thấp',
+      'price-desc' => 'Giá cao',
+      'name'       => 'A - Z',
+    ];
+    $baseFoodsQuery = 'foods.php?category=' . urlencode($selectedCat) . ($search ? '&search=' . urlencode($search) : '');
+  ?>
+  <div class="foods-mobile-sort-bar" role="navigation" aria-label="Sắp xếp món ăn">
+    <span class="foods-mobile-sort-label">Sắp xếp:</span>
+    <?php foreach ($sortChipList as $sVal => $sLbl): ?>
+      <a href="<?= getUrl($baseFoodsQuery . '&sort=' . urlencode($sVal)) ?>"
+         class="foods-mobile-sort-chip <?= $sort === $sVal ? 'active' : '' ?>">
+        <?= escapeHtml($sLbl) ?>
+      </a>
+    <?php endforeach; ?>
+  </div>
+
   <div class="layout-with-sidebar">
     
     <!-- Filter Sidebar -->

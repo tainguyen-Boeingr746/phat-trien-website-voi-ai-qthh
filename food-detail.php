@@ -295,9 +295,12 @@ require_once ROOT_PATH . '/includes/header.php';
   gap: 1.05rem;
   position: sticky;
   top: 86px;
+  min-width: 0;
+  max-width: 100%;
 }
 .fd-right-col {
   min-width: 0;
+  max-width: 100%;
 }
 .fd-meta-bar {
   display: flex;
@@ -343,12 +346,32 @@ require_once ROOT_PATH . '/includes/header.php';
 }
 @media (max-width: 960px) {
   .food-detail-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 1.5rem;
     padding: 1.35rem;
   }
   .fd-left-col {
     position: static;
+  }
+}
+@media (max-width: 640px) {
+  .food-detail-grid {
+    padding: 0.95rem;
+    gap: 1.15rem;
+  }
+  .fd-gallery-wrap .food-gallery-main {
+    height: 250px;
+    border-radius: 12px;
+  }
+  .fd-gallery-thumbs {
+    grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
+    gap: 0.45rem;
+  }
+  .fd-gallery-thumb {
+    height: 56px;
+  }
+  .fd-variant-card {
+    padding: 0.95rem;
   }
 }
 
@@ -1058,6 +1081,14 @@ require_once ROOT_PATH . '/includes/header.php';
   .fd-cta-bar .quantity-control {
     grid-column: 1 / -1;
     justify-self: start;
+  }
+  .fd-cta-bar .btn {
+    white-space: normal;
+    height: auto;
+    min-height: 46px;
+    padding: 0.65rem 0.75rem;
+    font-size: 0.86rem;
+    line-height: 1.25;
   }
 }
 

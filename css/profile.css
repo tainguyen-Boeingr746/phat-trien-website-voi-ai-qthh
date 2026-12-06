@@ -1384,6 +1384,7 @@
 .voucher-ticket-right {
   padding: 1.15rem 1.25rem;
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -1959,6 +1960,25 @@
   }
   .active-vouchers-grid {
     grid-template-columns: 1fr;
+  }
+  .voucher-ticket {
+    flex-direction: column;
+  }
+  .voucher-ticket-left {
+    width: 100%;
+    min-width: 0;
+    padding: 0.7rem 1rem;
+    flex-direction: row;
+    justify-content: space-between;
+    border-right: none;
+    border-bottom: 1.5px dashed #cbd5e1;
+  }
+  .voucher-ticket-left::before,
+  .voucher-ticket-left::after {
+    display: none;
+  }
+  .voucher-ticket-right {
+    padding: 0.9rem 1rem;
   }
   .tracker-quick-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));

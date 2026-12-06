@@ -81,11 +81,27 @@ if (!empty($_SESSION['user_favorites']) && is_array($_SESSION['user_favorites'])
       </form>
 
       <!-- Navigation Menu Links -->
-      <nav class="nav-menu" id="main-nav-menu">
+      <nav class="nav-menu" id="main-nav-menu" aria-label="Điều hướng chính">
+        <div class="mobile-drawer-extras">
+          <form action="<?= getUrl('foods.php') ?>" method="GET" class="mobile-nav-search">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#64748b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input type="text" name="search" placeholder="Tìm món ăn, trà sữa, pizza..." value="<?= escapeHtml($_GET['search'] ?? '') ?>" aria-label="Tìm món ăn trên di động">
+            <button type="submit">Tìm</button>
+          </form>
+        </div>
         <a href="<?= getUrl('index.php') ?>" class="nav-link <?= $activeNav === 'home' ? 'active' : '' ?>">Trang Chủ</a>
         <a href="<?= getUrl('foods.php') ?>" class="nav-link <?= $activeNav === 'foods' ? 'active' : '' ?>">Món Ăn</a>
         <a href="<?= getUrl('vouchers.php') ?>" class="nav-link <?= $activeNav === 'vouchers' ? 'active' : '' ?>">Khuyến Mãi</a>
         <a href="<?= getUrl('order-history.php') ?>" class="nav-link <?= $activeNav === 'orders' ? 'active' : '' ?>">Đơn Hàng</a>
+        <?php if (!$currentUser): ?>
+          <div class="mobile-drawer-extras mobile-drawer-auth">
+            <a href="<?= getUrl('login.php') ?>" class="btn btn-outline btn-sm">Đăng Nhập</a>
+            <a href="<?= getUrl('register.php') ?>" class="btn btn-primary btn-sm">Đăng Ký</a>
+          </div>
+        <?php endif; ?>
       </nav>
 
       <!-- Right Actions Controls -->
@@ -275,7 +291,7 @@ if (!empty($_SESSION['user_favorites']) && is_array($_SESSION['user_favorites'])
         <?php endif; ?>
 
         <!-- Mobile Hamburger Toggle -->
-        <button type="button" class="mobile-nav-toggle" id="mobile-menu-btn" onclick="UIComponents.toggleMobileMenu()">☰</button>
+        <button type="button" class="mobile-nav-toggle" id="mobile-menu-btn" aria-expanded="false" aria-controls="main-nav-menu" aria-label="Mở menu điều hướng" onclick="UIComponents.toggleMobileMenu()">☰</button>
       </div>
     </div>
   </header>

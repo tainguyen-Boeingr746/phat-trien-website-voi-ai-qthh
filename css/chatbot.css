@@ -1121,16 +1121,37 @@
   font-weight: 500;
 }
 
-/* 11. Mobile Responsiveness (nằm gọn dưới navbar 70px) */
-@media (max-width: 640px) {
+/* 11. Mobile Responsiveness (nằm gọn trên thanh điều hướng di động) */
+@media (max-width: 768px) {
   .ff-chatbot-wrapper {
-    bottom: 16px;
-    right: 16px;
+    bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+    right: 10px;
+    z-index: 9980;
   }
 
   .ff-chat-trigger {
-    width: 54px;
-    height: 54px;
+    width: 44px;
+    height: 44px;
+    box-shadow: 0 6px 18px rgba(234, 88, 12, 0.35);
+  }
+
+  .ff-trigger-badge {
+    font-size: 9px;
+    padding: 1px 5px;
+    top: -4px;
+    right: -3px;
+  }
+}
+
+@media (max-width: 640px) {
+  .ff-chatbot-wrapper {
+    bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+    right: 10px;
+  }
+
+  .ff-chat-trigger {
+    width: 44px;
+    height: 44px;
   }
 
   .ff-chat-window {
@@ -1138,12 +1159,13 @@
     bottom: 0;
     right: 0;
     left: 0;
+    z-index: 10020;
     width: 100% !important;
-    height: calc(100vh - var(--header-height, 70px) - 10px) !important;
-    height: calc(100dvh - var(--header-height, 70px) - 10px) !important;
+    height: calc(100vh - var(--header-height, 60px) - 6px) !important;
+    height: calc(100dvh - var(--header-height, 60px) - 6px) !important;
     max-width: 100vw !important;
-    max-height: calc(100vh - var(--header-height, 70px) - 10px) !important;
-    max-height: calc(100dvh - var(--header-height, 70px) - 10px) !important;
+    max-height: calc(100vh - var(--header-height, 60px) - 6px) !important;
+    max-height: calc(100dvh - var(--header-height, 60px) - 6px) !important;
     border-radius: 22px 22px 0 0;
     border: none;
   }
@@ -1171,6 +1193,12 @@
     position: fixed;
     top: 16px;
     right: 16px;
+  }
+}
+
+@media (max-width: 420px) {
+  .ff-product-grid {
+    grid-template-columns: 1fr;
   }
 }
 
