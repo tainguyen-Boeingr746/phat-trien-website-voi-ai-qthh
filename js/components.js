@@ -576,7 +576,7 @@ const UIComponents = {
             <div class="modal-footer-toolbar">
               <div class="modal-quantity-control quantity-control">
                 <button class="modal-qty-btn qty-btn" type="button" title="Giảm số lượng" onclick="UIComponents.adjustModalQty(-1, '${product.id}')">−</button>
-                <input type="text" id="modal-qty-input" class="modal-qty-input qty-input" value="1" readonly>
+                <input type="text" id="modal-qty-input" class="modal-qty-input qty-input" value="1" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" oninput="this.value = this.value.replace(/[^0-9]/g, ''); if(window.UIComponents){window.UIComponents.updateModalCalculatedTotal('${product.id}')}" onblur="var _q = parseInt(this.value, 10); if(!_q || _q < 1){_q = 1;} this.value = _q; if(window.UIComponents){window.UIComponents.updateModalCalculatedTotal('${product.id}')}" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}">
                 <button class="modal-qty-btn qty-btn" type="button" title="Tăng số lượng" onclick="UIComponents.adjustModalQty(1, '${product.id}')">+</button>
               </div>
 
