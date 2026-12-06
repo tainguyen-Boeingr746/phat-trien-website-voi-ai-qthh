@@ -313,13 +313,38 @@ const UIComponents = {
     document.body.appendChild(script);
   },
 
-  requireLogin() {
-    const user = window.StorageManager?.getUser();
-    if (user?.isLoggedIn) return true;
+  isAuthenticatedCustomer() {
+    if (typeof window.FASTFOOD_USER !== 'undefined') {
+      return Boolean(window.FASTFOOD_USER && window.FASTFOOD_USER.id);
+    }
+    const user = window.StorageManager?.getUser?.();
+    return Boolean(user?.isLoggedIn && user?.id);
+  },
 
-    const next = `${window.location.pathname}${window.location.search}`;
-    window.location.replace(`/pages/login.html?next=${encodeURIComponent(next)}`);
+  requireCustomerAuth(reason = 'Vui lòng đăng nhập hoặc đăng ký tài khoản để mua hàng.', customRedirect = null) {
+    if (this.isAuthenticatedCustomer()) return true;
+
+    const targetRedirect = customRedirect || `${window.location.pathname}${window.location.search}`;
+    const loginUrl = (typeof window.getApiUrl === 'function')
+      ? window.getApiUrl(`login.php?redirect=${encodeURIComponent(targetRedirect)}`)
+      : ((window.BASE_URL || '').replace(/\/+$/, '') + `/login.php?redirect=${encodeURIComponent(targetRedirect)}`);
+
+    if (typeof this.showToast === 'function') {
+      this.showToast(reason, 'warning');
+    }
+
+    if (!this._authRedirectPending) {
+      this._authRedirectPending = true;
+      setTimeout(() => {
+        this._authRedirectPending = false;
+        window.location.assign(loginUrl);
+      }, 280);
+    }
     return false;
+  },
+
+  requireLogin() {
+    return this.requireCustomerAuth();
   },
 
   // Toggle mobile navigation
@@ -423,6 +448,9 @@ const UIComponents = {
 
   // Modal xem nhanh & tùy biến món ăn (Quick View & Toppings)
   async openFoodModal(productId) {
+    if (!this.requireCustomerAuth('Vui lòng đăng nhập hoặc đăng ký tài khoản để mua hàng.')) {
+      return;
+    }
     let overlay = document.getElementById('food-modal-overlay');
     if (!overlay) {
       overlay = document.createElement('div');
@@ -579,6 +607,10 @@ const UIComponents = {
   },
 
   async confirmAddToCart(productId) {
+    if (!this.requireCustomerAuth('Vui lòng đăng nhập hoặc đăng ký tài khoản để mua hàng.')) {
+      this.closeFoodModal();
+      return;
+    }
     const product = this._currentModalProduct;
     if (!product) return;
 
@@ -615,6 +647,11 @@ const UIComponents = {
         })
       });
       const result = await res.json();
+      if (res.status === 401) {
+        this.closeFoodModal();
+        this.requireCustomerAuth(result.message || 'Vui lòng đăng nhập hoặc đăng ký tài khoản để mua hàng.');
+        return;
+      }
       if (result.success) {
         const toppingText = selectedToppings.length ? ` (kèm ${selectedToppings.length} topping)` : '';
         this.showToast(`Đã thêm ${qty} phần "${product.name}"${toppingText} vào giỏ hàng!`, 'success');

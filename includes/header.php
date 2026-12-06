@@ -9,9 +9,9 @@ $activeNav = $activeNav ?? 'home';
 $currentUser = currentUser();
 $isManager = isAdminOrStaff();
 
-// Đếm số lượng món trong giỏ hàng (Session)
+// Đếm số lượng món trong giỏ hàng (Session - chỉ khi đã đăng nhập)
 $cartCount = 0;
-if (!empty($_SESSION['cart']) && is_array($_SESSION['cart'])) {
+if ($currentUser && !empty($_SESSION['cart']) && is_array($_SESSION['cart'])) {
     foreach ($_SESSION['cart'] as $item) {
         $cartCount += (int)($item['qty'] ?? 1);
     }
@@ -130,14 +130,15 @@ if (!empty($_SESSION['user_favorites']) && is_array($_SESSION['user_favorites'])
               </div>
             </div>
           <?php else: ?>
-            <!-- Cart Link cho khách chưa đăng nhập -->
-            <a href="<?= getUrl('cart.php') ?>" class="cart-btn-link" title="Xem giỏ hàng" aria-label="Xem giỏ hàng">
+            <!-- Cart Link cho khách chưa đăng nhập -> yêu cầu đăng nhập/đăng ký để mua hàng -->
+            <?php $cartRedirectPath = parse_url(getUrl('cart.php'), PHP_URL_PATH) ?: '/cart.php'; ?>
+            <a href="<?= getUrl('login.php?redirect=' . urlencode($cartRedirectPath)) ?>" class="cart-btn-link" title="Đăng nhập để xem giỏ hàng &amp; mua hàng" aria-label="Đăng nhập để xem giỏ hàng">
               <svg class="header-action-svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <circle cx="9" cy="21" r="1"/>
                 <circle cx="20" cy="21" r="1"/>
                 <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
               </svg>
-              <span id="nav-cart-badge" class="cart-counter" style="<?= $cartCount > 0 ? '' : 'display:none;' ?>"><?= $cartCount ?></span>
+              <span id="nav-cart-badge" class="cart-counter" style="display:none;">0</span>
             </a>
           <?php endif; ?>
 

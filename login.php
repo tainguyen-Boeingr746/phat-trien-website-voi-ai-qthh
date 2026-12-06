@@ -17,9 +17,23 @@ if (isLoggedIn() && empty($_POST) && !isset($_GET['switch'])) {
 }
 
 $error = '';
-$redirect = trim($_GET['redirect'] ?? $_POST['redirect'] ?? '');
+$rawRedirect = trim($_GET['redirect'] ?? $_POST['redirect'] ?? '');
+$redirect = '';
+if ($rawRedirect !== '') {
+    $parsed = @parse_url($rawRedirect);
+    if ($parsed && empty($parsed['host']) && !empty($parsed['path']) && str_starts_with($parsed['path'], '/') && !str_starts_with($parsed['path'], '//')) {
+        $redirect = $parsed['path'] . (!empty($parsed['query']) ? '?' . $parsed['query'] : '');
+    } elseif ($parsed && !empty($parsed['host'])) {
+        $baseHost = @parse_url(BASE_URL, PHP_URL_HOST);
+        $curHost = $_SERVER['HTTP_HOST'] ?? '';
+        if ($parsed['host'] === $baseHost || $parsed['host'] . (!empty($parsed['port']) ? ':' . $parsed['port'] : '') === $curHost) {
+            $redirect = ($parsed['path'] ?? '/') . (!empty($parsed['query']) ? '?' . $parsed['query'] : '');
+        }
+    }
+}
 $activeTab = trim($_GET['tab'] ?? $_POST['tab'] ?? '');
 $forAdmin = (($_GET['for'] ?? $_POST['for'] ?? '') === 'admin');
+$authRedirectQuery = $redirect ? ('?redirect=' . urlencode($redirect)) : '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $email    = strtolower(trim($_POST['email'] ?? ''));
@@ -188,11 +202,11 @@ require_once ROOT_PATH . '/includes/header.php';
     <div class="auth-card-box">
       <!-- Tab chuyển đổi giữa Đăng Nhập & Đăng Ký -->
       <div class="auth-tab-switch">
-        <a href="<?= getUrl('login.php') ?>" class="auth-tab-btn active">
+        <a href="<?= getUrl('login.php' . $authRedirectQuery) ?>" class="auth-tab-btn active">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path><polyline points="10 17 15 12 10 7"></polyline><line x1="15" y1="12" x2="3" y2="12"></line></svg>
           Đăng Nhập
         </a>
-        <a href="<?= getUrl('register.php') ?>" class="auth-tab-btn">
+        <a href="<?= getUrl('register.php' . $authRedirectQuery) ?>" class="auth-tab-btn">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="8.5" cy="7" r="4"></circle><line x1="20" y1="8" x2="20" y2="14"></line><line x1="23" y1="11" x2="17" y2="11"></line></svg>
           Đăng Ký
         </a>
@@ -283,7 +297,7 @@ require_once ROOT_PATH . '/includes/header.php';
       <!-- Chuyển sang Đăng Ký -->
       <div class="auth-foot-text">
         Chưa có tài khoản? 
-        <a href="<?= getUrl('register.php') ?>" class="auth-foot-link">Đăng ký ngay</a>
+        <a href="<?= getUrl('register.php' . $authRedirectQuery) ?>" class="auth-foot-link">Đăng ký ngay</a>
       </div>
 
       <!-- Cam kết tin cậy -->

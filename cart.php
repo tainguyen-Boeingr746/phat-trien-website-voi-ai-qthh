@@ -3,6 +3,7 @@
  * FASTFOOD - Giỏ hàng (Shopping Cart)
  */
 require_once __DIR__ . '/config/config.php';
+requireLogin();
 
 $pageTitle = 'Giỏ Hàng Của Bạn - FASTFOOD';
 $activeNav = 'cart';

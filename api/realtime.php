@@ -297,14 +297,12 @@ switch ($action) {
             }
             $isRead = 1;
         } else {
+            if (!$currentUser || empty($currentUser['id'])) {
+                jsonError('Vui lòng đăng nhập hoặc đăng ký tài khoản để chat với cửa hàng.', 401);
+            }
             $senderRole = 'customer';
-            $senderId = $currentUser['id'] ?? 0;
-            if ($targetCustomerId <= 0) {
-                $targetCustomerId = $senderId;
-            }
-            if ($targetCustomerId <= 0) {
-                $targetCustomerId = 7; // Khách vãng lai mặc định
-            }
+            $senderId = (int)$currentUser['id'];
+            $targetCustomerId = $senderId;
             $isRead = 0;
         }
 
@@ -346,9 +344,14 @@ switch ($action) {
      * 3. Lấy lịch sử tin nhắn của một khách hàng
      */
     case 'get_chat_history':
-        $targetCustomerId = (int)($body['customerId'] ?? $_GET['customerId'] ?? ($currentUser['id'] ?? 0));
+        if (!$isAdminUser && (!$currentUser || empty($currentUser['id']))) {
+            jsonError('Vui lòng đăng nhập hoặc đăng ký tài khoản để xem lịch sử chat.', 401);
+        }
+        $targetCustomerId = $isAdminUser
+            ? (int)($body['customerId'] ?? $_GET['customerId'] ?? 0)
+            : (int)($currentUser['id'] ?? 0);
         if ($targetCustomerId <= 0) {
-            $targetCustomerId = 7;
+            jsonError('Không xác định được tài khoản trò chuyện.', 400);
         }
 
         $stmt = $db->prepare("SELECT * FROM chat_messages WHERE customer_id = ? ORDER BY id ASC LIMIT 100");

@@ -1630,3 +1630,100 @@
   box-shadow: none;
 }
 
+/* Guest Login/Register Gate inside Chatbot */
+.ff-chat-window.is-guest-locked #ff-btn-new-chat,
+.ff-chat-window.is-guest-locked #ff-quick-chips-wrap,
+.ff-chat-window.is-guest-locked #ff-chat-upload-preview,
+.ff-chat-window.is-guest-locked #ff-chat-form {
+  display: none !important;
+}
+
+.ff-chat-auth-gate {
+  margin: auto;
+  width: 100%;
+  max-width: 310px;
+  background: linear-gradient(180deg, #ffffff 0%, #fff7ed 100%);
+  border: 1px solid #fed7aa;
+  border-radius: 18px;
+  padding: 22px 18px 20px;
+  text-align: center;
+  box-shadow: 0 10px 28px rgba(234, 88, 12, 0.08);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.ff-auth-gate-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 15px;
+  background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%);
+  border: 1px solid #fdba74;
+  color: #ea580c;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ff-auth-gate-title {
+  margin: 2px 0 0;
+  font-size: 15px;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.35;
+}
+
+.ff-auth-gate-desc {
+  margin: 0;
+  font-size: 12.5px;
+  color: #475569;
+  line-height: 1.5;
+}
+
+.ff-auth-gate-actions {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.ff-auth-gate-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 11px;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+.ff-auth-gate-btn-primary {
+  background: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(234, 88, 12, 0.28);
+}
+
+.ff-auth-gate-btn-primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(234, 88, 12, 0.36);
+  color: #ffffff;
+}
+
+.ff-auth-gate-btn-secondary {
+  background: #ffffff;
+  color: #0f172a;
+  border: 1px solid #e2e8f0;
+}
+
+.ff-auth-gate-btn-secondary:hover {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #ea580c;
+}
+
+

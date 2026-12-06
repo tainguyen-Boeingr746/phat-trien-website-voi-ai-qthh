@@ -2167,6 +2167,9 @@ function calculateDetailTotal() {
 }
 
 async function handleAddToCart(isBuyNow = false) {
+  if (window.UIComponents && !window.UIComponents.requireCustomerAuth('Vui lòng đăng nhập hoặc đăng ký tài khoản để mua hàng.')) {
+    return;
+  }
   try {
     // 1. Toppings
     const selectedToppings = [];
@@ -2208,6 +2211,14 @@ async function handleAddToCart(isBuyNow = false) {
       body: JSON.stringify(payload)
     });
     const result = await res.json();
+    if (res.status === 401) {
+      if (window.UIComponents?.requireCustomerAuth) {
+        window.UIComponents.requireCustomerAuth(result.message || 'Vui lòng đăng nhập hoặc đăng ký tài khoản để mua hàng.');
+      } else {
+        window.location.href = '<?= getUrl('login.php?redirect=') ?>' + encodeURIComponent(window.location.pathname + window.location.search);
+      }
+      return;
+    }
     if (result.success) {
       if (isBuyNow) {
         window.location.href = '<?= getUrl('cart.php') ?>';

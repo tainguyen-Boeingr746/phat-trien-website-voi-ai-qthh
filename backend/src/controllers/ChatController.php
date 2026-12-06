@@ -14,10 +14,85 @@ use FastFood\Constants\HttpStatusCodes;
  */
 class ChatController extends BaseController {
     /**
-     * Nhận và xử lý tin nhắn từ khách hàng (hỗ trợ cả khách đăng nhập và khách vãng lai)
+     * Xác thực người dùng qua JWT Bearer hoặc PHP Session (tuyệt đối không tin body userId giả mạo)
+     */
+    private function resolveAuthenticatedUser(): ?array {
+        $authUserId = null;
+
+        $headers = function_exists('getallheaders') ? getallheaders() : [];
+        $authHeader = $headers['Authorization'] ?? $headers['authorization'] ?? ($_SERVER['HTTP_AUTHORIZATION'] ?? '');
+        if (preg_match('/Bearer\s+(\S+)/i', $authHeader, $matches)) {
+            $payload = JwtConfig::decode($matches[1]);
+            if ($payload && !empty($payload['id'])) {
+                $authUserId = (int)$payload['id'];
+            }
+        }
+
+        $sessUserName = null;
+        if (session_status() === PHP_SESSION_NONE) {
+            $requestUri = $_SERVER['REQUEST_URI'] ?? '';
+            $referer = $_SERVER['HTTP_REFERER'] ?? '';
+            $requestedRole = $_SERVER['HTTP_X_REQUESTED_ROLE'] ?? '';
+            $isShipperContext = strcasecmp($requestedRole, 'shipper') === 0
+                || strpos($requestUri, '/shipper') !== false
+                || strpos($referer, '/shipper') !== false;
+            $isAdminContext = strcasecmp($requestedRole, 'admin') === 0
+                || strpos($requestUri, '/admin') !== false
+                || strpos($referer, '/admin') !== false;
+            if ($isAdminContext) {
+                session_name('FF_SESS_ADMIN');
+            } elseif ($isShipperContext) {
+                session_name('FF_SESS_SHIPPER');
+            } elseif (!empty($_COOKIE['FASTFOOD_SESSID'])) {
+                session_name('FASTFOOD_SESSID');
+            } elseif (!empty($_COOKIE['FF_SESS_ADMIN'])) {
+                session_name('FF_SESS_ADMIN');
+            } elseif (!empty($_COOKIE['FF_SESS_SHIPPER'])) {
+                session_name('FF_SESS_SHIPPER');
+            } else {
+                foreach ($_COOKIE as $k => $v) {
+                    if (str_starts_with($k, 'FF_SESS_')) {
+                        session_name($k);
+                        break;
+                    }
+                }
+            }
+            @session_start();
+        }
+
+        $sessUserId = (int)($_SESSION['user_id'] ?? $_SESSION['shipper_user_id'] ?? $_SESSION['admin_user_id'] ?? 0);
+        $sessUserName = $_SESSION['user_name']
+            ?? $_SESSION['shipper_user_name']
+            ?? ($_SESSION['admin_user']['full_name'] ?? null);
+
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
+
+        if (!$authUserId && $sessUserId > 0) {
+            $authUserId = $sessUserId;
+        }
+
+        if (!$authUserId || $authUserId <= 0) {
+            return null;
+        }
+
+        return [
+            'id'   => (int)$authUserId,
+            'name' => $sessUserName ?: null,
+        ];
+    }
+
+    /**
+     * Nhận và xử lý tin nhắn từ tài khoản đã đăng nhập
      */
     public function handleChat(): void {
         ChatRateLimit::check(60);
+
+        $authUser = $this->resolveAuthenticatedUser();
+        if (!$authUser) {
+            $this->sendError('Vui lòng đăng nhập hoặc đăng ký tài khoản để chat với cửa hàng.', HttpStatusCodes::UNAUTHORIZED, ['code' => 'AUTH_REQUIRED']);
+        }
 
         $body = $this->getJsonBody();
         $message = trim($body['message'] ?? ($body['prompt'] ?? ''));
@@ -53,62 +128,8 @@ class ChatController extends BaseController {
             $sessionId = 'ff_chat_' . bin2hex(random_bytes(6)) . time();
         }
 
-        $userId = null;
-        if (!empty($body['userId'])) {
-            $userId = (int)$body['userId'];
-        }
-
-        $headers = getallheaders();
-        $authHeader = $headers['Authorization'] ?? $headers['authorization'] ?? '';
-        if (preg_match('/Bearer\s+(\S+)/i', $authHeader, $matches)) {
-            $payload = JwtConfig::decode($matches[1]);
-            if ($payload && !empty($payload['id'])) {
-                $userId = (int)$payload['id'];
-            }
-        }
-
-        // Ưu tiên phiên của tab gọi API thay vì cookie đầu tiên cùng được gửi trên origin.
-        if (session_status() === PHP_SESSION_NONE) {
-            $requestUri = $_SERVER['REQUEST_URI'] ?? '';
-            $referer = $_SERVER['HTTP_REFERER'] ?? '';
-            $requestedRole = $_SERVER['HTTP_X_REQUESTED_ROLE'] ?? '';
-            $isShipperContext = strcasecmp($requestedRole, 'shipper') === 0
-                || strpos($requestUri, '/shipper') !== false
-                || strpos($referer, '/shipper') !== false;
-            $isAdminContext = strcasecmp($requestedRole, 'admin') === 0
-                || strpos($requestUri, '/admin') !== false
-                || strpos($referer, '/admin') !== false;
-            if ($isAdminContext) {
-                session_name('FF_SESS_ADMIN');
-            } elseif ($isShipperContext) {
-                session_name('FF_SESS_SHIPPER');
-            } elseif (!empty($_COOKIE['FASTFOOD_SESSID'])) {
-                session_name('FASTFOOD_SESSID');
-            } elseif (!empty($_COOKIE['FF_SESS_ADMIN'])) {
-                session_name('FF_SESS_ADMIN');
-            } elseif (!empty($_COOKIE['FF_SESS_SHIPPER'])) {
-                session_name('FF_SESS_SHIPPER');
-            } else {
-                foreach ($_COOKIE as $k => $v) {
-                    if (str_starts_with($k, 'FF_SESS_')) {
-                        session_name($k);
-                        break;
-                    }
-                }
-            }
-            @session_start();
-        }
-
-        $sessUserId = $_SESSION['user_id'] ?? $_SESSION['shipper_user_id'] ?? $_SESSION['admin_user_id'] ?? null;
-        $sessUserName = $_SESSION['user_name']
-            ?? $_SESSION['shipper_user_name']
-            ?? ($_SESSION['admin_user']['full_name'] ?? null);
-        // Mở khóa file session ngay lập tức để giải phóng tiến trình PHP đơn luồng
-        session_write_close();
-
-        if (!$userId && $sessUserId) {
-            $userId = (int)$sessUserId;
-        }
+        $userId = (int)$authUser['id'];
+        $sessUserName = $authUser['name'] ?? null;
 
         // Tự động phân giải tên thật và thông tin tài khoản từ Database
         if ($userId) {
@@ -199,62 +220,16 @@ class ChatController extends BaseController {
     }
 
     /**
-     * Lấy lịch sử tin nhắn của phiên chat (hỗ trợ cả khách vãng lai và đã đăng nhập)
+     * Lấy lịch sử tin nhắn của phiên chat (bắt buộc đăng nhập)
      */
     public function getHistory(): void {
+        $authUser = $this->resolveAuthenticatedUser();
+        if (!$authUser) {
+            $this->sendError('Vui lòng đăng nhập hoặc đăng ký tài khoản để xem lịch sử chat.', HttpStatusCodes::UNAUTHORIZED, ['code' => 'AUTH_REQUIRED']);
+        }
+
         $sessionId = trim($_GET['sessionId'] ?? '');
-
-        $userId = null;
-        $headers = getallheaders();
-        $authHeader = $headers['Authorization'] ?? $headers['authorization'] ?? '';
-        if (preg_match('/Bearer\s+(\S+)/i', $authHeader, $matches)) {
-            $payload = JwtConfig::decode($matches[1]);
-            if ($payload) $userId = (int)($payload['id'] ?? null);
-        }
-
-        if (!$userId && session_status() === PHP_SESSION_NONE) {
-            $requestUri = $_SERVER['REQUEST_URI'] ?? '';
-            $referer = $_SERVER['HTTP_REFERER'] ?? '';
-            $requestedRole = $_SERVER['HTTP_X_REQUESTED_ROLE'] ?? '';
-            $isShipperContext = strcasecmp($requestedRole, 'shipper') === 0
-                || strpos($requestUri, '/shipper') !== false
-                || strpos($referer, '/shipper') !== false;
-            $isAdminContext = strcasecmp($requestedRole, 'admin') === 0
-                || strpos($requestUri, '/admin') !== false
-                || strpos($referer, '/admin') !== false;
-            if ($isAdminContext) {
-                session_name('FF_SESS_ADMIN');
-            } elseif ($isShipperContext) {
-                session_name('FF_SESS_SHIPPER');
-            } elseif (!empty($_COOKIE['FASTFOOD_SESSID'])) {
-                session_name('FASTFOOD_SESSID');
-            } elseif (!empty($_COOKIE['FF_SESS_ADMIN'])) {
-                session_name('FF_SESS_ADMIN');
-            } elseif (!empty($_COOKIE['FF_SESS_SHIPPER'])) {
-                session_name('FF_SESS_SHIPPER');
-            } else {
-                foreach ($_COOKIE as $k => $v) {
-                    if (str_starts_with($k, 'FF_SESS_')) {
-                        session_name($k);
-                        break;
-                    }
-                }
-            }
-            @session_start();
-            $sessionUserId = (int)($_SESSION['user_id'] ?? $_SESSION['shipper_user_id'] ?? $_SESSION['admin_user_id'] ?? 0);
-            if ($sessionUserId > 0) {
-                $userId = $sessionUserId;
-            }
-            session_write_close();
-        }
-
-        if (!$sessionId && !$userId) {
-            $this->sendSuccess('Lịch sử trống', [
-                'messages'      => [],
-                'supportStatus' => ['adminOnline' => true, 'effectiveBusy' => false, 'aiPaused' => false]
-            ]);
-            return;
-        }
+        $userId = (int)$authUser['id'];
 
         $messages = AiChatService::getHistory($sessionId, $userId);
         $isPaused = $sessionId ? AiChatService::isAiPaused($sessionId) : false;
@@ -268,15 +243,20 @@ class ChatController extends BaseController {
     }
 
     /**
-     * Khởi tạo phiên trò chuyện mới cho khách hàng
+     * Khởi tạo phiên trò chuyện mới cho khách hàng (bắt buộc đăng nhập)
      */
     public function newSession(): void {
+        $authUser = $this->resolveAuthenticatedUser();
+        if (!$authUser) {
+            $this->sendError('Vui lòng đăng nhập hoặc đăng ký tài khoản để bắt đầu trò chuyện.', HttpStatusCodes::UNAUTHORIZED, ['code' => 'AUTH_REQUIRED']);
+        }
+
         $body = $this->getJsonBody();
         $channel = trim($body['channel'] ?? 'ai');
         $isAdminChannel = ($channel === 'admin');
 
         $newSessionId = ($isAdminChannel ? 'admin_sess_' : 'ai_sess_') . bin2hex(random_bytes(6)) . time();
-        AiChatService::getOrCreateSession($newSessionId);
+        AiChatService::getOrCreateSession($newSessionId, (int)$authUser['id'], $authUser['name'] ?? 'Khách hàng');
         $settings = AiChatService::getChatSettings();
 
         $welcome = $isAdminChannel
@@ -539,6 +519,11 @@ class ChatController extends BaseController {
      */
     public function uploadChatImage(): void {
         ChatRateLimit::check(30);
+
+        $authUser = $this->resolveAuthenticatedUser();
+        if (!$authUser) {
+            $this->sendError('Vui lòng đăng nhập hoặc đăng ký tài khoản để gửi hình ảnh.', HttpStatusCodes::UNAUTHORIZED, ['code' => 'AUTH_REQUIRED']);
+        }
 
         if (empty($_FILES['image']) || !isset($_FILES['image']['error'])) {
             $this->sendError('Vui lòng chọn tệp hình ảnh để tải lên.', HttpStatusCodes::BAD_REQUEST);

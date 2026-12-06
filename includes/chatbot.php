@@ -54,7 +54,7 @@ window.FASTFOOD_DATA.products = <?= json_encode(array_map(function($p) {
   </button>
 
   <!-- 2. Chat Window Container -->
-  <section class="ff-chat-window" id="ff-chat-window" role="dialog" aria-modal="true" aria-label="Khung trò chuyện hỗ trợ khách hàng" hidden>
+  <section class="ff-chat-window<?= (function_exists('isLoggedIn') && !isLoggedIn()) ? ' is-guest-locked' : '' ?>" id="ff-chat-window" role="dialog" aria-modal="true" aria-label="Khung trò chuyện hỗ trợ khách hàng" hidden>
     <!-- Chat Header -->
     <header class="ff-chat-header">
       <div class="ff-header-identity">

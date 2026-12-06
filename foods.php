@@ -165,6 +165,9 @@ function toggleFavorite(productId, btn) {
 }
 
 async function addToCart(productId) {
+  if (window.UIComponents && !window.UIComponents.requireCustomerAuth('Vui lòng đăng nhập hoặc đăng ký tài khoản để mua hàng.')) {
+    return;
+  }
   try {
     const res = await fetch('<?= getUrl('api/cart.php') ?>', {
       method: 'POST',
@@ -172,6 +175,14 @@ async function addToCart(productId) {
       body: JSON.stringify({ action: 'add', productId, qty: 1 })
     });
     const result = await res.json();
+    if (res.status === 401) {
+      if (window.UIComponents?.requireCustomerAuth) {
+        window.UIComponents.requireCustomerAuth(result.message || 'Vui lòng đăng nhập hoặc đăng ký tài khoản để mua hàng.');
+      } else {
+        window.location.href = '<?= getUrl('login.php?redirect=') ?>' + encodeURIComponent(window.location.pathname + window.location.search);
+      }
+      return;
+    }
     if (result.success) {
       if (window.UIComponents?.showToast) {
         window.UIComponents.showToast('Đã thêm món vào giỏ hàng!', 'success');

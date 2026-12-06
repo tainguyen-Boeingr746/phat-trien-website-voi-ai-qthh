@@ -164,6 +164,10 @@ function getCartSummary() {
     ];
 }
 
+if (!isLoggedIn()) {
+    jsonError('Vui lòng đăng nhập hoặc đăng ký tài khoản để mua hàng.', 401);
+}
+
 if ($method === 'GET') {
     jsonSuccess('Lấy giỏ hàng thành công', getCartSummary());
 }
