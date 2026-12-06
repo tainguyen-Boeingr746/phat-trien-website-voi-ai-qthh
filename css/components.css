@@ -324,20 +324,26 @@
 .notif-filter-row {
   display: flex;
   align-items: center;
-  gap: 0.35rem;
-  padding: 0.5rem 0.85rem;
+  justify-content: space-between;
+  gap: 0.25rem;
+  padding: 0.45rem 0.7rem;
   background: #fafafa;
   border-bottom: 1px solid #f1f5f9;
   overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.notif-filter-row::-webkit-scrollbar {
+  display: none;
 }
 
 .notif-filter-btn {
   border: 1px solid #e2e8f0;
   background: #ffffff;
   color: #64748b;
-  font-size: 0.72rem;
+  font-size: 0.71rem;
   font-weight: 700;
-  padding: 0.25rem 0.6rem;
+  padding: 0.24rem 0.5rem;
   border-radius: 999px;
   white-space: nowrap;
   cursor: pointer;
@@ -601,13 +607,14 @@
   top: calc(100% + 8px);
   right: 0;
   width: 292px;
-  max-height: min(78vh, 640px);
+  max-height: calc(100vh - 84px);
   overflow-y: auto;
+  scrollbar-width: thin;
   background: #ffffff;
   border-radius: 16px;
   box-shadow: 0 12px 35px rgba(0, 0, 0, 0.12), 0 2px 8px rgba(0, 0, 0, 0.04);
   border: 1px solid rgba(0, 0, 0, 0.08);
-  padding: 0.55rem 0;
+  padding: 0.45rem 0;
   z-index: 1000;
   opacity: 0;
   visibility: hidden;
@@ -634,7 +641,7 @@
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  padding: 0.75rem 1rem 0.65rem;
+  padding: 0.6rem 1rem 0.5rem;
 }
 
 .user-dropdown-avatar {
@@ -693,16 +700,22 @@
 .user-dropdown-divider {
   height: 1px;
   background: #f1f5f9;
-  margin: 0.4rem 0;
+  margin: 0.28rem 0;
+}
+
+.user-dropdown-group-divider {
+  height: 1px;
+  background: #f1f5f9;
+  margin: 0.2rem 0.45rem;
 }
 
 .user-dropdown-list {
   list-style: none;
-  padding: 0.25rem 0.5rem;
+  padding: 0.15rem 0.5rem;
   margin: 0;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
 }
 
 .user-dropdown-item {
@@ -711,7 +724,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 0.52rem 0.85rem;
+  padding: 0.4rem 0.85rem;
   border-radius: 12px;
   border: 1px solid transparent;
   color: var(--text-main);
@@ -817,7 +830,7 @@
 }
 
 .user-dropdown-footer {
-  padding: 0.25rem 0.5rem 0.15rem;
+  padding: 0.15rem 0.5rem 0.1rem;
 }
 
 .user-dropdown-logout-btn {
@@ -825,7 +838,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 0.62rem 0.85rem;
+  padding: 0.5rem 0.85rem;
   border-radius: 12px;
   border: 1px solid transparent;
   color: #dc2626;

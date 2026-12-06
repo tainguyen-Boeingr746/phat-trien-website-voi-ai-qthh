@@ -1287,7 +1287,7 @@ switch ($action) {
                 'Admin đã phản hồi đánh giá của bạn',
                 mb_strimwidth($reply, 0, 140, '...', 'UTF-8'),
                 'admin_update',
-                ['category' => 'admin_update', 'url' => 'food-detail.php?id=' . (int)($revOwner['product_id'] ?? 0)]
+                ['category' => 'admin_update', 'url' => 'food-detail.php?id=' . (int)($revOwner['product_id'] ?? 0) . '#product-reviews-section']
             );
         }
         jsonSuccess('Đã gửi phản hồi tới khách hàng!', ['reply_content' => $reply]);

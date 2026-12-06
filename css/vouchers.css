@@ -1006,11 +1006,12 @@
    3C. KHUNG NHẬP & HIỂN THỊ VOUCHER TẠI GIỎ HÀNG / THANH TOÁN
    ========================================================================== */
 .summary-voucher-box {
-  margin: 0 0 0.9rem;
+  margin: 0 0 0.75rem;
   background: #fffaf5;
   border: 1.5px solid #fed7aa;
-  border-radius: 14px;
-  padding: 0.85rem 0.95rem;
+  border-radius: 13px;
+  padding: 0.65rem 0.75rem;
+  box-shadow: 0 2px 8px rgba(234, 88, 12, 0.04);
   box-sizing: border-box;
   width: 100%;
   overflow: hidden;
@@ -1083,24 +1084,29 @@
 .svb-unified-slots {
   display: flex;
   flex-direction: column;
-  gap: 0.45rem;
-  margin-top: 0.65rem;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+  padding-top: 0.5rem;
+  border-top: 1px dashed #fed7aa;
 }
 
 .svb-slot-card {
-  border-radius: 11px;
-  padding: 0.55rem 0.7rem;
-  border: 1.5px solid #fed7aa;
+  border-radius: 9px;
+  padding: 0.42rem 0.6rem;
+  border: 1px solid #fed7aa;
   background: #ffffff;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.03);
 }
 
 .svb-slot-card.is-ship {
   border-color: #7dd3fc;
+  border-left: 3px solid #0284c7;
   background: linear-gradient(180deg, #f0f9ff 0%, #ffffff 100%);
 }
 
 .svb-slot-card.is-food {
   border-color: #fdba74;
+  border-left: 3px solid #ea580c;
   background: linear-gradient(180deg, #fff7ed 0%, #ffffff 100%);
 }
 
@@ -1134,10 +1140,10 @@
   border: 1px solid #fecaca;
   background: #ffffff;
   color: #dc2626;
-  font-size: 0.72rem;
-  font-weight: 700;
-  padding: 2px 8px;
-  border-radius: 7px;
+  font-size: 0.68rem;
+  font-weight: 750;
+  padding: 0.14rem 0.48rem;
+  border-radius: 6px;
   cursor: pointer;
   white-space: nowrap;
   flex-shrink: 0;
@@ -1155,19 +1161,19 @@
 }
 
 .svb-slot-title {
-  margin-top: 0.28rem;
-  font-size: 0.77rem;
+  margin-top: 0.22rem;
+  font-size: 0.73rem;
   color: #475569;
   font-weight: 600;
-  line-height: 1.35;
+  line-height: 1.3;
 }
 
 .svb-hint-line {
-  margin-top: 0.52rem;
+  margin-top: 0.45rem;
   display: flex;
   align-items: center;
-  gap: 0.4rem;
-  font-size: 0.75rem;
+  gap: 0.35rem;
+  font-size: 0.73rem;
   font-weight: 600;
   color: #0369a1;
 }
@@ -1175,25 +1181,33 @@
 .svb-input-row {
   display: flex;
   align-items: stretch;
-  gap: 0.45rem;
+  gap: 0.4rem;
   width: 100%;
 }
 
 .svb-input-row input {
   flex: 1 1 auto;
   min-width: 0;
-  height: 38px;
-  padding: 0.4rem 0.75rem;
+  height: 34px;
+  padding: 0.3rem 0.65rem;
   border: 1.5px solid #fed7aa;
-  border-radius: 10px;
+  border-radius: 9px;
   background: #ffffff;
   color: #0f172a;
-  font-size: 0.84rem;
+  font-size: 0.8rem;
   font-weight: 750;
   text-transform: uppercase;
-  letter-spacing: 0.4px;
+  letter-spacing: 0.3px;
   outline: none;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.svb-input-row input::placeholder {
+  text-transform: none;
+  letter-spacing: normal;
+  font-weight: 500;
+  font-size: 0.76rem;
+  color: #94a3b8;
 }
 
 .svb-input-row input:focus {
@@ -1203,17 +1217,17 @@
 
 .svb-apply-btn {
   flex: 0 0 auto;
-  height: 38px;
-  padding: 0 0.95rem;
+  height: 34px;
+  padding: 0 0.8rem;
   border: none;
-  border-radius: 10px;
+  border-radius: 9px;
   background: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
   color: #ffffff;
-  font-size: 0.82rem;
+  font-size: 0.78rem;
   font-weight: 800;
   white-space: nowrap;
   cursor: pointer;
-  box-shadow: 0 3px 8px rgba(234, 88, 12, 0.22);
+  box-shadow: 0 2px 6px rgba(234, 88, 12, 0.2);
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
@@ -1237,12 +1251,12 @@
   color: #ffffff;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-weight: 800;
-  font-size: 0.78rem;
+  font-size: 0.69rem;
   line-height: 1.2;
-  padding: 0.28rem 0.65rem;
-  border-radius: 7px;
+  padding: 0.16rem 0.46rem;
+  border-radius: 6px;
   text-transform: uppercase;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.4px;
   white-space: nowrap;
 }
 
@@ -1253,10 +1267,10 @@
   color: #15803d;
   border: 1px solid #bbf7d0;
   font-weight: 800;
-  font-size: 0.78rem;
+  font-size: 0.69rem;
   line-height: 1.2;
-  padding: 0.24rem 0.6rem;
-  border-radius: 7px;
+  padding: 0.15rem 0.45rem;
+  border-radius: 6px;
   white-space: nowrap;
 }
 
@@ -2339,4 +2353,29 @@
     border-bottom: 1.5px dashed rgba(255, 255, 255, 0.35);
     padding: 0.85rem 1rem !important;
   }
+}
+
+@keyframes voucherCardNotifBlink {
+  0%, 100% {
+    border-color: #fed7aa;
+    box-shadow: 0 4px 16px rgba(234, 88, 12, 0.14);
+    transform: scale(1);
+  }
+  25%, 75% {
+    border-color: #ea580c;
+    box-shadow: 0 0 0 5px rgba(249, 115, 22, 0.34), 0 14px 32px rgba(234, 88, 12, 0.28);
+    transform: scale(1.018);
+  }
+  50% {
+    border-color: #fb923c;
+    box-shadow: 0 0 0 2px rgba(249, 115, 22, 0.18), 0 8px 20px rgba(234, 88, 12, 0.16);
+    transform: scale(1.006);
+  }
+}
+
+.voucher-ticket-card.is-notif-highlight {
+  position: relative;
+  z-index: 4;
+  border: 2px solid #ea580c !important;
+  animation: voucherCardNotifBlink 1.1s ease-in-out 3;
 }

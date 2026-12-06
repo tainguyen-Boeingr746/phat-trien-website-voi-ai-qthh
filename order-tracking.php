@@ -345,17 +345,10 @@ require_once ROOT_PATH . '/includes/header.php';
     background: #f8fafc;
     border: 1px solid #e2e8f0;
     border-radius: 16px;
-    padding: 1.25rem 1.35rem;
+    padding: 0.85rem;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 1.25rem 1.75rem;
-  }
-
-  .ot-info-block {
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 0.85rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.7rem;
   }
 
   .ot-field-item {
@@ -363,13 +356,27 @@ require_once ROOT_PATH . '/includes/header.php';
     align-items: flex-start;
     gap: 0.65rem;
     min-width: 0;
+    padding: 0.75rem 0.85rem;
+    border-radius: 12px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.03);
+  }
+
+  .ot-field-item.is-full {
+    grid-column: 1 / -1;
+  }
+
+  .ot-field-item.is-note {
+    background: #fffbeb;
+    border-color: #fde68a;
   }
 
   .ot-field-icon {
     width: 32px;
     height: 32px;
     border-radius: 9px;
-    background: #ffffff;
+    background: #f8fafc;
     border: 1px solid #e2e8f0;
     color: #64748b;
     display: grid;
@@ -377,32 +384,92 @@ require_once ROOT_PATH . '/includes/header.php';
     flex-shrink: 0;
   }
 
+  .ot-field-icon.is-warm {
+    background: #fff7ed;
+    border-color: #fed7aa;
+    color: #ea580c;
+  }
+
+  .ot-field-icon.is-blue {
+    background: #eff6ff;
+    border-color: #bfdbfe;
+    color: #2563eb;
+  }
+
+  .ot-field-icon.is-green {
+    background: #ecfdf5;
+    border-color: #a7f3d0;
+    color: #059669;
+  }
+
+  .ot-field-body {
+    min-width: 0;
+    flex: 1;
+  }
+
   .ot-field-label {
     display: block;
-    font-size: 0.78rem;
-    font-weight: 600;
+    font-size: 0.72rem;
+    font-weight: 700;
     color: #64748b;
-    margin-bottom: 2px;
+    margin-bottom: 3px;
   }
 
   .ot-field-val {
     display: block;
-    font-size: 0.93rem;
-    font-weight: 700;
+    font-size: 0.88rem;
+    font-weight: 750;
     color: #0f172a;
-    line-height: 1.4;
+    line-height: 1.38;
     overflow-wrap: anywhere;
+  }
+
+  .ot-field-sub {
+    display: block;
+    margin-top: 2px;
+    font-size: 0.82rem;
+    font-weight: 650;
+    color: #475569;
+  }
+
+  .ot-phone-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 5px;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    color: #1d4ed8;
+    font-size: 0.76rem;
+    font-weight: 750;
+    text-decoration: none;
+    max-width: 100%;
+    transition: background .15s ease, border-color .15s ease;
+  }
+
+  .ot-phone-pill:hover {
+    background: #dbeafe;
+    border-color: #93c5fd;
+  }
+
+  .ot-phone-pill[hidden] {
+    display: none;
   }
 
   .ot-pay-chip {
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    padding: 0.24rem 0.72rem;
+    margin-top: 2px;
+    padding: 0.2rem 0.62rem;
     border-radius: 999px;
-    font-size: 0.8rem;
-    font-weight: 700;
-    white-space: nowrap;
+    font-size: 0.74rem;
+    font-weight: 750;
+    line-height: 1.3;
+    max-width: 100%;
+    white-space: normal;
   }
   .ot-pay-chip.is-paid { background: #ecfdf5; color: #059669; border: 1px solid #a7f3d0; }
   .ot-pay-chip.is-unpaid { background: #fff7ed; color: #ea580c; border: 1px solid #fed7aa; }
@@ -674,20 +741,166 @@ require_once ROOT_PATH . '/includes/header.php';
     right: 14px;
     width: 34px;
     height: 34px;
-    border-radius: 50%;
-    border: none;
-    background: #f1f5f9;
-    color: #475569;
-    font-size: 1rem;
+    padding: 0;
+    border-radius: 10px;
+    border: 1.5px solid #e2e8f0;
+    background: #ffffff;
+    color: #64748b;
+    font-size: 0;
+    line-height: 1;
     cursor: pointer;
-    display: grid;
-    place-items: center;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     transition: all 0.18s ease;
+  }
+  .ot-modal-close svg {
+    display: block;
+    width: 16px;
+    height: 16px;
+    pointer-events: none;
   }
   .ot-modal-close:hover {
     background: #fee2e2;
+    border-color: #fca5a5;
     color: #dc2626;
     transform: rotate(90deg);
+  }
+
+  /* Polished Order Review Modal */
+  .ot-modal-box.is-review {
+    max-width: 530px;
+    max-height: 90vh;
+    padding: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .ot-rv-form {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .ot-rv-head {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 1.1rem 3.2rem 0.95rem 1.35rem;
+    background: linear-gradient(180deg, #f0fdf4 0%, #ffffff 100%);
+    border-bottom: 1px solid #f1f5f9;
+  }
+  .ot-rv-head-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 13px;
+    background: #ecfdf5;
+    border: 1px solid #bbf7d0;
+    color: #059669;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .ot-rv-head h3 {
+    margin: 0 0 2px;
+    font-size: 1.12rem;
+    font-weight: 850;
+    color: #0f172a;
+  }
+  .ot-rv-head p {
+    margin: 0;
+    font-size: 0.84rem;
+    color: #64748b;
+  }
+  .ot-rv-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    padding: 1rem 1.35rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+  }
+  .ot-rv-card {
+    border-radius: 14px;
+    padding: 0.9rem 1rem;
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+  }
+  .ot-rv-card.is-food {
+    background: linear-gradient(180deg, #fffaf5 0%, #ffffff 100%);
+    border-color: #fed7aa;
+  }
+  .ot-rv-card.is-driver {
+    background: linear-gradient(180deg, #f8fbff 0%, #ffffff 100%);
+    border-color: #bfdbfe;
+  }
+  .ot-rv-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 0.5rem;
+    flex-wrap: wrap;
+  }
+  .ot-rv-card-title {
+    font-size: 0.92rem;
+    font-weight: 800;
+    color: #0f172a;
+    margin: 0;
+  }
+  .ot-rv-card-sub {
+    font-size: 0.77rem;
+    color: #64748b;
+    margin: 1px 0 0;
+  }
+  .ot-rv-stars-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 0.35rem 0.65rem;
+    margin-bottom: 0.6rem;
+    border-radius: 10px;
+    background: #ffffff;
+    border: 1px solid #f1f5f9;
+  }
+  .ot-rv-stars {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-size: 1.55rem;
+    line-height: 1;
+    cursor: pointer;
+    user-select: none;
+  }
+  .ot-rv-stars .review-star-item:hover,
+  .ot-rv-stars .shipper-review-star-item:hover {
+    transform: scale(1.14);
+  }
+  .ot-rv-star-label {
+    font-size: 0.8rem;
+    font-weight: 750;
+    color: #ea580c;
+    background: #fff7ed;
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid #fed7aa;
+    white-space: nowrap;
+  }
+  .ot-rv-footer {
+    flex-shrink: 0;
+    padding: 0.85rem 1.35rem;
+    background: #f8fafc;
+    border-top: 1px solid #e2e8f0;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.65rem;
   }
   .ot-form-group {
     margin-bottom: 1rem;
@@ -883,85 +1096,82 @@ require_once ROOT_PATH . '/includes/header.php';
       </div>
     <?php endif; ?>
 
-    <!-- Chi tiết thông tin giao nhận -->
+    <!-- Chi tiết thông tin giao nhận & thanh toán -->
     <div class="ot-info-bento">
-      <div class="ot-info-block">
-        <div class="ot-field-item">
-          <div class="ot-field-icon" aria-hidden="true">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-          </div>
-          <div>
-            <span class="ot-field-label">Người nhận hàng</span>
-            <span class="ot-field-val" id="ot-disp-recipient"><?= escapeHtml($order['recipient_name']) ?> (<?= escapeHtml($order['recipient_phone']) ?>)</span>
-          </div>
+      <div class="ot-field-item<?= !$canViewShipper ? ' is-full' : '' ?>">
+        <div class="ot-field-icon is-warm" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
         </div>
-
-        <div class="ot-field-item">
-          <div class="ot-field-icon" aria-hidden="true">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
-          </div>
-          <div>
-            <span class="ot-field-label">Địa chỉ giao hàng</span>
-            <span class="ot-field-val" id="ot-disp-address"><?= escapeHtml($order['delivery_address']) ?></span>
-          </div>
+        <div class="ot-field-body">
+          <span class="ot-field-label">Người nhận hàng</span>
+          <span class="ot-field-val" id="ot-disp-recipient"><?= escapeHtml($order['recipient_name']) ?></span>
+          <span class="ot-field-sub"><?= escapeHtml($order['recipient_phone']) ?></span>
         </div>
-
-        <?php if ($canViewShipper): ?>
-          <div class="ot-field-item">
-            <div class="ot-field-icon" aria-hidden="true">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="17" r="3"/><circle cx="18" cy="17" r="3"/><path d="M9 17h6l-3-7h4l2 4M6 14l2-4h5"/></svg>
-            </div>
-            <div>
-              <span class="ot-field-label">Tài xế giao hàng</span>
-              <span class="ot-field-val" id="ot-disp-shipper-name"><?= escapeHtml($shipperInfo['full_name'] ?: 'Chưa được phân công') ?></span>
-              <a class="ot-field-val" id="ot-disp-shipper-phone" href="<?= !empty($shipperInfo['phone']) ? 'tel:' . escapeHtml($shipperInfo['phone']) : '#' ?>" <?= empty($shipperInfo['phone']) ? 'hidden' : '' ?>><?= escapeHtml($shipperInfo['phone'] ?? '') ?></a>
-            </div>
-          </div>
-        <?php endif; ?>
-
-        <?php if (!empty($order['note_for_restaurant'])): ?>
-          <div class="ot-field-item">
-            <div class="ot-field-icon" aria-hidden="true">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-            </div>
-            <div>
-              <span class="ot-field-label">Ghi chú cho quán</span>
-              <span class="ot-field-val"><?= escapeHtml($order['note_for_restaurant']) ?></span>
-            </div>
-          </div>
-        <?php endif; ?>
       </div>
 
-      <div class="ot-info-block">
+      <?php if ($canViewShipper): ?>
         <div class="ot-field-item">
-          <div class="ot-field-icon" aria-hidden="true">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+          <div class="ot-field-icon is-blue" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="17" r="3"/><circle cx="18" cy="17" r="3"/><path d="M9 17h6l-3-7h4l2 4M6 14l2-4h5"/></svg>
           </div>
-          <div>
-            <span class="ot-field-label">Phương thức thanh toán</span>
-            <span class="ot-field-val"><?= strtoupper($order['payment_method']) === 'BANKING' ? 'Chuyển khoản / VietQR' : 'Tiền mặt khi nhận hàng (COD)' ?></span>
+          <div class="ot-field-body">
+            <span class="ot-field-label">Tài xế giao hàng</span>
+            <span class="ot-field-val" id="ot-disp-shipper-name"><?= escapeHtml($shipperInfo['full_name'] ?: 'Chưa được phân công') ?></span>
+            <a class="ot-phone-pill" id="ot-disp-shipper-phone" href="<?= !empty($shipperInfo['phone']) ? 'tel:' . escapeHtml($shipperInfo['phone']) : '#' ?>" <?= empty($shipperInfo['phone']) ? 'hidden' : '' ?>><?= escapeHtml($shipperInfo['phone'] ?? '') ?></a>
           </div>
         </div>
+      <?php endif; ?>
 
-        <div class="ot-field-item">
-          <div class="ot-field-icon" aria-hidden="true">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
-          </div>
-          <div>
-            <span class="ot-field-label">Trạng thái thanh toán</span>
-            <div id="tracking-payment-status" style="display:flex; align-items:center; flex-wrap:wrap; gap:0.5rem;">
-              <?php if ($isPaidOrder): ?>
-                <span class="ot-pay-chip is-paid">Đã thanh toán</span>
-              <?php else: ?>
-                <span class="ot-pay-chip is-unpaid">Chưa thanh toán</span>
-                <?php if ($order['payment_method'] === 'banking' && $status !== 'cancelled'): ?>
-                  <a href="<?= getUrl('payment.php?orderCode=' . urlencode($orderCode)) ?>" class="btn btn-primary btn-sm" style="padding:0.28rem 0.75rem; font-size:0.8rem;">Quét QR thanh toán</a>
-                <?php endif; ?>
+      <div class="ot-field-item is-full">
+        <div class="ot-field-icon is-warm" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+        </div>
+        <div class="ot-field-body">
+          <span class="ot-field-label">Địa chỉ giao hàng</span>
+          <span class="ot-field-val" id="ot-disp-address"><?= escapeHtml($order['delivery_address']) ?></span>
+        </div>
+      </div>
+
+      <div class="ot-field-item">
+        <div class="ot-field-icon" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+        </div>
+        <div class="ot-field-body">
+          <span class="ot-field-label">Phương thức thanh toán</span>
+          <span class="ot-field-val"><?= strtoupper($order['payment_method']) === 'BANKING' ? 'Chuyển khoản / VietQR' : 'Tiền mặt khi nhận hàng (COD)' ?></span>
+        </div>
+      </div>
+
+      <div class="ot-field-item">
+        <div class="ot-field-icon is-green" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+        </div>
+        <div class="ot-field-body">
+          <span class="ot-field-label">Trạng thái thanh toán</span>
+          <div id="tracking-payment-status" style="display:flex; align-items:center; flex-wrap:wrap; gap:0.45rem;">
+            <?php if ($isPaidOrder): ?>
+              <span class="ot-pay-chip is-paid">Đã thanh toán</span>
+            <?php else: ?>
+              <span class="ot-pay-chip is-unpaid">Chưa thanh toán</span>
+              <?php if ($order['payment_method'] === 'banking' && $status !== 'cancelled'): ?>
+                <a href="<?= getUrl('payment.php?orderCode=' . urlencode($orderCode)) ?>" class="btn btn-primary btn-sm" style="padding:0.25rem 0.68rem; font-size:0.76rem;">Quét QR thanh toán</a>
               <?php endif; ?>
-            </div>
+            <?php endif; ?>
           </div>
         </div>
       </div>
+
+      <?php if (!empty($order['note_for_restaurant'])): ?>
+        <div class="ot-field-item is-full is-note">
+          <div class="ot-field-icon is-warm" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+          </div>
+          <div class="ot-field-body">
+            <span class="ot-field-label">Ghi chú cho quán</span>
+            <span class="ot-field-val"><?= escapeHtml($order['note_for_restaurant']) ?></span>
+          </div>
+        </div>
+      <?php endif; ?>
     </div>
 
     <!-- Thanh nút Hủy đơn (hiển thị khi đơn đang ở bước Tiếp nhận) -->
@@ -1082,7 +1292,7 @@ require_once ROOT_PATH . '/includes/header.php';
 <!-- Modal Xác Nhận Hủy Đơn Hàng -->
 <div id="cancel-order-modal" class="ot-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="cancel-order-modal-title">
   <div class="ot-modal-box">
-    <button type="button" class="ot-modal-close" id="btn-close-cancel-order-modal" aria-label="Đóng">✕</button>
+    <button type="button" class="ot-modal-close" id="btn-close-cancel-order-modal" aria-label="Đóng"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
     <h3 id="cancel-order-modal-title" style="margin:0 0 0.25rem; font-size:1.2rem; font-weight:800; color:#dc2626;">Xác nhận hủy đơn #<?= escapeHtml($orderCode) ?></h3>
     <p style="margin:0 0 1.1rem; font-size:0.86rem; color:#64748b;">Vui lòng chọn lý do hủy đơn để FASTFOOD phục vụ bạn tốt hơn:</p>
 
@@ -1110,50 +1320,67 @@ require_once ROOT_PATH . '/includes/header.php';
 <?php endif; ?>
 
 <!-- Pop-up Đánh Giá Đơn Hàng khi Giao hàng thành công -->
-<div id="order-review-modal" class="ot-modal-backdrop">
-  <div class="ot-modal-box" style="max-width:460px;">
-    <button type="button" id="btn-close-review-modal" aria-label="Đóng" class="ot-modal-close">✕</button>
-    <div style="text-align:center; margin-bottom:1.25rem;">
-      <div style="width:54px; height:54px; border-radius:16px; background:#ecfdf5; color:#059669; display:inline-flex; align-items:center; justify-content:center; margin-bottom:0.55rem;"><?= ffIcon('check', 26) ?></div>
-      <h3 style="margin:0 0 0.35rem; font-size:1.25rem; font-weight:800; color:#0f172a;">Giao hàng thành công!</h3>
-      <p style="margin:0; color:#64748b; font-size:0.9rem;">Hãy chia sẻ cảm nhận của bạn về đơn hàng <strong>#<?= escapeHtml($orderCode) ?></strong></p>
+<div id="order-review-modal" class="ot-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="order-review-modal-title">
+  <div class="ot-modal-box is-review">
+    <button type="button" id="btn-close-review-modal" aria-label="Đóng" class="ot-modal-close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    <div class="ot-rv-head">
+      <div class="ot-rv-head-icon"><?= ffIcon('check', 22) ?></div>
+      <div>
+        <h3 id="order-review-modal-title">Giao hàng thành công!</h3>
+        <p>Chia sẻ trải nghiệm về đơn hàng <strong>#<?= escapeHtml($orderCode) ?></strong></p>
+      </div>
     </div>
 
-    <form id="order-review-form">
-      <div style="text-align:center; margin-bottom:1.1rem;">
-        <div id="review-stars-picker" style="display:inline-flex; gap:0.45rem; font-size:2rem; cursor:pointer; user-select:none;">
-          <?php $initRating = $existingReview ? (int)$existingReview['rating'] : 5; ?>
-          <?php for ($s = 1; $s <= 5; $s++): ?>
-            <span class="review-star-item" data-star="<?= $s ?>" style="color:<?= $s <= $initRating ? '#f59e0b' : '#cbd5e1' ?>; transition:transform .15s;">★</span>
-          <?php endfor; ?>
-        </div>
-        <div id="review-rating-label" style="font-size:0.85rem; font-weight:700; color:#ea580c; margin-top:0.25rem;">Tuyệt vời (5/5 sao)</div>
-        <input type="hidden" id="review-rating-input" value="<?= $initRating ?>">
-      </div>
-
-      <?php if (!empty($order['shipper_id']) && $currentUser && (int)$currentUser['id'] === (int)$order['customer_id']): ?>
-        <div style="padding:1rem; margin-bottom:1.1rem; border:1px solid #e2e8f0; border-radius:14px; background:#f8fafc;">
-          <div style="font-weight:800; color:#0f172a; margin-bottom:0.2rem;">Đánh giá tài xế: <?= escapeHtml($shipperInfo['full_name'] ?: 'Tài xế') ?></div>
-          <div style="font-size:0.82rem; color:#64748b; margin-bottom:0.55rem;">Đánh giá này chỉ dành cho tài xế giao đơn.</div>
-          <div id="shipper-review-stars-picker" aria-label="Chọn số sao cho tài xế" style="display:inline-flex; gap:0.4rem; font-size:1.8rem; cursor:pointer; user-select:none;">
-            <?php $initShipperRating = $existingShipperReview ? (int)$existingShipperReview['rating'] : 5; ?>
-            <?php for ($s = 1; $s <= 5; $s++): ?>
-              <span class="shipper-review-star-item" data-star="<?= $s ?>" style="color:<?= $s <= $initShipperRating ? '#f59e0b' : '#cbd5e1' ?>; transition:transform .15s;">★</span>
-            <?php endfor; ?>
+    <form id="order-review-form" class="ot-rv-form">
+      <div class="ot-rv-body">
+        <!-- 1. Đánh giá món ăn & đơn hàng -->
+        <div class="ot-rv-card is-food">
+          <div class="ot-rv-card-head">
+            <div>
+              <h4 class="ot-rv-card-title">1. Đánh giá món ăn &amp; đơn hàng</h4>
+              <p class="ot-rv-card-sub">Chất lượng món ăn và đóng gói từ quán</p>
+            </div>
           </div>
-          <div id="shipper-review-rating-label" style="font-size:0.82rem; font-weight:700; color:#ea580c; margin-top:0.15rem;">Tuyệt vời (5/5 sao)</div>
-          <input type="hidden" id="shipper-review-rating-input" value="<?= $initShipperRating ?>">
-          <label for="shipper-review-comment-input" class="ot-form-label" style="margin-top:0.75rem;">Nhận xét về tài xế (không bắt buộc):</label>
-          <textarea id="shipper-review-comment-input" rows="2" placeholder="Thái độ phục vụ, thời gian giao hàng..." class="ot-form-input"><?= escapeHtml($existingShipperReview['comment'] ?? '') ?></textarea>
+          <div class="ot-rv-stars-row">
+            <div id="review-stars-picker" class="ot-rv-stars">
+              <?php $initRating = $existingReview ? (int)$existingReview['rating'] : 5; ?>
+              <?php for ($s = 1; $s <= 5; $s++): ?>
+                <span class="review-star-item" data-star="<?= $s ?>" style="color:<?= $s <= $initRating ? '#f59e0b' : '#cbd5e1' ?>; transition:transform .15s;">★</span>
+              <?php endfor; ?>
+            </div>
+            <span id="review-rating-label" class="ot-rv-star-label">Tuyệt vời (5/5 sao)</span>
+            <input type="hidden" id="review-rating-input" value="<?= $initRating ?>">
+          </div>
+          <label for="review-comment-input" class="ot-form-label" style="font-size:0.8rem; margin-bottom:0.3rem;">Nhận xét món ăn (không bắt buộc):</label>
+          <textarea id="review-comment-input" rows="2" placeholder="Món ăn nóng hổi, hương vị vừa miệng..." class="ot-form-input" style="font-size:0.86rem; padding:0.55rem 0.8rem;"><?= escapeHtml($existingReview['comment'] ?? '') ?></textarea>
         </div>
-      <?php endif; ?>
 
-      <div style="margin-bottom:1.1rem;">
-        <label for="review-comment-input" class="ot-form-label">Nhận xét của bạn:</label>
-        <textarea id="review-comment-input" rows="3" placeholder="Món ăn nóng hổi, giao hàng nhanh chóng..." class="ot-form-input"><?= escapeHtml($existingReview['comment'] ?? '') ?></textarea>
+        <?php if (!empty($order['shipper_id']) && $currentUser && (int)$currentUser['id'] === (int)$order['customer_id']): ?>
+          <!-- 2. Đánh giá tài xế -->
+          <div class="ot-rv-card is-driver">
+            <div class="ot-rv-card-head">
+              <div>
+                <h4 class="ot-rv-card-title">2. Đánh giá tài xế: <?= escapeHtml($shipperInfo['full_name'] ?: 'Tài xế') ?></h4>
+                <p class="ot-rv-card-sub">Đánh giá riêng về thái độ và tốc độ giao hàng</p>
+              </div>
+            </div>
+            <div class="ot-rv-stars-row">
+              <div id="shipper-review-stars-picker" class="ot-rv-stars" aria-label="Chọn số sao cho tài xế">
+                <?php $initShipperRating = $existingShipperReview ? (int)$existingShipperReview['rating'] : 5; ?>
+                <?php for ($s = 1; $s <= 5; $s++): ?>
+                  <span class="shipper-review-star-item" data-star="<?= $s ?>" style="color:<?= $s <= $initShipperRating ? '#f59e0b' : '#cbd5e1' ?>; transition:transform .15s;">★</span>
+                <?php endfor; ?>
+              </div>
+              <span id="shipper-review-rating-label" class="ot-rv-star-label">Tuyệt vời (5/5 sao)</span>
+              <input type="hidden" id="shipper-review-rating-input" value="<?= $initShipperRating ?>">
+            </div>
+            <label for="shipper-review-comment-input" class="ot-form-label" style="font-size:0.8rem; margin-bottom:0.3rem;">Nhận xét về tài xế (không bắt buộc):</label>
+            <textarea id="shipper-review-comment-input" rows="2" placeholder="Thái độ phục vụ, thời gian giao hàng..." class="ot-form-input" style="font-size:0.86rem; padding:0.55rem 0.8rem;"><?= escapeHtml($existingShipperReview['comment'] ?? '') ?></textarea>
+          </div>
+        <?php endif; ?>
       </div>
 
-      <div style="display:flex; gap:0.65rem; justify-content:flex-end;">
+      <div class="ot-rv-footer">
         <button type="button" id="btn-skip-review-modal" class="btn btn-outline btn-sm">Để sau</button>
         <button type="submit" id="btn-submit-review" class="btn btn-primary btn-sm">Gửi đánh giá</button>
       </div>
@@ -1263,7 +1490,7 @@ require_once ROOT_PATH . '/includes/header.php';
       if (newPaymentStatus === 'completed' || newPaymentStatus === 'paid') {
         const payEl = document.getElementById('tracking-payment-status');
         if (payEl) {
-          payEl.innerHTML = '<span class="ot-pay-chip is-paid">Đã thanh toán thành công</span>';
+          payEl.innerHTML = '<span class="ot-pay-chip is-paid">Đã thanh toán</span>';
         }
       }
       if (!newStatus) return;
@@ -1288,7 +1515,7 @@ require_once ROOT_PATH . '/includes/header.php';
         const deliveredBanner = document.getElementById('tracking-delivered-banner');
         if (deliveredBanner) deliveredBanner.style.display = 'flex';
         const payEl = document.getElementById('tracking-payment-status');
-        if (payEl) payEl.innerHTML = '<span class="ot-pay-chip is-paid">Đã thanh toán thành công</span>';
+        if (payEl) payEl.innerHTML = '<span class="ot-pay-chip is-paid">Đã thanh toán</span>';
         if (!window.__orderReviewed && !window.__reviewModalOpenedOnce) {
           window.__reviewModalOpenedOnce = true;
           setTimeout(() => openReviewModal(), 350);

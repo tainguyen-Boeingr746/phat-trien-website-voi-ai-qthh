@@ -254,7 +254,7 @@ require_once ROOT_PATH . '/includes/header.php';
         <!-- Khung gộp Freeship & Voucher giảm giá (Freeship trên + Voucher dưới) -->
         <div id="cart-voucher-box" class="summary-voucher-box <?= ($appliedFreeship || $appliedCoupon) ? 'is-applied' : '' ?>">
           <div class="svb-input-row">
-            <input type="text" id="cart-coupon-input" placeholder="Nhập mã Freeship hoặc giảm giá..." onkeydown="if(event.key==='Enter'){event.preventDefault();applyCoupon();}">
+            <input type="text" id="cart-coupon-input" placeholder="Nhập mã ưu đãi..." onkeydown="if(event.key==='Enter'){event.preventDefault();applyCoupon();}">
             <button type="button" class="svb-apply-btn" onclick="applyCoupon()">Áp dụng</button>
           </div>
 
@@ -509,7 +509,7 @@ function updateCartUI(data) {
 
     voucherBox.innerHTML = `
       <div class="svb-input-row">
-        <input type="text" id="cart-coupon-input" placeholder="Nhập mã Freeship hoặc giảm giá..." onkeydown="if(event.key==='Enter'){event.preventDefault();applyCoupon();}">
+        <input type="text" id="cart-coupon-input" placeholder="Nhập mã ưu đãi..." onkeydown="if(event.key==='Enter'){event.preventDefault();applyCoupon();}">
         <button type="button" class="svb-apply-btn" onclick="applyCoupon()">Áp dụng</button>
       </div>
       ${bottomHtml}

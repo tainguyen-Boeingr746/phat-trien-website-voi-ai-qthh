@@ -188,29 +188,12 @@ if (!empty($_SESSION['user_favorites']) && is_array($_SESSION['user_favorites'])
                     </a>
                   </li>
                 <?php else: ?>
-                  <!-- Dành cho Người dùng / Khách hàng (bỏ trang quản trị) -->
+                  <!-- Dành cho Người dùng / Khách hàng (Nhóm: Hồ sơ & Thành viên -> Ưu đãi -> Mua sắm) -->
                   <li>
                     <a href="<?= getUrl('profile.php') ?>" class="user-dropdown-item">
                       <div class="dropdown-item-text">
                         <strong>Hồ sơ tài khoản</strong>
                         <small>Thông tin cá nhân &amp; hạng thành viên</small>
-                      </div>
-                    </a>
-                  </li>
-                  <li>
-                    <a href="<?= getUrl('cart.php') ?>" class="user-dropdown-item">
-                      <div class="dropdown-item-text">
-                        <strong>Giỏ hàng</strong>
-                        <small>Xem món đã chọn &amp; thanh toán</small>
-                      </div>
-                      <span id="nav-cart-badge" class="dropdown-item-badge" style="<?= $cartCount > 0 ? 'display:flex;' : 'display:none;' ?>"><?= $cartCount ?></span>
-                    </a>
-                  </li>
-                  <li>
-                    <a href="<?= getUrl('rewards.php?tab=vouchers') ?>" class="user-dropdown-item">
-                      <div class="dropdown-item-text">
-                        <strong>Đổi Thưởng &amp; Kho Voucher</strong>
-                        <small>Đổi điểm thưởng &amp; kho ưu đãi</small>
                       </div>
                     </a>
                   </li>
@@ -230,12 +213,31 @@ if (!empty($_SESSION['user_favorites']) && is_array($_SESSION['user_favorites'])
                       </div>
                     </a>
                   </li>
+                  <li class="user-dropdown-group-divider" role="separator"></li>
                   <li>
                     <a href="<?= getUrl('vouchers.php#tab-wallet') ?>" class="user-dropdown-item">
                       <div class="dropdown-item-text">
                         <strong>Ví Voucher</strong>
                         <small>Săn voucher &amp; ví ưu đãi shop</small>
                       </div>
+                    </a>
+                  </li>
+                  <li>
+                    <a href="<?= getUrl('rewards.php?tab=vouchers') ?>" class="user-dropdown-item">
+                      <div class="dropdown-item-text">
+                        <strong>Đổi Thưởng &amp; Kho Voucher</strong>
+                        <small>Đổi điểm thưởng &amp; kho ưu đãi</small>
+                      </div>
+                    </a>
+                  </li>
+                  <li class="user-dropdown-group-divider" role="separator"></li>
+                  <li>
+                    <a href="<?= getUrl('cart.php') ?>" class="user-dropdown-item">
+                      <div class="dropdown-item-text">
+                        <strong>Giỏ hàng</strong>
+                        <small>Xem món đã chọn &amp; thanh toán</small>
+                      </div>
+                      <span id="nav-cart-badge" class="dropdown-item-badge" style="<?= $cartCount > 0 ? 'display:flex;' : 'display:none;' ?>"><?= $cartCount ?></span>
                     </a>
                   </li>
                   <li>

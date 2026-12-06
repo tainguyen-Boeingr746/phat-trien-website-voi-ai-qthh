@@ -147,6 +147,7 @@
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'mark_read', id: Number(notifId) }),
+        keepalive: true,
       });
       const result = await res.json();
       if (result && result.success && result.data && typeof result.data.unread_count === 'number') {
@@ -178,16 +179,80 @@
       if (typeof window.FASTFOODChatbot.switchChannel === 'function') {
         window.FASTFOODChatbot.switchChannel('admin');
       }
+      setTimeout(() => {
+        document.getElementById('ff-chat-input-admin')?.focus?.();
+      }, 120);
       return true;
     }
     return false;
   }
 
-  async function handleItemClick(notifId) {
+  function navigateToTargetUrl(rawPath, item = null) {
+    const resolved = getApi(rawPath);
+    let targetUrl;
+    try {
+      targetUrl = new URL(resolved, window.location.origin);
+    } catch (_) {
+      window.location.href = resolved;
+      return;
+    }
+
+    if (item && (item.category === 'new_voucher' || item.category === 'birthday') && targetUrl.pathname.endsWith('/vouchers.php')) {
+      if (item.code && !targetUrl.searchParams.has('highlight')) {
+        targetUrl.searchParams.set('highlight', String(item.code));
+      } else if (!item.code && item.title && !targetUrl.searchParams.has('highlight_kw')) {
+        targetUrl.searchParams.set('highlight_kw', String(item.title));
+      }
+    }
+
+    const sameDocument = targetUrl.pathname === window.location.pathname;
+    if (sameDocument && typeof window.focusAndBlinkVoucherCard === 'function'
+      && (item?.category === 'new_voucher' || item?.category === 'birthday' || targetUrl.searchParams.has('highlight'))) {
+      const targetTab = targetUrl.hash ? targetUrl.hash.slice(1) : 'tab-wallet';
+      window.focusAndBlinkVoucherCard({
+        code: item?.code || targetUrl.searchParams.get('highlight') || '',
+        title: `${item?.title || ''} ${item?.content || ''} ${targetUrl.searchParams.get('highlight_kw') || ''}`.trim(),
+        targetTab,
+      });
+      return;
+    }
+
+    const sameQueryAndPath = sameDocument && targetUrl.search === window.location.search;
+    if (sameQueryAndPath) {
+      const hashId = targetUrl.hash ? targetUrl.hash.slice(1) : '';
+      if (hashId) {
+        if (typeof window.activateVoucherTab === 'function' && /^tab-/.test(hashId)) {
+          window.activateVoucherTab(hashId);
+          return;
+        }
+        if (window.location.hash !== targetUrl.hash) {
+          window.location.hash = targetUrl.hash;
+        } else {
+          window.dispatchEvent(new HashChangeEvent('hashchange'));
+        }
+        const anchorEl = document.getElementById(hashId);
+        if (anchorEl) {
+          anchorEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+        return;
+      }
+      if (window.location.hash) {
+        window.location.href = targetUrl.href;
+        return;
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    window.location.href = targetUrl.href;
+  }
+
+  function handleItemClick(notifId) {
     const item = state.items.find((it) => Number(it.id) === Number(notifId));
     if (!item) return;
 
-    await markRead(notifId);
+    // Gửi đánh dấu đã đọc không chặn luồng chuyển trang (keepalive)
+    markRead(notifId);
     setOpen(false);
 
     if (item.category === 'admin_chat' || item.action === 'open_admin_chat') {
@@ -195,7 +260,7 @@
     }
 
     if (item.url) {
-      window.location.href = getApi(item.url);
+      navigateToTargetUrl(item.url, item);
     }
   }
 

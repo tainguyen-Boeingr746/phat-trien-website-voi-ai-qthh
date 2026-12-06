@@ -49,9 +49,10 @@ $reorderPrefill = $_SESSION['reorder_prefill'] ?? null;
 if ($reorderPrefill) {
     unset($_SESSION['reorder_prefill']);
 }
+$savedLoc = $_SESSION['delivery_location'] ?? [];
 $defaultName = $reorderPrefill['name'] ?? ($userLoyalty['full_name'] ?? ($currentUser['full_name'] ?? ''));
 $defaultPhone = $reorderPrefill['phone'] ?? ($userLoyalty['phone'] ?? ($currentUser['phone'] ?? ''));
-$defaultAddress = $reorderPrefill['address'] ?? ($userLoyalty['address'] ?? ($currentUser['address'] ?? ''));
+$defaultAddress = $reorderPrefill['address'] ?? (!empty($savedLoc['address']) ? (string)$savedLoc['address'] : ($userLoyalty['address'] ?? ($currentUser['address'] ?? '')));
 $defaultNotes = $reorderPrefill['notes'] ?? '';
 $prefillPay = strtolower((string)($reorderPrefill['payment_method'] ?? 'cod'));
 $selectedPayUi = strtolower((string)($_POST['paymentMethod'] ?? (in_array($prefillPay, ['banking', 'vietqr', 'momo'], true) ? 'vietqr' : 'cod')));
@@ -62,7 +63,6 @@ foreach ($cart as $item) {
     $subtotal += (float)$item['price'] * (int)$item['qty'];
 }
 require_once ROOT_PATH . '/helpers/shipping.php';
-$savedLoc = $_SESSION['delivery_location'] ?? [];
 $reqLat = isset($_POST['delivery_latitude']) && $_POST['delivery_latitude'] !== '' ? (float)$_POST['delivery_latitude'] : ($savedLoc['lat'] ?? null);
 $reqLng = isset($_POST['delivery_longitude']) && $_POST['delivery_longitude'] !== '' ? (float)$_POST['delivery_longitude'] : ($savedLoc['lng'] ?? null);
 $reqAddr = trim((string)($_POST['customer_address'] ?? $defaultAddress ?? ($savedLoc['address'] ?? '')));
@@ -767,7 +767,7 @@ require_once ROOT_PATH . '/includes/header.php';
         <!-- Khung gộp Freeship & Voucher giảm giá (Freeship trên + Voucher dưới) -->
         <div id="checkout-voucher-box" class="summary-voucher-box <?= ($appliedFreeship || $appliedCoupon) ? 'is-applied' : '' ?>">
           <div class="svb-input-row">
-            <input type="text" id="checkout-coupon-input" placeholder="Nhập mã Freeship hoặc giảm giá..." onkeydown="if(event.key==='Enter'){event.preventDefault();applyCheckoutManualVoucher();}">
+            <input type="text" id="checkout-coupon-input" placeholder="Nhập mã ưu đãi..." onkeydown="if(event.key==='Enter'){event.preventDefault();applyCheckoutManualVoucher();}">
             <button type="button" class="svb-apply-btn" onclick="applyCheckoutManualVoucher()">Áp dụng</button>
           </div>
 
@@ -890,7 +890,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
   }
 
-  async function recalcGrabShipping(lat = null, lng = null) {
+  async function recalcGrabShipping(lat = null, lng = null, resolveAddress = false) {
     try {
       const apiUrl = window.getApiUrl ? window.getApiUrl('api/shipping.php') : 'api/shipping.php';
       const res = await fetch(apiUrl, {
@@ -899,7 +899,8 @@ document.addEventListener('DOMContentLoaded', function() {
         body: JSON.stringify({
           lat: lat,
           lng: lng,
-          address: addrInput ? addrInput.value.trim() : ''
+          address: addrInput ? addrInput.value.trim() : '',
+          resolve_address: Boolean(resolveAddress)
         })
       });
       const json = await res.json();
@@ -907,10 +908,28 @@ document.addEventListener('DOMContentLoaded', function() {
         if (latInput && json.data.customer_lat !== null) latInput.value = json.data.customer_lat;
         if (lngInput && json.data.customer_lng !== null) lngInput.value = json.data.customer_lng;
         applyShippingUpdate(json.data);
+        return json.data;
       }
     } catch (err) {
       console.warn('[Shipping Calc]', err);
     }
+    return null;
+  }
+
+  function formatReverseGeocodeAddress(nomJson) {
+    if (!nomJson || typeof nomJson !== 'object') return '';
+    const addr = nomJson.address || {};
+    const street = [addr.house_number, addr.road || addr.pedestrian].filter(Boolean).join(' ').trim();
+    const ward = addr.suburb || addr.quarter || addr.neighbourhood || addr.village || '';
+    const district = addr.city_district || addr.district || addr.town || addr.city || addr.county || '';
+    const province = addr.state || '';
+    const parts = [];
+    [street, ward, district, province].forEach((p) => {
+      const clean = String(p || '').trim();
+      if (clean && !parts.includes(clean)) parts.push(clean);
+    });
+    if (parts.length > 0) return parts.join(', ').slice(0, 240);
+    return String(nomJson.display_name || '').trim().slice(0, 240);
   }
 
   let addrDebounce = null;
@@ -938,20 +957,62 @@ document.addEventListener('DOMContentLoaded', function() {
         const lng = Number(pos.coords.longitude.toFixed(6));
         if (latInput) latInput.value = String(lat);
         if (lngInput) lngInput.value = String(lng);
+
+        // Luôn cập nhật ô địa chỉ theo vị trí GPS vừa xác nhận (client Nominatim -> fallback server Nominatim -> tọa độ)
+        let resolvedAddress = '';
         try {
-          localStorage.setItem('ff_delivery_loc', JSON.stringify({ lat, lng, ts: Date.now() }));
+          const ctrl = new AbortController();
+          const tid = setTimeout(() => ctrl.abort(), 4500);
+          const nomRes = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&accept-language=vi`,
+            { signal: ctrl.signal }
+          );
+          clearTimeout(tid);
+          const nomJson = await nomRes.json();
+          resolvedAddress = formatReverseGeocodeAddress(nomJson);
         } catch (e) {}
-        // Reverse geocode nhẹ qua OpenStreetMap nếu ô địa chỉ đang trống
-        if (addrInput && !addrInput.value.trim()) {
-          try {
-            const nomRes = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&accept-language=vi`);
-            const nomJson = await nomRes.json();
-            if (nomJson && nomJson.display_name) {
-              addrInput.value = nomJson.display_name;
-            }
-          } catch (e) {}
+
+        let shipRes = null;
+        if (resolvedAddress && addrInput) {
+          addrInput.value = resolvedAddress;
+          shipRes = await recalcGrabShipping(lat, lng, false);
+        } else {
+          shipRes = await recalcGrabShipping(lat, lng, true);
+          if (shipRes && shipRes.resolved_address) {
+            resolvedAddress = String(shipRes.resolved_address).trim();
+          }
+          if (!resolvedAddress) {
+            resolvedAddress = `Vị trí GPS ${lat}, ${lng}`;
+          }
+          if (addrInput) {
+            addrInput.value = resolvedAddress;
+          }
+          if (!shipRes || !shipRes.resolved_address) {
+            await recalcGrabShipping(lat, lng, false);
+          }
         }
-        await recalcGrabShipping(lat, lng);
+
+        if (addrInput) {
+          addrInput.style.borderColor = '#10b981';
+          addrInput.style.boxShadow = '0 0 0 3px rgba(16, 185, 129, 0.16)';
+          setTimeout(() => {
+            addrInput.style.borderColor = '';
+            addrInput.style.boxShadow = '';
+          }, 2200);
+        }
+
+        try {
+          localStorage.setItem('ff_delivery_loc', JSON.stringify({
+            lat,
+            lng,
+            address: resolvedAddress || (addrInput ? addrInput.value.trim() : ''),
+            ts: Date.now()
+          }));
+        } catch (e) {}
+
+        if (typeof UIComponents !== 'undefined' && typeof UIComponents.showToast === 'function') {
+          UIComponents.showToast('Đã cập nhật địa chỉ nhận món theo vị trí GPS!', 'success');
+        }
         gpsBtn.disabled = false;
         gpsBtn.innerHTML = GPS_DONE_HTML;
         setTimeout(() => { gpsBtn.innerHTML = GPS_PIN_HTML; }, 2500);
