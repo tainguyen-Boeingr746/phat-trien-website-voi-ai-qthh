@@ -393,13 +393,15 @@
   border-color: #ef4444;
 }
 
-/* 4.5. TÁCH BIỆT: Tab Bar chuyển đổi Trợ lý AI vs Chat với Admin */
+/* 4.5. TÁCH BIỆT: Tab Bar chuyển đổi Trợ lý AI vs Chat với Admin (Segmented Pill) */
 .ff-chat-tabs-bar {
   display: flex;
-  background: #fffdfb;
-  padding: 6px 12px;
-  gap: 7px;
-  border-bottom: 1px solid #f1f5f9;
+  background: #f1f5f9;
+  padding: 4px;
+  margin: 8px 12px 2px;
+  gap: 4px;
+  border-radius: 13px;
+  border: 1px solid #e2e8f0;
   user-select: none;
   flex-shrink: 0;
 }
@@ -411,9 +413,9 @@
   justify-content: center;
   gap: 6px;
   padding: 7px 10px;
-  border-radius: 12px;
-  border: 1.5px solid #f1f5f9;
-  background: #f8fafc;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
   color: #64748b;
   font-size: 12.2px;
   font-weight: 700;
@@ -424,16 +426,15 @@
 }
 
 .ff-chat-tab:hover {
-  background: #fff7ed;
-  border-color: #fed7aa;
   color: #c2410c;
+  background: rgba(255, 255, 255, 0.55);
 }
 
 .ff-chat-tab.active {
-  background: linear-gradient(135deg, #fff7ed 0%, #ffffff 100%);
+  background: #ffffff;
   color: #ea580c;
-  border-color: #fb923c;
-  box-shadow: 0 3px 10px rgba(249, 115, 22, 0.14);
+  border-color: #fed7aa;
+  box-shadow: 0 2px 8px rgba(249, 115, 22, 0.14);
 }
 
 .ff-tab-emoji {
@@ -512,13 +513,29 @@
 }
 
 .ff-direct-notice-tags span {
-  font-size: 10.8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
   font-weight: 700;
-  padding: 3px 8px;
+  padding: 4px 10px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.94);
   border: 1px solid #e2e8f0;
   color: #334155;
+  line-height: 1.2;
+}
+
+#ff-chat-body-admin:not(:has(.ff-msg-row))::after {
+  content: "Chọn gợi ý bên dưới hoặc nhập tin nhắn để bắt đầu trò chuyện với cửa hàng";
+  margin: auto;
+  max-width: 260px;
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #94a3b8;
+  font-weight: 500;
+  padding: 18px 12px;
 }
 
 /* 5. Chat Messages Body */
@@ -1114,11 +1131,23 @@
 }
 
 .ff-chat-disclaimer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   text-align: center;
   margin-top: 6px;
   font-size: 10.5px;
   color: #64748b;
   font-weight: 500;
+}
+
+.ff-chat-disclaimer span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  line-height: 1.35;
 }
 
 /* 11. Mobile Responsiveness (nằm gọn trên thanh điều hướng di động) */
@@ -1156,33 +1185,62 @@
 
   .ff-chat-window {
     position: fixed;
+    top: 0;
     bottom: 0;
     right: 0;
     left: 0;
     z-index: 10020;
     width: 100% !important;
-    height: calc(100vh - var(--header-height, 60px) - 6px) !important;
-    height: calc(100dvh - var(--header-height, 60px) - 6px) !important;
+    height: 100vh !important;
+    height: 100dvh !important;
     max-width: 100vw !important;
-    max-height: calc(100vh - var(--header-height, 60px) - 6px) !important;
-    max-height: calc(100dvh - var(--header-height, 60px) - 6px) !important;
-    border-radius: 22px 22px 0 0;
+    max-height: 100vh !important;
+    max-height: 100dvh !important;
+    border-radius: 0;
     border: none;
+    box-shadow: none;
+  }
+
+  .ff-chat-header {
+    padding: max(12px, env(safe-area-inset-top)) 14px 11px;
+    border-radius: 0;
+  }
+
+  .ff-chat-tabs-bar {
+    margin: 7px 12px 2px;
+  }
+
+  .ff-chat-tab {
+    padding: 6px 8px;
+    font-size: 12px;
+  }
+
+  .ff-quick-chips-wrap {
+    padding: 7px 0 8px;
+  }
+
+  .ff-quick-chips-label {
+    padding: 0 14px;
+    margin-bottom: 5px;
   }
 
   .ff-quick-chips {
     flex-wrap: nowrap;
     overflow-x: auto;
-    padding-bottom: 2px;
+    padding: 0 24px 2px 14px;
+    scroll-padding-left: 14px;
     scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(to right, #000 0%, #000 92%, transparent 100%);
+    mask-image: linear-gradient(to right, #000 0%, #000 92%, transparent 100%);
   }
 
-  .ff-header-actions #ff-btn-expand {
+  .ff-header-actions #ff-btn-expand,
+  .ff-header-actions #ff-btn-minimize {
     display: none;
   }
 
   .ff-chat-footer {
-    padding-bottom: max(12px, env(safe-area-inset-bottom));
+    padding: 9px 12px max(12px, env(safe-area-inset-bottom));
   }
 
   .ff-product-grid {

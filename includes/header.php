@@ -71,24 +71,24 @@ if (!empty($_SESSION['user_favorites']) && is_array($_SESSION['user_favorites'])
       </a>
 
       <!-- Header Search Bar -->
-      <form action="<?= getUrl('foods.php') ?>" method="GET" class="header-search-wrap">
+      <form action="<?= getUrl('foods.php') ?>" method="GET" class="header-search-wrap ff-search-suggest-host" autocomplete="off">
         <svg class="header-search-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#888888" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="11" cy="11" r="8"></circle>
           <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
         </svg>
         <input type="text" name="search" id="header-search-input" class="header-search-input" 
-               placeholder="Tìm món ăn, trà sữa, pizza..." value="<?= escapeHtml($_GET['search'] ?? '') ?>">
+               placeholder="Tìm món ăn, trà sữa, pizza..." value="<?= escapeHtml($_GET['search'] ?? '') ?>" autocomplete="off">
       </form>
 
       <!-- Navigation Menu Links -->
       <nav class="nav-menu" id="main-nav-menu" aria-label="Điều hướng chính">
         <div class="mobile-drawer-extras">
-          <form action="<?= getUrl('foods.php') ?>" method="GET" class="mobile-nav-search">
+          <form action="<?= getUrl('foods.php') ?>" method="GET" class="mobile-nav-search ff-search-suggest-host" autocomplete="off">
             <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#64748b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="11" cy="11" r="8"></circle>
               <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
             </svg>
-            <input type="text" name="search" placeholder="Tìm món ăn, trà sữa, pizza..." value="<?= escapeHtml($_GET['search'] ?? '') ?>" aria-label="Tìm món ăn trên di động">
+            <input type="text" name="search" placeholder="Tìm món ăn, trà sữa, pizza..." value="<?= escapeHtml($_GET['search'] ?? '') ?>" aria-label="Tìm món ăn trên di động" autocomplete="off">
             <button type="submit">Tìm</button>
           </form>
         </div>
@@ -118,17 +118,21 @@ if (!empty($_SESSION['user_favorites']) && is_array($_SESSION['user_favorites'])
               <div class="user-notif-dropdown" id="user-notif-dropdown" role="dialog" aria-label="Danh sách thông báo">
                 <div class="notif-dd-header">
                   <div class="notif-dd-title-wrap">
+                    <span class="notif-dd-head-icon" aria-hidden="true"><?= ffIcon('bell', 15) ?></span>
                     <strong>Thông báo</strong>
                     <span class="notif-unread-pill" id="notif-unread-pill" style="display:none;">0 mới</span>
                   </div>
-                  <button type="button" class="notif-mark-all-btn" id="notif-mark-all-btn">Đánh dấu đã đọc</button>
+                  <div class="notif-dd-head-actions">
+                    <button type="button" class="notif-mark-all-btn" id="notif-mark-all-btn">Đọc tất cả</button>
+                    <button type="button" class="notif-mobile-close-btn" id="notif-mobile-close-btn" aria-label="Đóng thông báo">✕</button>
+                  </div>
                 </div>
 
                 <div class="notif-filter-row" id="notif-filter-row">
                   <button type="button" class="notif-filter-btn active" data-filter="all">Tất cả</button>
-                  <button type="button" class="notif-filter-btn" data-filter="voucher">Voucher &amp; Sinh nhật</button>
+                  <button type="button" class="notif-filter-btn" data-filter="voucher">Voucher &amp; Quà</button>
                   <button type="button" class="notif-filter-btn" data-filter="admin">Từ Admin</button>
-                  <button type="button" class="notif-filter-btn" data-filter="chat">Chat</button>
+                  <button type="button" class="notif-filter-btn" data-filter="chat">Tin nhắn</button>
                 </div>
 
                 <div class="notif-list" id="user-notif-list">
@@ -139,9 +143,18 @@ if (!empty($_SESSION['user_favorites']) && is_array($_SESSION['user_favorites'])
                 </div>
 
                 <div class="notif-dd-footer">
-                  <a href="<?= getUrl('vouchers.php#tab-wallet') ?>">Ví Voucher</a>
-                  <a href="<?= getUrl('order-history.php') ?>">Đơn hàng</a>
-                  <a href="#" id="notif-open-chat-link">Chat Admin</a>
+                  <a href="<?= getUrl('vouchers.php#tab-wallet') ?>">
+                    <?= ffIcon('ticket', 14) ?>
+                    <span>Ví Voucher</span>
+                  </a>
+                  <a href="<?= getUrl('order-history.php') ?>">
+                    <?= ffIcon('bag', 14) ?>
+                    <span>Đơn hàng</span>
+                  </a>
+                  <a href="#" id="notif-open-chat-link">
+                    <?= ffIcon('message', 14) ?>
+                    <span>Chat Admin</span>
+                  </a>
                 </div>
               </div>
             </div>

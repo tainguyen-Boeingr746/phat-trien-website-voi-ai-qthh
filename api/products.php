@@ -15,6 +15,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 
 require_once dirname(__DIR__) . '/config/config.php';
 require_once ROOT_PATH . '/helpers/response.php';
+require_once ROOT_PATH . '/helpers/functions.php';
 
 try {
     $db = getDB();
@@ -54,10 +55,58 @@ $search       = trim($_GET['search'] ?? $_GET['q'] ?? '');
 $category     = trim($_GET['category'] ?? '');
 $restaurantId = isset($_GET['restaurant_id']) ? (int)$_GET['restaurant_id'] : 0;
 $isFeatured   = isset($_GET['featured']) || isset($_GET['is_bestseller']) ? 1 : null;
+$isSuggest    = !empty($_GET['suggest']);
 $sort         = trim($_GET['sort'] ?? 'newest');
 $page         = max(1, (int)($_GET['page'] ?? 1));
-$limit        = max(1, min(50, (int)($_GET['limit'] ?? 12)));
+$limit        = max(1, min(50, (int)($_GET['limit'] ?? ($isSuggest ? 8 : 12))));
 $offset       = ($page - 1) * $limit;
+
+if ($isSuggest) {
+    $sWhere = ["p.is_available = 1"];
+    $sParams = [];
+    if ($search !== '') {
+        $sWhere[] = "p.name LIKE ?";
+        $sParams[] = '%' . $search . '%';
+    }
+    $sWhereSql = implode(' AND ', $sWhere);
+    $sOrder = $search !== ''
+        ? "CASE WHEN p.name LIKE ? THEN 0 ELSE 1 END, p.is_featured DESC, p.rating_count DESC, p.id DESC"
+        : "p.is_featured DESC, p.rating_count DESC, p.rating_avg DESC, p.id DESC";
+    if ($search !== '') {
+        $sParams[] = $search . '%';
+    }
+    $sSql = "SELECT p.id, p.name, p.base_price, p.discount_price, p.image_url, p.is_featured, c.name AS category_name
+             FROM products p
+             LEFT JOIN categories c ON p.category_id = c.id
+             WHERE $sWhereSql
+             ORDER BY $sOrder
+             LIMIT $limit";
+    $sStmt = $db->prepare($sSql);
+    $sStmt->execute($sParams);
+    $rows = $sStmt->fetchAll();
+
+    $suggestions = [];
+    foreach ($rows as $row) {
+        $cur = (float)($row['discount_price'] > 0 && $row['discount_price'] < $row['base_price']
+            ? $row['discount_price']
+            : $row['base_price']);
+        $suggestions[] = [
+            'id'              => (int)$row['id'],
+            'name'            => (string)$row['name'],
+            'category_name'   => (string)($row['category_name'] ?? 'FASTFOOD'),
+            'price'           => $cur,
+            'price_formatted' => formatVND($cur),
+            'image'           => getFoodImageUrl($row['image_url'] ?? ''),
+            'url'             => getUrl('food-detail.php?id=' . (int)$row['id']),
+            'is_featured'     => !empty($row['is_featured']),
+        ];
+    }
+
+    jsonSuccess('Lấy gợi ý món ăn thành công', [
+        'suggestions' => $suggestions,
+        'query'       => $search,
+    ]);
+}
 
 $whereClauses = ["p.is_available = 1"];
 $params = [];

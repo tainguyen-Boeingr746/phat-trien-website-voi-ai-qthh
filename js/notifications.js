@@ -294,6 +294,7 @@
 
     const trigger = document.getElementById('user-notif-trigger');
     const markAllBtn = document.getElementById('notif-mark-all-btn');
+    const closeBtn = document.getElementById('notif-mobile-close-btn');
     const listEl = document.getElementById('user-notif-list');
     const filterRow = document.getElementById('notif-filter-row');
     const chatLink = document.getElementById('notif-open-chat-link');
@@ -302,6 +303,12 @@
       e.preventDefault();
       e.stopPropagation();
       setOpen();
+    });
+
+    closeBtn?.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      setOpen(false);
     });
 
     markAllBtn?.addEventListener('click', (e) => {

@@ -129,19 +129,19 @@ require_once ROOT_PATH . '/includes/header.php';
     <div class="cart-layout">
       <!-- Items List -->
       <div class="cart-items-card">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem; border-bottom:1px solid var(--border-color); padding-bottom:1rem; margin-bottom:1rem;">
-          <div style="display:flex; align-items:center; gap:0.75rem;">
-            <label style="display:inline-flex; align-items:center; gap:0.5rem; cursor:pointer; font-weight:700; color:var(--text-main); user-select:none;">
-              <input type="checkbox" id="cart-select-all" <?= $allSelected ? 'checked' : '' ?> onchange="toggleSelectAll(this.checked)" style="width:18px; height:18px; accent-color:var(--primary-color); cursor:pointer;">
-              <h3 id="cart-count-title" style="font-size:1.1rem; font-weight:800; color:var(--text-main); margin:0;">Chọn Tất Cả (<?= count($cart) ?> món)</h3>
+        <div class="cart-toolbar-head">
+          <div class="cart-select-all-wrap">
+            <label class="cart-select-all-label">
+              <input type="checkbox" id="cart-select-all" <?= $allSelected ? 'checked' : '' ?> onchange="toggleSelectAll(this.checked)">
+              <h3 id="cart-count-title">Chọn Tất Cả (<?= count($cart) ?> món)</h3>
             </label>
           </div>
-          <div style="display:flex; align-items:center; gap:0.5rem;">
-            <button type="button" id="btn-remove-selected" class="btn btn-outline btn-sm text-danger" onclick="removeSelectedItems()" <?= $selectedCount === 0 ? 'disabled style="opacity:0.5;cursor:not-allowed;"' : '' ?>>
-              Xóa Đã Chọn (<span id="selected-delete-count"><?= $selectedCount ?></span>)
+          <div class="cart-toolbar-actions">
+            <button type="button" id="btn-remove-selected" class="btn btn-outline btn-sm text-danger cart-toolbar-btn" onclick="removeSelectedItems()" <?= $selectedCount === 0 ? 'disabled style="opacity:0.5;cursor:not-allowed;"' : '' ?>>
+              <span>Xóa chọn (<span id="selected-delete-count"><?= $selectedCount ?></span>)</span>
             </button>
-            <button type="button" class="btn btn-outline btn-sm text-danger" onclick="clearCart()">
-              Xóa Toàn Bộ
+            <button type="button" class="btn btn-outline btn-sm text-danger cart-toolbar-btn" onclick="clearCart()">
+              Xóa hết
             </button>
           </div>
         </div>
@@ -167,56 +167,55 @@ require_once ROOT_PATH . '/includes/header.php';
             }
             $itemImg = getFoodImageUrl($itemImg);
           ?>
-            <div class="cart-item-row" id="cart-item-row-<?= escapeHtml($id) ?>" style="display:flex; align-items:center; justify-content:space-between; padding:1rem 0; border-bottom:1px solid var(--border-color); gap:1rem;">
-              <div class="cart-item-main" style="display:flex; align-items:center; gap:0.85rem; flex:1; min-width:0;">
-                <input type="checkbox" class="cart-item-checkbox" id="cart-check-<?= escapeHtml($id) ?>" data-key="<?= escapeHtml($id) ?>" <?= $isSelected ? 'checked' : '' ?> onchange="toggleSelectItem('<?= escapeHtml($id) ?>', this.checked)" style="width:18px; height:18px; accent-color:var(--primary-color); cursor:pointer; flex-shrink:0;">
+            <div class="cart-item-row" id="cart-item-row-<?= escapeHtml($id) ?>">
+              <div class="cart-item-main">
+                <input type="checkbox" class="cart-item-checkbox" id="cart-check-<?= escapeHtml($id) ?>" data-key="<?= escapeHtml($id) ?>" <?= $isSelected ? 'checked' : '' ?> onchange="toggleSelectItem('<?= escapeHtml($id) ?>', this.checked)">
                 <img src="<?= escapeHtml($itemImg) ?>" 
                      alt="<?= escapeHtml($item['name']) ?>" 
                      class="cart-item-thumb-img"
-                     style="width:76px; height:76px; border-radius:10px; object-fit:cover; border:1px solid #f1f5f9; box-shadow:0 2px 8px rgba(0,0,0,0.06); flex-shrink:0;"
                      onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=160&auto=format&fit=crop&q=80';">
                 <div class="cart-item-info">
-                  <h4 style="font-size:1rem; font-weight:700; margin:0 0 0.35rem;"><?= escapeHtml($item['name']) ?></h4>
+                  <h4 class="cart-item-name"><?= escapeHtml($item['name']) ?></h4>
                   <?php if (!empty($item['size']['name'])): ?>
-                    <div style="font-size:0.8rem; color:#2563eb; margin-bottom:0.25rem; font-weight:700; display:flex; align-items:center; gap:5px;">
+                    <div class="cart-item-meta is-size">
                       <?= ffIcon('ruler', 13) ?> <span>Cỡ: <?= escapeHtml($item['size']['name']) ?><?= !empty($item['size']['price']) ? ' (+' . formatVND($item['size']['price']) . ')' : '' ?></span>
                     </div>
                   <?php endif; ?>
                   <?php if (!empty($item['toppings']) && is_array($item['toppings'])): ?>
-                    <div style="font-size:0.8rem; color:#ea580c; margin-bottom:0.25rem; font-weight:600; display:flex; align-items:center; gap:5px;">
+                    <div class="cart-item-meta is-topping">
                       <?= ffIcon('sparkles', 13) ?> <span>Topping: <?= implode(', ', array_map(function($t) { return escapeHtml($t['name']) . ' (+' . formatVND($t['price']) . ')'; }, $item['toppings'])) ?></span>
                     </div>
                   <?php endif; ?>
                   <?php if (!empty($item['attributes']) && is_array($item['attributes'])): ?>
-                    <div style="font-size:0.78rem; color:#475569; margin-bottom:0.25rem; font-weight:500; display:flex; align-items:center; gap:5px;">
+                    <div class="cart-item-meta is-attr">
                       <?= ffIcon('tag', 13) ?> <span><?= implode(' • ', array_map(function($a) { return escapeHtml($a['name'] . ': ' . $a['value']); }, $item['attributes'])) ?></span>
                     </div>
                   <?php endif; ?>
                   <?php if (!empty($item['note'])): ?>
-                    <div style="font-size:0.75rem; color:#64748b; font-style:italic; margin-bottom:0.25rem; display:flex; align-items:center; gap:5px;">
+                    <div class="cart-item-meta is-note">
                       <?= ffIcon('note', 13) ?> <span>Ghi chú: <?= escapeHtml($item['note']) ?></span>
                     </div>
                   <?php endif; ?>
-                  <span style="color:var(--primary-color); font-weight:700;"><?= formatVND($item['price']) ?></span>
+                  <span class="cart-item-unit-price"><?= formatVND($item['price']) ?></span>
                 </div>
               </div>
 
-              <div class="cart-item-controls" style="display:flex; align-items:center; gap:0.85rem; flex-shrink:0;">
+              <div class="cart-item-controls">
                 <!-- Quantity Control (Cho phép nhập tay + Giới hạn 1..50) -->
-                <div style="display:flex; flex-direction:column; align-items:center;">
+                <div class="cart-item-qty-wrap">
                   <div class="quantity-control" style="margin:0;">
                     <button type="button" class="qty-btn" onclick="changeItemQty('<?= escapeHtml($id) ?>', -1)" title="Giảm số lượng">-</button>
-                    <input type="text" inputmode="numeric" pattern="[0-9]*" id="qty-input-<?= escapeHtml($id) ?>" class="qty-input" value="<?= (int)$item['qty'] ?>" data-last-qty="<?= (int)$item['qty'] ?>" oninput="this.value = this.value.replace(/[^0-9]/g, '');" onchange="onManualQtyChange('<?= escapeHtml($id) ?>', this)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}" style="width:52px; text-align:center;">
+                    <input type="text" inputmode="numeric" pattern="[0-9]*" id="qty-input-<?= escapeHtml($id) ?>" class="qty-input" value="<?= (int)$item['qty'] ?>" data-last-qty="<?= (int)$item['qty'] ?>" oninput="this.value = this.value.replace(/[^0-9]/g, '');" onchange="onManualQtyChange('<?= escapeHtml($id) ?>', this)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}">
                     <button type="button" class="qty-btn" onclick="changeItemQty('<?= escapeHtml($id) ?>', 1)" title="Tăng số lượng">+</button>
                   </div>
-                  <span style="font-size:0.7rem; color:#94a3b8; margin-top:3px;">Tối đa <?= $maxCartQty ?></span>
+                  <span class="cart-item-qty-hint">Tối đa <?= $maxCartQty ?></span>
                 </div>
 
-                <!-- Item Total Price -->
-                <strong id="item-total-<?= escapeHtml($id) ?>" style="min-width:90px; text-align:right; font-size:1.05rem;"><?= formatVND($itemTotal) ?></strong>
-
-                <!-- Remove button -->
-                <button type="button" onclick="removeItem('<?= escapeHtml($id) ?>')" style="background:none; border:none; color:#ef4444; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; padding:6px; border-radius:8px;" title="Xóa món" aria-label="Xóa món"><?= ffIcon('trash', 17) ?></button>
+                <!-- Item Total Price + Remove button -->
+                <div class="cart-item-price-actions">
+                  <strong id="item-total-<?= escapeHtml($id) ?>" class="cart-item-row-total"><?= formatVND($itemTotal) ?></strong>
+                  <button type="button" class="cart-item-remove-btn" onclick="removeItem('<?= escapeHtml($id) ?>')" title="Xóa món" aria-label="Xóa món"><?= ffIcon('trash', 17) ?></button>
+                </div>
               </div>
             </div>
           <?php endforeach; ?>
@@ -310,13 +309,24 @@ require_once ROOT_PATH . '/includes/header.php';
 
         <button type="button" id="cart-checkout-btn" class="btn btn-primary btn-lg" style="width:100%; margin-top:1.5rem;<?= $selectedCount === 0 ? ' opacity:0.6;' : '' ?>" 
                 onclick="proceedToCheckout()">
-          Tiến Hành Thanh Toán (<span id="cart-selected-count"><?= $selectedCount ?></span> món) ➔
+          <span>Tiến Hành Thanh Toán (<span id="cart-selected-count"><?= $selectedCount ?></span> món) ➔</span>
         </button>
 
-        <a href="<?= getUrl('foods.php') ?>" style="display:block; text-align:center; margin-top:1rem; font-size:0.85rem; color:var(--text-muted);">
+        <a href="<?= getUrl('foods.php') ?>" class="cart-continue-link">
           ← Tiếp tục chọn thêm món
         </a>
       </div>
+    </div>
+
+    <!-- Thanh thanh toán nhanh cố định trên Mobile -->
+    <div class="cart-mobile-sticky-bar" id="cart-mobile-sticky-bar">
+      <div class="cmsb-total-col">
+        <span class="cmsb-total-label">Tổng thanh toán</span>
+        <strong id="mobile-cart-total-amount" class="cmsb-total-value"><?= formatVND($total) ?></strong>
+      </div>
+      <button type="button" id="mobile-cart-checkout-btn" class="btn btn-primary cmsb-cta-btn" onclick="proceedToCheckout()" <?= $selectedCount === 0 ? 'disabled style="opacity:0.6;"' : '' ?>>
+        <span>Thanh toán (<span id="mobile-cart-selected-count"><?= $selectedCount ?></span>) ➔</span>
+      </button>
     </div>
   <?php endif; ?>
 </main>
@@ -398,6 +408,15 @@ function updateCartUI(data) {
     checkoutBtn.style.opacity = selectedCount === 0 ? '0.6' : '1';
   }
 
+  const mobCheckoutCountEl = document.getElementById('mobile-cart-selected-count');
+  if (mobCheckoutCountEl) mobCheckoutCountEl.textContent = selectedCount;
+
+  const mobCheckoutBtn = document.getElementById('mobile-cart-checkout-btn');
+  if (mobCheckoutBtn) {
+    mobCheckoutBtn.disabled = selectedCount === 0;
+    mobCheckoutBtn.style.opacity = selectedCount === 0 ? '0.6' : '1';
+  }
+
   // 4. Cập nhật checkbox, số lượng và tổng tiền từng dòng món ăn
   data.items.forEach(item => {
     const chk = document.getElementById(`cart-check-${item.cartKey}`);
@@ -448,6 +467,11 @@ function updateCartUI(data) {
   const totalEl = document.getElementById('cart-total-amount');
   if (totalEl) {
     totalEl.textContent = formatVND(data.total);
+  }
+
+  const mobTotalEl = document.getElementById('mobile-cart-total-amount');
+  if (mobTotalEl) {
+    mobTotalEl.textContent = formatVND(data.total);
   }
 
   const escHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (ch) => ({

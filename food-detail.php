@@ -350,8 +350,30 @@ require_once ROOT_PATH . '/includes/header.php';
     gap: 1.5rem;
     padding: 1.35rem;
   }
-  .fd-left-col {
+  .fd-left-col,
+  .fd-right-col {
     position: static;
+    display: contents;
+  }
+  .fd-gallery-wrap {
+    order: 1;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .fd-info-header-group {
+    order: 2;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .fd-voucher-rec-box {
+    order: 3;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .fd-buy-action-group {
+    order: 4;
+    min-width: 0;
+    max-width: 100%;
   }
 }
 @media (max-width: 640px) {
@@ -369,9 +391,6 @@ require_once ROOT_PATH . '/includes/header.php';
   }
   .fd-gallery-thumb {
     height: 56px;
-  }
-  .fd-variant-card {
-    padding: 0.95rem;
   }
 }
 
@@ -827,24 +846,17 @@ require_once ROOT_PATH . '/includes/header.php';
 .fd-voucher-claim-btn.is-saved::after {
   display: none;
 }
-@media (max-width: 520px) {
-  .fd-voucher-chip-tag {
-    min-width: 78px;
-    padding: 0.45rem 0.45rem;
-    font-size: 0.68rem;
-  }
-  .fd-voucher-rec-desc {
-    padding-left: 0.65rem;
-  }
-  .fd-voucher-claim-btn {
-    padding: 0.35rem 0.68rem;
-    font-size: 0.72rem;
-  }
+.fd-voucher-rec-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-shrink: 0;
 }
-
-/* Voucher gợi ý: bố cục đồng nhất trên các hàng */
+.fd-voucher-rec-nav {
+  display: none;
+}
 .fd-voucher-rec-row {
-  min-height: 72px;
+  min-height: 64px;
   align-items: center;
 }
 .fd-voucher-chip-tag {
@@ -852,9 +864,138 @@ require_once ROOT_PATH . '/includes/header.php';
   text-align: center;
   line-height: 1.15;
 }
-@media (max-width: 520px) {
+@media (max-width: 640px) {
+  .fd-voucher-rec-box {
+    padding: 0.65rem 0.72rem;
+    border-radius: 14px;
+  }
+  .fd-voucher-rec-head {
+    flex-wrap: nowrap;
+    gap: 0.45rem;
+    margin-bottom: 0.52rem;
+    padding-bottom: 0.45rem;
+  }
+  .fd-voucher-rec-title {
+    min-width: 0;
+    font-size: 0.77rem;
+    gap: 0.32rem;
+  }
+  .fd-voucher-rec-title > span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .fd-voucher-rec-icon-pill {
+    width: 22px;
+    height: 22px;
+    border-radius: 7px;
+  }
+  .fd-voucher-rec-head-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    flex-shrink: 0;
+  }
+  .fd-voucher-rec-all {
+    padding: 0.2rem 0.5rem;
+    font-size: 0.69rem;
+    white-space: nowrap;
+  }
+  .fd-voucher-rec-nav {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+  .fd-voucher-rec-nav-btn {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    border: 1px solid #fed7aa;
+    background: #ffffff;
+    color: #ea580c;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+  }
+  .fd-voucher-rec-nav-btn:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+  .fd-voucher-rec-list {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 0.5rem;
+    padding-bottom: 2px;
+  }
+  .fd-voucher-rec-list::-webkit-scrollbar {
+    display: none;
+  }
+  .fd-voucher-rec-row {
+    flex: 0 0 226px;
+    width: 226px;
+    min-height: 0;
+    scroll-snap-align: start;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    padding: 0.52rem 0.62rem;
+    gap: 0;
+    border-radius: 12px;
+  }
+  .fd-voucher-rec-left {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.32rem;
+  }
   .fd-voucher-chip-tag {
-    min-width: 82px;
+    width: auto;
+    min-width: 0;
+    align-self: flex-start;
+    flex-direction: row;
+    padding: 0.16rem 0.48rem;
+    font-size: 0.66rem;
+    border-right: none;
+    border-radius: 6px;
+    line-height: 1.2;
+  }
+  .fd-voucher-chip-tag::before,
+  .fd-voucher-chip-tag::after {
+    display: none;
+  }
+  .fd-voucher-rec-desc {
+    padding: 0;
+    gap: 0.14rem;
+  }
+  .fd-voucher-rec-top {
+    flex-wrap: nowrap;
+    gap: 0.32rem;
+  }
+  .fd-voucher-code-pill {
+    font-size: 0.66rem;
+    padding: 0.08rem 0.34rem;
+  }
+  .fd-voucher-rec-desc strong {
+    font-size: 0.76rem;
+  }
+  .fd-voucher-rec-desc small {
+    font-size: 0.69rem;
+  }
+  .fd-voucher-rec-action {
+    position: absolute;
+    top: 0.45rem;
+    right: 0.5rem;
+    padding: 0;
+  }
+  .fd-voucher-claim-btn {
+    padding: 0.22rem 0.58rem;
+    font-size: 0.68rem;
+    gap: 0.22rem;
   }
 }
 .fd-variant-card {
@@ -869,6 +1010,7 @@ require_once ROOT_PATH . '/includes/header.php';
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 0.65rem;
   margin-bottom: 0.85rem;
 }
 .fd-variant-title {
@@ -878,14 +1020,21 @@ require_once ROOT_PATH . '/includes/header.php';
   display: flex;
   align-items: center;
   gap: 0.45rem;
+  min-width: 0;
+  flex: 1;
+}
+.fd-variant-title svg {
+  flex-shrink: 0;
 }
 .fd-variant-badge {
   font-size: 0.75rem;
   font-weight: 700;
-  padding: 0.18rem 0.55rem;
+  padding: 0.2rem 0.58rem;
   border-radius: 999px;
   background: #f1f5f9;
   color: #64748b;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .fd-variant-badge.required {
   background: #fee2e2;
@@ -1070,25 +1219,94 @@ require_once ROOT_PATH . '/includes/header.php';
   white-space: nowrap;
   font-size: 0.92rem;
 }
+@media (max-width: 640px) {
+  .fd-variant-card {
+    padding: 0.78rem 0.85rem;
+    margin-bottom: 0.85rem;
+    border-radius: 12px;
+  }
+  .fd-variant-head {
+    gap: 0.45rem;
+    margin-bottom: 0.58rem;
+  }
+  .fd-variant-title {
+    font-size: 0.84rem;
+    line-height: 1.3;
+    gap: 0.35rem;
+  }
+  .fd-variant-badge {
+    font-size: 0.69rem;
+    padding: 0.16rem 0.52rem;
+  }
+  .fd-size-grid,
+  .fd-toppings-list {
+    gap: 0.45rem;
+  }
+  .fd-size-item,
+  .fd-topping-item {
+    min-height: 42px;
+    padding: 0.5rem 0.72rem;
+    border-radius: 10px;
+    gap: 0.45rem;
+  }
+  .fd-size-info,
+  .fd-topping-left {
+    gap: 0.45rem;
+  }
+  .fd-size-name,
+  .fd-topping-name {
+    font-size: 0.81rem;
+    line-height: 1.28;
+  }
+  .fd-size-price,
+  .fd-topping-price {
+    font-size: 0.79rem;
+  }
+  .fd-summary-strip {
+    padding: 0.6rem 0.8rem;
+    margin-bottom: 0;
+    font-size: 0.8rem;
+  }
+}
+
 @media (max-width: 560px) {
   .fd-size-grid,
   .fd-toppings-list {
     grid-template-columns: 1fr;
   }
   .fd-cta-bar {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.55rem;
+    margin-top: 0.75rem;
   }
   .fd-cta-bar .quantity-control {
-    grid-column: 1 / -1;
-    justify-self: start;
+    grid-column: auto;
+    justify-self: stretch;
+    height: 44px;
+    border-radius: 11px;
+  }
+  .fd-cta-bar .quantity-control .qty-btn {
+    width: 36px;
+    font-size: 1.15rem;
+  }
+  .fd-cta-bar .quantity-control .qty-input {
+    width: 38px;
+    font-size: 0.94rem;
   }
   .fd-cta-bar .btn {
-    white-space: normal;
-    height: auto;
-    min-height: 46px;
-    padding: 0.65rem 0.75rem;
-    font-size: 0.86rem;
-    line-height: 1.25;
+    white-space: nowrap;
+    height: 44px;
+    min-height: 44px;
+    padding: 0 0.72rem;
+    font-size: 0.85rem;
+    line-height: 1;
+    border-radius: 11px;
+  }
+  .fd-cta-bar #btn-buy-now {
+    grid-column: 1 / -1;
+    height: 46px;
+    font-size: 0.92rem;
+    font-weight: 800;
   }
 }
 
@@ -1157,6 +1375,235 @@ require_once ROOT_PATH . '/includes/header.php';
   align-items: center;
   flex-wrap: wrap;
   gap: 0.5rem;
+}
+
+/* Mobile Pop-up Trigger & Bottom-Sheet Customization */
+.fd-customize-trigger,
+.fd-options-backdrop,
+.fd-options-sheet-header,
+.fd-options-sheet-footer {
+  display: none;
+}
+.fd-options-modal,
+.fd-options-sheet,
+.fd-options-sheet-body {
+  display: contents;
+}
+
+@keyframes fdSheetSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 768px) {
+  .fd-customize-trigger {
+    display: block;
+    background: #fffdfb;
+    border: 1.5px solid #fed7aa;
+    border-radius: 14px;
+    padding: 0.82rem 0.92rem;
+    margin-bottom: 0;
+    cursor: pointer;
+    box-shadow: 0 4px 14px -8px rgba(234, 88, 12, 0.22);
+    transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.12s ease;
+  }
+  .fd-customize-trigger:active {
+    transform: scale(0.99);
+    background: #fff7ed;
+  }
+  .fd-ct-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.48rem;
+  }
+  .fd-ct-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.42rem;
+    font-size: 0.9rem;
+    font-weight: 800;
+    color: #0f172a;
+  }
+  .fd-ct-title svg {
+    color: #ea580c;
+    flex-shrink: 0;
+  }
+  .fd-ct-cta {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.22rem 0.62rem;
+    border-radius: 999px;
+    background: #fff7ed;
+    border: 1px solid #fdba74;
+    color: #ea580c;
+    font-size: 0.74rem;
+    font-weight: 800;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .fd-ct-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.36rem;
+  }
+  .fd-ct-chip {
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
+    padding: 0.22rem 0.56rem;
+    border-radius: 8px;
+    background: #f1f5f9;
+    color: #334155;
+    font-size: 0.75rem;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .fd-ct-chip.is-accent {
+    background: #fff7ed;
+    color: #c2410c;
+    font-weight: 700;
+  }
+
+  .fd-options-modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 1200;
+    align-items: flex-end;
+    justify-content: center;
+  }
+  .fd-options-modal.is-open {
+    display: flex;
+  }
+  .fd-options-backdrop {
+    display: block;
+    position: absolute;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.55);
+    backdrop-filter: blur(2px);
+  }
+  .fd-options-sheet {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 560px;
+    max-height: 86dvh;
+    background: #ffffff;
+    border-radius: 20px 20px 0 0;
+    overflow: hidden;
+    box-shadow: 0 -12px 36px rgba(15, 23, 42, 0.24);
+    animation: fdSheetSlideUp 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .fd-options-sheet-header {
+    display: block;
+    flex-shrink: 0;
+    background: #ffffff;
+    border-bottom: 1px solid #f1f5f9;
+    padding: 0.45rem 1rem 0.75rem;
+  }
+  .fd-options-drag-pill {
+    width: 38px;
+    height: 4px;
+    border-radius: 999px;
+    background: #cbd5e1;
+    margin: 0 auto 0.55rem;
+  }
+  .fd-options-header-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+  .fd-options-modal-title {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 800;
+    color: #0f172a;
+    line-height: 1.25;
+  }
+  .fd-options-modal-sub {
+    margin: 0.14rem 0 0;
+    font-size: 0.76rem;
+    color: #64748b;
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: calc(100vw - 92px);
+  }
+  .fd-options-close-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 999px;
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+    color: #475569;
+    font-size: 0.92rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    cursor: pointer;
+  }
+  .fd-options-sheet-body {
+    display: block;
+    flex: 1 1 auto;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 0.85rem;
+    background: #f8fafc;
+  }
+  .fd-options-sheet-body .fd-variant-card:last-child {
+    margin-bottom: 0;
+  }
+  .fd-options-sheet-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.85rem;
+    flex-shrink: 0;
+    background: #ffffff;
+    border-top: 1px solid #e2e8f0;
+    padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom, 0px));
+  }
+  .fd-options-foot-total {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .fd-options-foot-total span {
+    font-size: 0.72rem;
+    color: #64748b;
+    font-weight: 600;
+  }
+  .fd-options-foot-total strong {
+    font-size: 1.08rem;
+    color: #ea580c;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+  .fd-options-confirm-btn {
+    flex: 1;
+    height: 44px;
+    border-radius: 12px;
+    font-size: 0.9rem;
+    font-weight: 800;
+    justify-content: center;
+    white-space: nowrap;
+  }
 }
 
 /* --- PRODUCT REVIEWS SECTION --- */
@@ -1624,6 +2071,196 @@ require_once ROOT_PATH . '/includes/header.php';
     padding: 1.25rem;
   }
 }
+
+@media (max-width: 640px) {
+  .pr-section {
+    margin-top: 1.2rem;
+    margin-bottom: 1.75rem;
+    padding: 0.92rem 0.85rem;
+    border-radius: 16px;
+  }
+  .pr-header-top {
+    margin-bottom: 0.82rem;
+    gap: 0.35rem;
+  }
+  .pr-section-title {
+    font-size: 1.06rem;
+    margin-bottom: 0.15rem;
+  }
+  .pr-section-sub {
+    font-size: 0.79rem;
+    line-height: 1.38;
+  }
+  .pr-overview-box {
+    grid-template-columns: 102px minmax(0, 1fr);
+    gap: 0.72rem 0.8rem;
+    text-align: left;
+    padding: 0.82rem;
+    border-radius: 13px;
+    margin-bottom: 0.95rem;
+    align-items: center;
+  }
+  .pr-score-col {
+    border-right: 1px solid #fed7aa;
+    border-bottom: none;
+    padding-right: 0.65rem;
+    padding-bottom: 0;
+    text-align: center;
+  }
+  .pr-score-num {
+    font-size: 1.85rem;
+  }
+  .pr-score-max {
+    font-size: 0.82rem;
+  }
+  .pr-score-stars {
+    font-size: 0.9rem;
+    letter-spacing: 1px;
+    margin: 0.18rem 0;
+  }
+  .pr-score-count {
+    font-size: 0.72rem;
+    line-height: 1.25;
+  }
+  .pr-bars-col {
+    gap: 0.22rem;
+    min-width: 0;
+  }
+  .pr-bar-row {
+    gap: 0.38rem;
+    padding: 0.06rem 0.12rem;
+  }
+  .pr-bar-label {
+    font-size: 0.72rem;
+    min-width: 26px;
+  }
+  .pr-bar-track {
+    height: 6px;
+  }
+  .pr-bar-pct {
+    font-size: 0.7rem;
+    min-width: 48px;
+  }
+  .pr-cta-col {
+    grid-column: 1 / -1;
+    padding-top: 0.68rem;
+    border-top: 1px solid #fed7aa;
+    gap: 0.35rem;
+  }
+  .pr-cta-col .btn {
+    height: 40px;
+    font-size: 0.84rem;
+    padding: 0 0.85rem;
+    border-radius: 10px !important;
+  }
+  .pr-verified-note {
+    font-size: 0.72rem;
+    padding: 0.18rem 0.56rem;
+  }
+  .pr-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.55rem;
+    margin-bottom: 0.85rem;
+    padding-bottom: 0.72rem;
+  }
+  .pr-filter-pills {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 0.36rem;
+    padding-bottom: 2px;
+  }
+  .pr-filter-pills::-webkit-scrollbar {
+    display: none;
+  }
+  .pr-filter-btn {
+    flex-shrink: 0;
+    white-space: nowrap;
+    padding: 0.28rem 0.68rem;
+    font-size: 0.75rem;
+  }
+  .pr-sort-select {
+    align-self: flex-end;
+    padding: 0.34rem 0.68rem;
+    font-size: 0.78rem;
+    border-radius: 9px;
+  }
+  .pr-list {
+    gap: 0.65rem;
+  }
+  .pr-card {
+    padding: 0.82rem 0.88rem;
+    border-radius: 12px;
+  }
+  .pr-card-top {
+    gap: 0.55rem;
+    margin-bottom: 0.42rem;
+  }
+  .pr-user-wrap {
+    gap: 0.55rem;
+    min-width: 0;
+    flex: 1;
+  }
+  .pr-avatar,
+  .pr-avatar-fallback {
+    width: 34px;
+    height: 34px;
+    font-size: 0.86rem;
+  }
+  .pr-user-name {
+    font-size: 0.86rem;
+  }
+  .pr-verified-badge,
+  .pr-mine-badge {
+    font-size: 0.66rem;
+    padding: 0.08rem 0.42rem;
+  }
+  .pr-meta-sub {
+    font-size: 0.71rem;
+    gap: 0.4rem;
+    margin-top: 0.12rem;
+  }
+  .pr-card-stars {
+    font-size: 0.82rem;
+    flex-shrink: 0;
+  }
+  .pr-variant-chip {
+    font-size: 0.72rem;
+    padding: 0.16rem 0.5rem;
+    margin: 0.18rem 0 0.38rem;
+  }
+  .pr-comment-body {
+    font-size: 0.85rem;
+    line-height: 1.5;
+    margin: 0.25rem 0 0.55rem;
+  }
+  .pr-reply-box {
+    padding: 0.55rem 0.72rem;
+    margin: 0.45rem 0 0.55rem;
+  }
+  .pr-reply-head {
+    font-size: 0.74rem;
+  }
+  .pr-reply-text {
+    font-size: 0.8rem;
+  }
+  .pr-helpful-btn,
+  .pr-mini-btn {
+    padding: 0.24rem 0.58rem;
+    font-size: 0.73rem;
+  }
+  .pr-form-card {
+    padding: 0.92rem;
+    border-radius: 13px;
+    margin-bottom: 1rem;
+  }
+  .pr-star-picker,
+  .pr-star-btn {
+    font-size: 1.6rem;
+  }
+}
 </style>
 
 <!-- Page Header Bar -->
@@ -1691,12 +2328,22 @@ require_once ROOT_PATH . '/includes/header.php';
                 <span class="fd-voucher-rec-icon-pill"><?= ffIcon('ticket', 14) ?></span>
                 <span><?= escapeHtml($productVoucherRec['tier_label'] ?? 'Voucher gợi ý cho món này') ?></span>
               </span>
-              <a href="<?= getUrl('vouchers.php') ?>" class="fd-voucher-rec-all">
-                <span>Kho Voucher</span>
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
-              </a>
+              <div class="fd-voucher-rec-head-actions">
+                <div class="fd-voucher-rec-nav" aria-label="Chuyển voucher">
+                  <button type="button" class="fd-voucher-rec-nav-btn" data-dir="-1" aria-label="Voucher trước" onclick="fdScrollVoucherStrip(-1)">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+                  </button>
+                  <button type="button" class="fd-voucher-rec-nav-btn" data-dir="1" aria-label="Voucher tiếp" onclick="fdScrollVoucherStrip(1)">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                  </button>
+                </div>
+                <a href="<?= getUrl('vouchers.php') ?>" class="fd-voucher-rec-all">
+                  <span>Kho Voucher</span>
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+                </a>
+              </div>
             </div>
-            <div class="fd-voucher-rec-list">
+            <div class="fd-voucher-rec-list" id="fd-voucher-rec-list">
               <?php foreach ($allRecVouchers as $rv):
                 $rvType = strtolower((string)($rv['voucher_type'] ?? 'fixed'));
                 $isShip = ($rvType === 'free_shipping');
@@ -1749,6 +2396,7 @@ require_once ROOT_PATH . '/includes/header.php';
 
       <!-- CỘT PHẢI: Thông tin, giá, biến thể & đặt món -->
       <div class="fd-right-col">
+        <div class="fd-info-header-group">
         <div class="fd-meta-bar">
           <span class="badge badge-primary">FASTFOOD Chính Hãng</span>
           <a href="#product-reviews-section" id="fd-top-rating-link" style="color:var(--accent-gold); font-weight:700; font-size:0.86rem; text-decoration:none;">
@@ -1786,6 +2434,32 @@ require_once ROOT_PATH . '/includes/header.php';
           <?= nl2br(escapeHtml($product['description'] ?: 'Món ăn thơm ngon, nóng hổi, chuẩn vị chế biến từ nguyên liệu tươi sạch hàng ngày.')) ?>
         </p>
 
+        <!-- Tóm tắt mở Pop-up tùy chọn trên Mobile -->
+        <div class="fd-customize-trigger" id="fd-customize-trigger" role="button" tabindex="0"
+             onclick="fdOpenOptionsPopup()"
+             onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();fdOpenOptionsPopup();}">
+          <div class="fd-ct-head">
+            <span class="fd-ct-title"><?= ffIcon('sliders', 15) ?> <span>Tùy chỉnh phần ăn</span></span>
+            <span class="fd-ct-cta">Chọn / Sửa ›</span>
+          </div>
+          <div class="fd-ct-chips" id="fd-ct-chips"></div>
+        </div>
+
+        <!-- Khối tùy chọn món (Inline trên Desktop, Pop-up Bottom-Sheet trên Mobile) -->
+        <div class="fd-options-modal" id="fd-options-modal" role="dialog" aria-modal="true" aria-labelledby="fd-options-modal-title">
+          <div class="fd-options-backdrop" onclick="fdCloseOptionsPopup()"></div>
+          <div class="fd-options-sheet">
+            <div class="fd-options-sheet-header">
+              <div class="fd-options-drag-pill" aria-hidden="true"></div>
+              <div class="fd-options-header-row">
+                <div>
+                  <h3 id="fd-options-modal-title" class="fd-options-modal-title">Tùy chọn món ăn</h3>
+                  <p class="fd-options-modal-sub"><?= escapeHtml($product['name']) ?></p>
+                </div>
+                <button type="button" class="fd-options-close-btn" onclick="fdCloseOptionsPopup()" aria-label="Đóng tùy chọn">✕</button>
+              </div>
+            </div>
+            <div class="fd-options-sheet-body">
         <!-- ========================================== -->
         <!-- 1. BIẾN THỂ KÍCH CỠ / SIZE (Chọn 1)       -->
         <!-- ========================================== -->
@@ -1879,9 +2553,24 @@ require_once ROOT_PATH . '/includes/header.php';
             <span class="fd-variant-title" style="display:inline-flex; align-items:center; gap:6px;"><?= ffIcon('note', 15) ?> Ghi chú cho quán (nếu có):</span>
           </div>
           <input type="text" id="fd-order-note" class="fd-note-input" 
-                 placeholder="Ví dụ: Để riêng sốt, không hành, làm cay ít...">
+                 placeholder="Ví dụ: Để riêng sốt, không hành, làm cay ít..."
+                 oninput="fdSyncOptionsSummary()">
+        </div>
+            </div>
+            <div class="fd-options-sheet-footer">
+              <div class="fd-options-foot-total">
+                <span>Tạm tính</span>
+                <strong id="fd-popup-total-price"><?= formatVND($currentPrice) ?></strong>
+              </div>
+              <button type="button" class="btn btn-primary fd-options-confirm-btn" onclick="fdCloseOptionsPopup()">
+                Xác nhận lựa chọn
+              </button>
+            </div>
+          </div>
+        </div>
         </div>
 
+        <div class="fd-buy-action-group">
         <!-- Tóm tắt chi tiết giá lựa chọn -->
         <div class="fd-summary-strip" id="fd-summary-strip">
           <span>Đơn giá phần ăn: <b id="fd-unit-calc"><?= formatVND($currentPrice) ?></b></span>
@@ -1909,6 +2598,7 @@ require_once ROOT_PATH . '/includes/header.php';
               <?= ffIcon('bolt', 18) ?> Mua Ngay
             </button>
           <?php endif; ?>
+        </div>
         </div>
       </div>
     </div>
@@ -2127,6 +2817,63 @@ function selectAttributeChip(btn) {
     container.querySelectorAll('.fd-chip-btn').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
   }
+  fdSyncOptionsSummary();
+}
+
+function fdOpenOptionsPopup() {
+  const modal = document.getElementById('fd-options-modal');
+  if (!modal) return;
+  modal.classList.add('is-open');
+  document.body.style.overflow = 'hidden';
+}
+
+function fdCloseOptionsPopup() {
+  const modal = document.getElementById('fd-options-modal');
+  if (!modal) return;
+  modal.classList.remove('is-open');
+  document.body.style.overflow = '';
+  fdSyncOptionsSummary();
+}
+
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape') {
+    const modal = document.getElementById('fd-options-modal');
+    if (modal && modal.classList.contains('is-open')) {
+      fdCloseOptionsPopup();
+    }
+  }
+});
+
+function fdSyncOptionsSummary() {
+  const chipsWrap = document.getElementById('fd-ct-chips');
+  if (!chipsWrap) return;
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, ch => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[ch]));
+  const chips = [];
+  if (selectedSize && selectedSize.name) {
+    chips.push(`<span class="fd-ct-chip is-accent">${esc(selectedSize.name)}</span>`);
+  }
+  const checkedToppings = Array.from(document.querySelectorAll('.fd-topping-cb:checked'));
+  if (checkedToppings.length > 0) {
+    chips.push(`<span class="fd-ct-chip is-accent">+${checkedToppings.length} topping</span>`);
+  } else if (document.querySelectorAll('.fd-topping-cb').length > 0) {
+    chips.push('<span class="fd-ct-chip">Chưa chọn topping</span>');
+  }
+  document.querySelectorAll('.fd-attr-chips').forEach(group => {
+    const act = group.querySelector('.fd-chip-btn.active');
+    if (act && act.dataset.val) {
+      chips.push(`<span class="fd-ct-chip">${esc(act.dataset.val)}</span>`);
+    }
+  });
+  const noteVal = document.getElementById('fd-order-note')?.value.trim();
+  if (noteVal) {
+    chips.push(`<span class="fd-ct-chip">Ghi chú: ${esc(noteVal)}</span>`);
+  }
+  if (chips.length === 0) {
+    chips.push('<span class="fd-ct-chip">Thêm ghi chú cho quán</span>');
+  }
+  chipsWrap.innerHTML = chips.join('');
 }
 
 function updateQty(delta) {
@@ -2195,6 +2942,12 @@ function calculateDetailTotal() {
   if (qtyCalc) {
     qtyCalc.textContent = qty;
   }
+
+  const popupTotal = document.getElementById('fd-popup-total-price');
+  if (popupTotal) {
+    popupTotal.textContent = grandTotal.toLocaleString('vi-VN') + ' đ';
+  }
+  fdSyncOptionsSummary();
 }
 
 async function handleAddToCart(isBuyNow = false) {
@@ -2772,6 +3525,29 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === 'ArrowLeft') fdStepGallery(-1);
   else if (e.key === 'ArrowRight') fdStepGallery(1);
 });
+
+function fdScrollVoucherStrip(dir) {
+  const list = document.getElementById('fd-voucher-rec-list');
+  if (!list) return;
+  const card = list.firstElementChild;
+  const step = card ? (card.getBoundingClientRect().width + 8) : 234;
+  list.scrollBy({ left: dir * step, behavior: 'smooth' });
+}
+
+(function initFdVoucherStripNav() {
+  const list = document.getElementById('fd-voucher-rec-list');
+  const prev = document.querySelector('.fd-voucher-rec-nav-btn[data-dir="-1"]');
+  const next = document.querySelector('.fd-voucher-rec-nav-btn[data-dir="1"]');
+  if (!list || !prev || !next) return;
+  const sync = () => {
+    const maxScroll = Math.max(0, list.scrollWidth - list.clientWidth);
+    prev.disabled = list.scrollLeft <= 4;
+    next.disabled = list.scrollLeft >= maxScroll - 4;
+  };
+  list.addEventListener('scroll', sync, { passive: true });
+  window.addEventListener('resize', sync);
+  setTimeout(sync, 80);
+})();
 
 async function fdClaimVoucher(voucherId, btnEl) {
   if (!btnEl || btnEl.disabled) return;

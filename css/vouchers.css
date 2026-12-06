@@ -1863,6 +1863,7 @@
 .voucher-picker-item {
   display: flex;
   align-items: stretch;
+  flex-shrink: 0;
   background: #ffffff;
   border: 1.5px solid #fed7aa;
   border-radius: 16px;
@@ -2255,8 +2256,16 @@
     padding: 1rem 1.2rem;
   }
 
+  .voucher-modal-list {
+    max-height: none;
+    overflow-y: visible;
+    padding: 2px 0 0.75rem;
+    gap: 0.68rem;
+  }
+
   .voucher-picker-item {
     flex-direction: column;
+    flex-shrink: 0;
     min-height: auto;
   }
 
@@ -2265,10 +2274,15 @@
     min-width: 100%;
     border-right: none;
     border-bottom: 1.5px dashed #fed7aa;
-    padding: 0.65rem 1rem;
+    padding: 0.52rem 0.85rem;
     flex-direction: row;
     justify-content: flex-start;
-    gap: 0.75rem;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .voucher-picker-item.is-selected .voucher-picker-tag {
+    padding-right: 96px;
   }
 
   .voucher-picker-tag::before,
@@ -2278,6 +2292,10 @@
 
   .voucher-tag-icon-wrap {
     margin-bottom: 0;
+  }
+
+  .voucher-tag-val {
+    margin-left: 0;
   }
 
   .voucher-picker-info {

@@ -724,9 +724,150 @@ const UIComponents = {
     }
   },
 
+  initDishSearchAutocomplete() {
+    const inputs = Array.from(document.querySelectorAll('#header-search-input, #food-search-input, .mobile-nav-search input[name="search"]'));
+    if (inputs.length === 0) return;
+
+    const apiBase = (typeof window.getApiUrl === 'function')
+      ? window.getApiUrl('api/products.php')
+      : ((window.BASE_URL || '').replace(/\/+$/, '') + '/api/products.php');
+
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    }[ch]));
+
+    const highlightName = (name, q) => {
+      const safeName = esc(name);
+      if (!q) return safeName;
+      const safeQ = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      try {
+        return safeName.replace(new RegExp(`(${safeQ})`, 'ig'), '<mark>$1</mark>');
+      } catch (_) {
+        return safeName;
+      }
+    };
+
+    inputs.forEach((input) => {
+      if (input.dataset.ffSuggestBound) return;
+      input.dataset.ffSuggestBound = '1';
+
+      const form = input.closest('form');
+      const host = input.closest('.ff-search-suggest-host') || form || input.parentElement;
+      if (!host) return;
+      host.classList.add('ff-search-suggest-host');
+
+      const menu = document.createElement('div');
+      menu.className = 'ff-search-suggest-menu';
+      menu.setAttribute('role', 'listbox');
+      host.appendChild(menu);
+
+      let activeIdx = -1;
+      let timer = null;
+      let ctrl = null;
+      let lastQueryKey = null;
+
+      const closeMenu = () => {
+        menu.classList.remove('is-open');
+        activeIdx = -1;
+      };
+
+      const renderMenu = (items, query) => {
+        activeIdx = -1;
+        const headText = query
+          ? `Gợi ý tên món khớp "${esc(query)}"`
+          : 'Món ăn nổi bật trong cửa hàng';
+
+        let bodyHtml = '';
+        if (!items || items.length === 0) {
+          bodyHtml = `<div class="ff-suggest-empty">Không tìm thấy món nào khớp "${esc(query)}"</div>`;
+        } else {
+          bodyHtml = `<div class="ff-suggest-list">` + items.map((it) => `
+            <a href="${esc(it.url)}" class="ff-suggest-item" role="option" data-name="${esc(it.name)}">
+              <img src="${esc(it.image)}" alt="${esc(it.name)}" class="ff-suggest-thumb" loading="lazy" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=120&auto=format&fit=crop&q=70';">
+              <div class="ff-suggest-body">
+                <div class="ff-suggest-name">${highlightName(it.name, query)}</div>
+                <div class="ff-suggest-meta"><span>${esc(it.category_name || 'FASTFOOD')}</span></div>
+              </div>
+              <span class="ff-suggest-price">${esc(it.price_formatted || '')}</span>
+            </a>
+          `).join('') + `</div>`;
+        }
+
+        const footerHtml = (query && form)
+          ? `<button type="button" class="ff-suggest-all-btn">Tìm tất cả món với "${esc(query)}" →</button>`
+          : '';
+
+        menu.innerHTML = `<div class="ff-suggest-head"><span>${headText}</span></div>${bodyHtml}${footerHtml}`;
+
+        menu.querySelector('.ff-suggest-all-btn')?.addEventListener('click', () => {
+          closeMenu();
+          form?.submit();
+        });
+
+        menu.classList.add('is-open');
+      };
+
+      const fetchSuggest = async (rawQ) => {
+        const q = String(rawQ || '').trim();
+        lastQueryKey = q;
+        if (ctrl) ctrl.abort();
+        ctrl = new AbortController();
+        try {
+          const res = await fetch(`${apiBase}?suggest=1&limit=8&search=${encodeURIComponent(q)}`, { signal: ctrl.signal });
+          const json = await res.json();
+          if (lastQueryKey !== q) return;
+          if (json?.success && Array.isArray(json.data?.suggestions)) {
+            renderMenu(json.data.suggestions, q);
+          }
+        } catch (err) {
+          if (err?.name !== 'AbortError') closeMenu();
+        }
+      };
+
+      input.addEventListener('focus', () => {
+        fetchSuggest(input.value);
+      });
+
+      input.addEventListener('input', () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => fetchSuggest(input.value), 140);
+      });
+
+      input.addEventListener('keydown', (e) => {
+        if (!menu.classList.contains('is-open')) return;
+        const rows = Array.from(menu.querySelectorAll('.ff-suggest-item'));
+        if (e.key === 'Escape') {
+          closeMenu();
+          return;
+        }
+        if (rows.length === 0) return;
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          activeIdx = (activeIdx + 1) % rows.length;
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          activeIdx = activeIdx <= 0 ? rows.length - 1 : activeIdx - 1;
+        } else if (e.key === 'Enter' && activeIdx >= 0 && rows[activeIdx]) {
+          e.preventDefault();
+          rows[activeIdx].click();
+          return;
+        } else {
+          return;
+        }
+        rows.forEach((r, idx) => r.classList.toggle('is-active', idx === activeIdx));
+        rows[activeIdx]?.scrollIntoView({ block: 'nearest' });
+      });
+
+      document.addEventListener('click', (e) => {
+        if (!host.contains(e.target)) closeMenu();
+      });
+    });
+  },
+
   // Tự động khởi tạo Trợ lý FASTFOOD AI Chatbot nổi trên toàn hệ thống
   initChatbot() {
     this.initMobileBottomCartSync();
+    this.initDishSearchAutocomplete();
     if (document.querySelector('script[src*="chatbot.js"]') || window.FASTFOODChatbot) return;
     const script = document.createElement('script');
     script.src = '/js/chatbot.js';

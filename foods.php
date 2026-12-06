@@ -145,12 +145,12 @@ require_once ROOT_PATH . '/includes/header.php';
     <!-- Main Content Area -->
     <div>
       <div class="content-top-toolbar">
-        <form action="<?= getUrl('foods.php') ?>" method="GET" style="flex:1; max-width:320px; display:flex; gap:0.5rem;">
+        <form action="<?= getUrl('foods.php') ?>" method="GET" autocomplete="off" class="ff-search-suggest-host" style="flex:1; max-width:340px; display:flex; gap:0.5rem; position:relative;">
           <?php if ($selectedCat && $selectedCat !== 'all'): ?>
             <input type="hidden" name="category" value="<?= escapeHtml($selectedCat) ?>">
           <?php endif; ?>
           <input type="text" name="search" id="food-search-input" class="form-control" 
-                 placeholder="Tìm theo tên món hoặc mô tả..." value="<?= escapeHtml($search) ?>">
+                 placeholder="Tìm theo tên món hoặc mô tả..." value="<?= escapeHtml($search) ?>" autocomplete="off">
           <button type="submit" class="btn btn-primary btn-sm" style="padding:0.4rem 0.8rem;">Tìm</button>
         </form>
 

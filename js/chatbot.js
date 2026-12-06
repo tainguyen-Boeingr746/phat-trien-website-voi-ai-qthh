@@ -799,6 +799,9 @@
       if (this.isOpen) {
         chatWindow.removeAttribute('hidden');
         trigger.classList.add('is-active');
+        if (window.innerWidth <= 640) {
+          document.body.style.overflow = 'hidden';
+        }
         this.switchChannel(this.currentChannel || 'ai');
         if (!this.isAuthenticated()) {
           this.stopPolling();
@@ -813,6 +816,7 @@
       } else {
         chatWindow.setAttribute('hidden', '');
         trigger.classList.remove('is-active');
+        document.body.style.overflow = '';
         this.stopPolling();
       }
     },
