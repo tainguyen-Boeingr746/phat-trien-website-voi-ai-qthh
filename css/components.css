@@ -1,4 +1,4 @@
-/* ===================================================================
+﻿/* ===================================================================
    FASTFOOD COMPONENTS (Header, Footer, Product Card, Restaurant Card, Toast, Modal)
    =================================================================== */
 
@@ -59,6 +59,9 @@
   align-items: center;
   gap: 0.4rem;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
 }
 
 .nav-link:hover, .nav-link.active {
@@ -176,7 +179,7 @@
   100% { transform: scale(1); }
 }
 
-/* Favorite / Yêu thích Nav Button */
+/* Favorite / YÃªu thÃ­ch Nav Button */
 .favorite-nav-btn {
   position: relative;
   display: inline-flex;
@@ -379,7 +382,13 @@
   padding: 0.28rem 0.65rem;
   border-radius: 999px;
   white-space: nowrap;
+<<<<<<< HEAD
   flex-shrink: 0;
+=======
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+>>>>>>> a37d4a2bc0800960aa84cecb4891c37509ae2a9c
   cursor: pointer;
   transition: all 0.15s ease;
 }
@@ -515,6 +524,9 @@
   font-size: 0.68rem;
   color: #94a3b8;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
 }
 
 .notif-item-title {
@@ -630,6 +642,9 @@
   color: var(--text-main);
   cursor: pointer;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
   transition: all var(--transition-fast);
   outline: none;
 }
@@ -716,6 +731,8 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  min-width: 0;
+  text-overflow: ellipsis;
 }
 
 .user-dropdown-email {
@@ -723,6 +740,8 @@
   color: var(--text-muted);
   white-space: nowrap;
   overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
   text-overflow: ellipsis;
   margin-bottom: 0.25rem;
 }
@@ -798,7 +817,7 @@
 }
 
 .user-dropdown-item::after {
-  content: "›";
+  content: "â€º";
   font-size: 1.15rem;
   font-weight: 700;
   line-height: 1;
@@ -898,7 +917,7 @@
 }
 
 .user-dropdown-logout-btn::after {
-  content: "›";
+  content: "â€º";
   font-size: 1.15rem;
   font-weight: 700;
   line-height: 1;
@@ -991,6 +1010,9 @@
   line-height: 1.3;
   text-overflow: ellipsis;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
 }
 
 .product-image-credit a {
@@ -1099,6 +1121,8 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  min-width: 0;
+  text-overflow: ellipsis;
   flex: 1;
   min-width: 0;
 }
@@ -1111,6 +1135,9 @@
   gap: 0.2rem;
   flex-shrink: 0;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
 }
 
 .product-card .product-info > div[style*="font-size:0.78rem"],
@@ -1146,6 +1173,8 @@
   overflow: hidden;
   text-overflow: ellipsis;
   min-width: 0;
+  text-overflow: ellipsis;
+  min-width: 0;
   line-height: 1.35;
 }
 
@@ -1176,6 +1205,9 @@
   font-weight: 800;
   color: var(--primary-color);
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
   line-height: 1.25;
   letter-spacing: -0.2px;
 }
@@ -1185,6 +1217,9 @@
   color: var(--text-muted);
   text-decoration: line-through;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
   line-height: 1.2;
   margin-top: 1px;
 }
@@ -1498,7 +1533,7 @@
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
 }
 
-/* --- 4. TOAST ALERTS (DƯỚI NAVBAR GÓC BÊN PHẢI) --- */
+/* --- 4. TOAST ALERTS (DÆ¯á»šI NAVBAR GÃ“C BÃŠN PHáº¢I) --- */
 #toast-container {
   position: fixed;
   top: calc(var(--header-height, 80px) + 12px);
@@ -2084,6 +2119,9 @@
   border-radius: 999px;
   letter-spacing: -0.2px;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
   flex-shrink: 0;
 }
 
@@ -2186,6 +2224,9 @@
   box-shadow: 0 8px 22px rgba(249, 115, 22, 0.38);
   letter-spacing: 0.2px;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
 }
 
 .modal-add-btn:hover {
@@ -2431,6 +2472,7 @@ html {
   scroll-margin-top: 2rem;
 }
 
+<<<<<<< HEAD
 /* Store Dish Search Autocomplete Dropdown (Web & Mobile) */
 .ff-search-suggest-host {
   position: relative;
@@ -2573,3 +2615,6 @@ html {
   font-size: 0.8rem;
   color: #64748b;
 }
+=======
+
+>>>>>>> a37d4a2bc0800960aa84cecb4891c37509ae2a9c
