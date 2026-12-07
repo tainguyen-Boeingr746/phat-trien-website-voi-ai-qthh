@@ -41,10 +41,13 @@ $pageTitle = 'Đơn giao hàng - FASTFOOD';
     .shipper-hero p { margin:8px 0 0; color:#687386; font-size:14px; }
     .shipper-refresh { border:1px solid #dfe5ee; border-radius:11px; background:#fff; color:#334155; padding:10px 14px; font:inherit; font-size:13px; font-weight:700; cursor:pointer; }
     .shipper-refresh:hover { border-color:#fb923c; color:#c2410c; }
-    .shipper-metrics { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:14px; margin-bottom:22px; }
+    .shipper-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; margin-bottom:22px; }
     .shipper-metric { padding:18px 20px; background:#fff; border:1px solid #e8edf5; border-radius:15px; }
-    .shipper-metric span { display:block; color:#718096; font-size:12px; font-weight:700; }
+    .shipper-metric > span { display:block; color:#718096; font-size:12px; font-weight:700; }
     .shipper-metric strong { display:block; margin-top:7px; color:#172033; font-size:25px; line-height:1; }
+    .shipper-rating-value { display:inline-flex !important; align-items:center; gap:7px; }
+    .shipper-rating-star { display:inline-flex; align-items:center; color:#fbbf24; }
+    .shipper-rating-star svg { width:22px; height:22px; display:block; }
     .shipper-reviews { margin-bottom:22px; padding:18px 20px; background:#fff; border:1px solid #e8edf5; border-radius:16px; }
     .shipper-reviews-head { display:flex; align-items:flex-end; justify-content:space-between; gap:12px; margin-bottom:14px; }
     .shipper-reviews-head h3 { margin:0; font-size:18px; }
@@ -121,10 +124,10 @@ $pageTitle = 'Đơn giao hàng - FASTFOOD';
       .shipper-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
       .shipper-metric { padding:13px 11px; }
       .shipper-metric strong { font-size:21px; }
-      .shipper-metric span { font-size:10px; }
+      .shipper-metric > span { font-size:10px; }
+      .shipper-rating-star svg { width:19px; height:19px; }
       .shipper-reviews { padding:14px; }
       .shipper-reviews-head { align-items:flex-start; flex-direction:column; }
-      .shipper-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
       .shipper-list-head { align-items:flex-start; flex-direction:column; }
       .shipper-list-controls { width:100%; align-items:stretch; flex-direction:column; }
       .shipper-search { min-width:0; width:auto; }
@@ -141,6 +144,7 @@ $pageTitle = 'Đơn giao hàng - FASTFOOD';
     @media (max-width:380px) {
       .shipper-metric { padding:12px 10px; }
       .shipper-metric strong { font-size:19px; }
+      .shipper-rating-star svg { width:17px; height:17px; }
       .shipper-cancel { flex:none; }
       .shipper-cancel-dialog { padding:18px; }
     }
@@ -173,11 +177,12 @@ $pageTitle = 'Đơn giao hàng - FASTFOOD';
     </section>
 
     <section class="shipper-metrics" aria-label="Thống kê đơn giao">
+      <div class="shipper-metric"><span>Tổng số đơn giao hàng</span><strong id="metric-total">0</strong></div>
       <div class="shipper-metric"><span>Đơn cần xử lý</span><strong id="metric-active">0</strong></div>
       <div class="shipper-metric"><span>Đang giao</span><strong id="metric-delivering">0</strong></div>
       <div class="shipper-metric"><span>Đã giao thành công</span><strong id="metric-completed">0</strong></div>
       <div class="shipper-metric"><span>Thu nhập tích lũy</span><strong id="metric-earnings">0 đ</strong></div>
-      <div class="shipper-metric"><span id="metric-rating-label">Đánh giá khách hàng (0)</span><strong id="metric-rating">—</strong></div>
+      <div class="shipper-metric"><span id="metric-rating-label">Đánh giá khách hàng (0)</span><strong id="metric-rating" class="shipper-rating-value">—</strong></div>
     </section>
 
     <section class="shipper-reviews" aria-labelledby="shipper-reviews-title">
@@ -303,6 +308,7 @@ $pageTitle = 'Đơn giao hàng - FASTFOOD';
       const isActive = (order) => !['completed', 'delivered', 'cancelled'].includes(String(order.order_status || '').toLowerCase());
 
       function render() {
+        document.getElementById('metric-total').textContent = orders.length;
         const activeOrders = orders.filter(isActive);
         document.getElementById('metric-active').textContent = activeOrders.length;
         document.getElementById('metric-delivering').textContent = orders.filter((order) => order.order_status === 'delivering').length;
@@ -311,9 +317,12 @@ $pageTitle = 'Đơn giao hàng - FASTFOOD';
         document.getElementById('metric-earnings').textContent = money(
           completedOrders.reduce((total, order) => total + (Number(order.shipper_earning) || 0), 0)
         );
-        document.getElementById('metric-rating').textContent = shipperRating.count
-          ? `${shipperRating.average.toFixed(1)} ★`
-          : '—';
+        const ratingEl = document.getElementById('metric-rating');
+        if (shipperRating.count > 0) {
+          ratingEl.innerHTML = `<span>${shipperRating.average.toFixed(1)}</span><span class="shipper-rating-star" aria-hidden="true"><svg viewBox="0 0 24 24" fill="#fbbf24" stroke="#f59e0b" stroke-width="1.3" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></span>`;
+        } else {
+          ratingEl.textContent = '—';
+        }
         document.getElementById('metric-rating-label').textContent = `Đánh giá khách hàng (${shipperRating.count})`;
         renderReviews();
 

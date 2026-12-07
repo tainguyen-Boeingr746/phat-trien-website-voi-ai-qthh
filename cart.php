@@ -137,11 +137,13 @@ require_once ROOT_PATH . '/includes/header.php';
             </label>
           </div>
           <div class="cart-toolbar-actions">
-            <button type="button" id="btn-remove-selected" class="btn btn-outline btn-sm text-danger cart-toolbar-btn" onclick="removeSelectedItems()" <?= $selectedCount === 0 ? 'disabled style="opacity:0.5;cursor:not-allowed;"' : '' ?>>
+            <button type="button" id="btn-remove-selected" class="cart-toolbar-btn is-remove-selected" onclick="removeSelectedItems()" <?= $selectedCount === 0 ? 'disabled' : '' ?>>
+              <?= ffIcon('trash', 14) ?>
               <span>Xóa chọn (<span id="selected-delete-count"><?= $selectedCount ?></span>)</span>
             </button>
-            <button type="button" class="btn btn-outline btn-sm text-danger cart-toolbar-btn" onclick="clearCart()">
-              Xóa hết
+            <button type="button" class="cart-toolbar-btn is-clear-all" onclick="clearCart()">
+              <?= ffIcon('x-circle', 14) ?>
+              <span>Xóa hết</span>
             </button>
           </div>
         </div>
