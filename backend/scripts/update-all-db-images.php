@@ -19,18 +19,19 @@ echo "========================================================\n\n";
 // ---------------------------------------------------------------------
 echo "1. Cập nhật products.image_url từ product_images...\n";
 
-// Cập nhật từ ảnh chính (is_primary = 1)
+// Cập nhật từ ảnh chính (is_primary = 1) chỉ cho sản phẩm chưa có ảnh để tránh ghi đè ảnh riêng bằng ảnh trùng
 $sql = "UPDATE products p
         INNER JOIN product_images pi ON p.id = pi.product_id AND pi.is_primary = 1
         SET p.image_url = pi.image_url
-        WHERE pi.image_url IS NOT NULL AND pi.image_url != ''";
+        WHERE (p.image_url IS NULL OR p.image_url = '')
+          AND pi.image_url IS NOT NULL AND pi.image_url != ''";
 $countUpdated = $db->exec($sql);
 echo "   -> Đã cập nhật $countUpdated sản phẩm từ product_images (is_primary = 1).\n";
 
 // Với các sản phẩm còn lại (nếu có is_primary = 0)
 $sqlFallback = "UPDATE products p
                 INNER JOIN (
-                    SELECT product_id, image_url 
+                    SELECT product_id, MIN(image_url) AS image_url
                     FROM product_images 
                     WHERE image_url IS NOT NULL AND image_url != ''
                     GROUP BY product_id
@@ -55,12 +56,16 @@ if (!empty($nullProds)) {
         37 => 'https://images.unsplash.com/photo-1579871494447-9811cf80d66c?w=600&auto=format&fit=crop&q=80', // Sushi
     ];
     $updateStmt = $db->prepare("UPDATE products SET image_url = ? WHERE id = ?");
+    $checkPiStmt = $db->prepare("SELECT id FROM product_images WHERE product_id = ? AND image_url = ? LIMIT 1");
     $insertPiStmt = $db->prepare("INSERT INTO product_images (product_id, image_url, is_primary) VALUES (?, ?, 1)");
     foreach ($nullProds as $np) {
         $cId = (int)$np['category_id'];
         $defaultImg = $categoryImageMap[$cId] ?? 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=600&auto=format&fit=crop&q=80';
         $updateStmt->execute([$defaultImg, $np['id']]);
-        $insertPiStmt->execute([$np['id'], $defaultImg]);
+        $checkPiStmt->execute([$np['id'], $defaultImg]);
+        if (!$checkPiStmt->fetchColumn()) {
+            $insertPiStmt->execute([$np['id'], $defaultImg]);
+        }
     }
 }
 
