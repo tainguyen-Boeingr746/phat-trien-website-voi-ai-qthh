@@ -122,6 +122,8 @@ $pageTitle = 'Đơn giao hàng - FASTFOOD';
       .shipper-metric { padding:13px 11px; }
       .shipper-metric strong { font-size:21px; }
       .shipper-metric span { font-size:10px; }
+      .shipper-reviews { padding:14px; }
+      .shipper-reviews-head { align-items:flex-start; flex-direction:column; }
       .shipper-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
       .shipper-list-head { align-items:flex-start; flex-direction:column; }
       .shipper-list-controls { width:100%; align-items:stretch; flex-direction:column; }

@@ -452,12 +452,15 @@ switch ($action) {
         }
 
         $shipperRating = null;
+        $hasShipperRating = $shipperRatingValue !== null && $shipperRatingValue !== '';
         if (!empty($ord['shipper_id'])) {
-            $shipperRating = filter_var($shipperRatingValue, FILTER_VALIDATE_INT);
-            if ($shipperRating === false || $shipperRating < 1 || $shipperRating > 5) {
-                jsonError('Vui lòng chọn từ 1 đến 5 sao cho tài xế.', 400);
+            if ($hasShipperRating) {
+                $shipperRating = filter_var($shipperRatingValue, FILTER_VALIDATE_INT);
+                if ($shipperRating === false || $shipperRating < 1 || $shipperRating > 5) {
+                    jsonError('Vui lòng chọn từ 1 đến 5 sao cho tài xế.', 400);
+                }
             }
-        } elseif ($shipperRatingValue !== null && $shipperRatingValue !== '') {
+        } elseif ($hasShipperRating) {
             jsonError('Đơn hàng chưa được phân công tài xế.', 409);
         }
 
@@ -534,6 +537,7 @@ switch ($action) {
                     'isNew'        => true
                 ],
                 'shipperReview' => $shipperReview,
+                'needsShipperReview' => !empty($ord['shipper_id']) && $shipperRating === null,
             ]);
         } catch (Throwable $e) {
             error_log('[Realtime API submit_review] ' . $e->getMessage());
