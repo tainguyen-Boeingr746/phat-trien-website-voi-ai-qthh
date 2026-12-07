@@ -45,6 +45,17 @@ $pageTitle = 'Đơn giao hàng - FASTFOOD';
     .shipper-metric { padding:18px 20px; background:#fff; border:1px solid #e8edf5; border-radius:15px; }
     .shipper-metric span { display:block; color:#718096; font-size:12px; font-weight:700; }
     .shipper-metric strong { display:block; margin-top:7px; color:#172033; font-size:25px; line-height:1; }
+    .shipper-reviews { margin-bottom:22px; padding:18px 20px; background:#fff; border:1px solid #e8edf5; border-radius:16px; }
+    .shipper-reviews-head { display:flex; align-items:flex-end; justify-content:space-between; gap:12px; margin-bottom:14px; }
+    .shipper-reviews-head h3 { margin:0; font-size:18px; }
+    .shipper-reviews-summary { color:#64748b; font-size:12px; font-weight:700; }
+    .shipper-review-list { display:grid; gap:10px; }
+    .shipper-review { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px 14px; padding:13px 14px; border:1px solid #edf0f5; border-radius:12px; background:#fbfcfe; }
+    .shipper-review-name { color:#253249; font-size:13px; font-weight:800; }
+    .shipper-review-meta { margin-top:3px; color:#8490a1; font-size:11px; }
+    .shipper-review-stars { color:#f59e0b; font-size:16px; letter-spacing:1px; white-space:nowrap; }
+    .shipper-review-comment { grid-column:1/-1; margin:0; color:#445168; font-size:13px; line-height:1.55; }
+    .shipper-review-comment.is-empty { color:#94a3b8; font-style:italic; }
     .shipper-list-head { display:flex; justify-content:space-between; align-items:center; gap:14px; margin:0 0 14px; }
     .shipper-list-head h3 { margin:0; font-size:18px; }
     .shipper-list-controls { display:flex; align-items:center; justify-content:flex-end; gap:10px; flex-wrap:wrap; }
@@ -111,6 +122,8 @@ $pageTitle = 'Đơn giao hàng - FASTFOOD';
       .shipper-metric { padding:13px 11px; }
       .shipper-metric strong { font-size:21px; }
       .shipper-metric span { font-size:10px; }
+      .shipper-reviews { padding:14px; }
+      .shipper-reviews-head { align-items:flex-start; flex-direction:column; }
       .shipper-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
       .shipper-list-head { align-items:flex-start; flex-direction:column; }
       .shipper-list-controls { width:100%; align-items:stretch; flex-direction:column; }
@@ -167,6 +180,16 @@ $pageTitle = 'Đơn giao hàng - FASTFOOD';
       <div class="shipper-metric"><span id="metric-rating-label">Đánh giá khách hàng (0)</span><strong id="metric-rating">—</strong></div>
     </section>
 
+    <section class="shipper-reviews" aria-labelledby="shipper-reviews-title">
+      <div class="shipper-reviews-head">
+        <h3 id="shipper-reviews-title">Nhận xét từ khách hàng</h3>
+        <span class="shipper-reviews-summary" id="shipper-reviews-summary">0 đánh giá</span>
+      </div>
+      <div class="shipper-review-list" id="shipper-review-list">
+        <div class="shipper-empty">Chưa có đánh giá nào.</div>
+      </div>
+    </section>
+
     <section>
       <div class="shipper-list-head">
         <h3>Danh sách đơn</h3>
@@ -219,6 +242,7 @@ $pageTitle = 'Đơn giao hàng - FASTFOOD';
       const cancelReason = document.getElementById('shipper-cancel-reason');
       const cancelConfirm = document.getElementById('shipper-cancel-confirm');
       let shipperRating = { average: 0, count: 0 };
+      let shipperReviews = [];
 
       const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
         '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -239,6 +263,29 @@ $pageTitle = 'Đơn giao hàng - FASTFOOD';
         if (!value) return '—';
         const date = new Date(String(value).replace(' ', 'T'));
         return Number.isNaN(date.getTime()) ? '—' : new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+      };
+      const starText = (rating) => {
+        const safeRating = Math.max(1, Math.min(5, Number(rating) || 0));
+        return '★'.repeat(safeRating) + '☆'.repeat(5 - safeRating);
+      };
+      const renderReviews = () => {
+        document.getElementById('shipper-reviews-summary').textContent =
+          `${shipperReviews.length} đánh giá${shipperRating.average ? ` · Trung bình ${shipperRating.average.toFixed(1)}/5` : ''}`;
+        const reviewList = document.getElementById('shipper-review-list');
+        if (!shipperReviews.length) {
+          reviewList.innerHTML = '<div class="shipper-empty">Chưa có đánh giá nào từ khách hàng.</div>';
+          return;
+        }
+        reviewList.innerHTML = shipperReviews.map((review) => `
+          <article class="shipper-review">
+            <div>
+              <div class="shipper-review-name">${escapeHtml(review.customerName || 'Khách hàng')}</div>
+              <div class="shipper-review-meta">Đơn #${escapeHtml(review.orderCode || '—')} · ${orderDate(review.createdAt)}</div>
+            </div>
+            <div class="shipper-review-stars" aria-label="${review.rating} trên 5 sao">${starText(review.rating)}</div>
+            <p class="shipper-review-comment ${review.comment ? '' : 'is-empty'}">${escapeHtml(review.comment || 'Khách hàng chưa để lại lời đánh giá.')}</p>
+          </article>
+        `).join('');
       };
       const showToast = (message, isError = false) => {
         toast.textContent = message;
@@ -268,6 +315,7 @@ $pageTitle = 'Đơn giao hàng - FASTFOOD';
           ? `${shipperRating.average.toFixed(1)} ★`
           : '—';
         document.getElementById('metric-rating-label').textContent = `Đánh giá khách hàng (${shipperRating.count})`;
+        renderReviews();
 
         const visible = orders.filter((order) => {
           const matchesFilter = filter === 'active' ? isActive(order)
@@ -360,6 +408,9 @@ $pageTitle = 'Đơn giao hàng - FASTFOOD';
             average: Number(result.data.shipper_rating?.average) || 0,
             count: Number(result.data.shipper_rating?.count) || 0,
           };
+          shipperReviews = Array.isArray(result.data.shipper_reviews)
+            ? result.data.shipper_reviews
+            : [];
           ratePerKm = Number(result.data.rate_per_km) || 5000;
           document.getElementById('shipper-rate-note').textContent = `Thu nhập được tính theo quãng đường ước tính × ${money(ratePerKm)}/km; chỉ ghi nhận khi đơn giao thành công.`;
           render();

@@ -99,7 +99,8 @@
         const orderNo = String(data.orderNo || data.id || '').replace(/^#/, '').trim();
         const status = data.status;
         if (orderNo && status) {
-          fetch(`/api/v1/realtime/orders/${encodeURIComponent(orderNo)}/status`, {
+          const baseUrl = (typeof window.BASE_URL === 'string' && window.BASE_URL.trim()) ? window.BASE_URL.replace(/\/+$/, '') : '';
+          fetch(`${baseUrl}/api/v1/realtime/orders/${encodeURIComponent(orderNo)}/status`, {
             method: 'PATCH',
             headers: {
               'Content-Type': 'application/json',
