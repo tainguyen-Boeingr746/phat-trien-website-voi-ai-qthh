@@ -283,6 +283,37 @@ function getMonthlyBestSellers(PDO $db, int $limit = 5): array {
     }
     unset($prod);
 
+    // Nếu trong 30 ngày gần nhất chưa đủ $limit món khác nhau, bổ sung từ các món nổi bật / bán chạy trước đó
+    if (count($products) < $limit) {
+        $remain = $limit - count($products);
+        $excludeIds = array_map(fn($p) => (int)$p['id'], $products);
+        $notInSql = !empty($excludeIds) ? ' AND p.id NOT IN (' . implode(',', $excludeIds) . ')' : '';
+
+        $fallbackStmt = $db->query("
+            SELECT p.*, r.name AS restaurant_name, c.name AS category_name,
+                   0 AS monthly_sold_qty,
+                   0 AS monthly_order_count,
+                   COALESCE(SUM(CASE WHEN o.order_status <> 'cancelled' THEN oi.quantity ELSE 0 END), 0) AS all_time_sold
+            FROM products p
+            LEFT JOIN restaurants r ON p.restaurant_id = r.id
+            LEFT JOIN categories c ON p.category_id = c.id
+            LEFT JOIN order_items oi ON oi.product_id = p.id
+            LEFT JOIN orders o ON o.id = oi.order_id
+            WHERE p.is_available = 1
+              $notInSql
+            GROUP BY p.id
+            ORDER BY all_time_sold DESC, p.is_featured DESC, p.rating_avg DESC, p.id ASC
+            LIMIT $remain
+        ");
+        $fallbackProducts = $fallbackStmt->fetchAll();
+        foreach ($fallbackProducts as $fbProd) {
+            $fbProd['monthly_sold_qty'] = 0;
+            $fbProd['monthly_order_count'] = 0;
+            $fbProd['monthly_rank'] = 0;
+            $products[] = $fbProd;
+        }
+    }
+
     return [
         'products'     => $products,
         'period_start' => date('Y-m-d', strtotime('-30 days')),

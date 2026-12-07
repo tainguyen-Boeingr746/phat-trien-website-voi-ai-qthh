@@ -17506,9 +17506,18 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         clearBtnId: 'flash-bulk-clear-btn'
       });
 
+      async function parseJsonSafe(res) {
+        const rawText = await res.text();
+        try {
+          return JSON.parse(rawText);
+        } catch (err) {
+          throw new Error(`Máy chủ trả về phản hồi không hợp lệ (HTTP ${res.status}).`);
+        }
+      }
+
       async function saveBestsellerConfig() {
         const rawEnd = bsEndTimeInput?.value || '';
-        const res = await fetch('/api/v1/realtime/content/bestseller', {
+        const res = await fetch('<?= BASE_URL ?>/api/v1/realtime/content/bestseller', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -17525,7 +17534,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
             }
           })
         });
-        const result = await res.json();
+        const result = await parseJsonSafe(res);
         if (!res.ok || !result.success) {
           throw new Error(result.message || 'Không thể tự lưu cấu hình Best Seller.');
         }
@@ -17538,7 +17547,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         const productIds = Array.from(document.querySelectorAll('.fs-prod-checkbox:checked'))
           .map((checkbox) => Number(checkbox.value))
           .filter((id) => id > 0);
-        const res = await fetch('/api/v1/realtime/content/flash_sale', {
+        const res = await fetch('<?= BASE_URL ?>/api/v1/realtime/content/flash_sale', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -17553,7 +17562,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
             }
           })
         });
-        const result = await res.json();
+        const result = await parseJsonSafe(res);
         if (!res.ok || !result.success) {
           throw new Error(result.message || 'Không thể tự lưu cấu hình Flash Sale.');
         }
@@ -17633,7 +17642,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         saveBtn.innerHTML = `${ffIcon('clock', 15)}<span>Đang lưu...</span>`;
 
         try {
-          const res = await fetch('/api/v1/realtime/content/footer_settings', {
+          const res = await fetch('<?= BASE_URL ?>/api/v1/realtime/content/footer_settings', {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
@@ -17642,7 +17651,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
             body: JSON.stringify(payload)
           });
 
-          const result = await res.json();
+          const result = await parseJsonSafe(res);
           if (!res.ok || result.success === false) {
             throw new Error(result.message || 'Không thể lưu cài đặt chân trang.');
           }
