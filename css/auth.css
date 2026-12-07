@@ -828,6 +828,192 @@
   transform: translateY(0) scale(0.99);
 }
 
+/* Social Quick Login (Google & Facebook) */
+.auth-social-divider {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 1.15rem 0 0.9rem;
+  color: #94A3B8;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.auth-social-divider::before,
+.auth-social-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: #E2E8F0;
+}
+.auth-social-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.72rem;
+}
+.auth-social-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  height: 46px;
+  padding: 0 0.85rem;
+  border-radius: 12px;
+  border: 1.5px solid #E2E8F0;
+  background: #FFFFFF;
+  color: #1E293B;
+  font-size: 0.9rem;
+  font-weight: 700;
+  font-family: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform 0.18s ease, border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+.auth-social-btn svg {
+  flex-shrink: 0;
+}
+.auth-social-btn.is-google:hover {
+  border-color: #CBD5E1;
+  background: #F8FAFC;
+  box-shadow: 0 6px 14px rgba(15, 23, 42, 0.08);
+  transform: translateY(-1px);
+}
+.auth-social-btn.is-facebook {
+  background: #1877F2;
+  border-color: #1877F2;
+  color: #FFFFFF;
+}
+.auth-social-btn.is-facebook:hover {
+  background: #166FE5;
+  border-color: #166FE5;
+  box-shadow: 0 6px 16px rgba(24, 119, 242, 0.28);
+  transform: translateY(-1px);
+}
+
+/* OAuth Quick Chooser Card (Local Dev Fallback) */
+.auth-oauth-card {
+  width: 100%;
+  max-width: 460px;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 22px;
+  padding: 1.75rem;
+  box-shadow: 0 18px 45px rgba(15, 23, 42, 0.09);
+  position: relative;
+  z-index: 2;
+}
+.auth-oauth-back {
+  display: inline-block;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #64748B;
+  text-decoration: none;
+  margin-bottom: 1rem;
+}
+.auth-oauth-back:hover {
+  color: #EA580C;
+}
+.auth-oauth-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  margin-bottom: 1.15rem;
+}
+.auth-oauth-badge {
+  width: 46px;
+  height: 46px;
+  border-radius: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  flex-shrink: 0;
+}
+.auth-oauth-title {
+  margin: 0 0 0.2rem;
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: #0F172A;
+}
+.auth-oauth-sub {
+  margin: 0;
+  font-size: 0.84rem;
+  color: #64748B;
+}
+.auth-oauth-note {
+  background: #FFF7ED;
+  border: 1px dashed #FDBA74;
+  border-radius: 12px;
+  padding: 0.7rem 0.85rem;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: #9A3412;
+  margin-bottom: 1rem;
+}
+.auth-oauth-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  margin-bottom: 1.15rem;
+}
+.auth-oauth-account-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.65rem 0.8rem;
+  border-radius: 12px;
+  border: 1.5px solid #E2E8F0;
+  background: #FFFFFF;
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+  transition: border-color 0.18s ease, background-color 0.18s ease;
+}
+.auth-oauth-account-btn:hover {
+  border-color: #F28A24;
+  background: #FFF7ED;
+}
+.auth-oauth-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #EA580C;
+  color: #FFFFFF;
+  font-weight: 800;
+  font-size: 0.9rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.auth-oauth-account-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.auth-oauth-account-meta strong {
+  font-size: 0.88rem;
+  color: #0F172A;
+}
+.auth-oauth-account-meta span {
+  font-size: 0.78rem;
+  color: #64748B;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.auth-oauth-go {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: #EA580C;
+  flex-shrink: 0;
+}
+.auth-input-plain {
+  padding-left: 14px;
+}
+
 /* Footer / Switch Link */
 .auth-foot-text {
   margin-top: 1.35rem;

@@ -706,14 +706,18 @@ require_once ROOT_PATH . '/includes/header.php';
                     </div>
                   <?php endif; ?>
                   <?php if (!empty($item['toppings']) && is_array($item['toppings'])): ?>
-                    <div class="co-item-meta is-topping">
-                      <?= ffIcon('sparkles', 12) ?> <span>Topping: <?= implode(', ', array_map(function($t) { return escapeHtml($t['name']); }, $item['toppings'])) ?></span>
-                    </div>
+                    <?php foreach ($item['toppings'] as $t): ?>
+                      <div class="co-item-meta is-topping">
+                        <?= ffIcon('sparkles', 12) ?> <span>Topping: <?= escapeHtml($t['name']) ?></span>
+                      </div>
+                    <?php endforeach; ?>
                   <?php endif; ?>
                   <?php if (!empty($item['attributes']) && is_array($item['attributes'])): ?>
-                    <div class="co-item-meta is-attr">
-                      <?= ffIcon('tag', 12) ?> <span><?= implode(' • ', array_map(function($a) { return escapeHtml($a['name'] . ': ' . $a['value']); }, $item['attributes'])) ?></span>
-                    </div>
+                    <?php foreach ($item['attributes'] as $a): ?>
+                      <div class="co-item-meta is-attr">
+                        <?= ffIcon('tag', 12) ?> <span><?= escapeHtml(($a['name'] ?? '') . ': ' . ($a['value'] ?? '')) ?></span>
+                      </div>
+                    <?php endforeach; ?>
                   <?php endif; ?>
                   <?php if (!empty($item['note'])): ?>
                     <div class="co-item-meta is-note">

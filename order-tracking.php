@@ -402,6 +402,12 @@ require_once ROOT_PATH . '/includes/header.php';
     color: #059669;
   }
 
+  .ot-field-icon.is-red {
+    background: #fef2f2;
+    border-color: #fecaca;
+    color: #dc2626;
+  }
+
   .ot-field-body {
     min-width: 0;
     flex: 1;
@@ -472,7 +478,7 @@ require_once ROOT_PATH . '/includes/header.php';
     white-space: normal;
   }
   .ot-pay-chip.is-paid { background: #ecfdf5; color: #059669; border: 1px solid #a7f3d0; }
-  .ot-pay-chip.is-unpaid { background: #fff7ed; color: #ea580c; border: 1px solid #fed7aa; }
+  .ot-pay-chip.is-unpaid { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
 
   /* Edit & Cancel Action Bar */
   .ot-action-bar {
@@ -683,10 +689,21 @@ require_once ROOT_PATH . '/includes/header.php';
     line-height: 1.35;
   }
   .ot-food-meta {
-    display: block;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
     color: #64748b;
-    font-size: 0.83rem;
-    margin-top: 2px;
+    font-size: 0.82rem;
+    line-height: 1.38;
+    margin-top: 4px;
+  }
+  .ot-meta-line {
+    display: block;
+  }
+  .ot-meta-line.is-opt::before {
+    content: '•';
+    color: #cbd5e1;
+    margin-right: 5px;
   }
   .ot-food-price {
     color: #0f172a;
@@ -1003,21 +1020,26 @@ require_once ROOT_PATH . '/includes/header.php';
       width: 100%;
     }
     .ot-info-bento {
-      grid-template-columns: 1fr;
-      background: #ffffff;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      background: #e2e8f0;
       border: 1px solid #e2e8f0;
       border-radius: 14px;
-      padding: 0.15rem 0.78rem;
-      gap: 0;
+      padding: 0;
+      gap: 1px;
+      overflow: hidden;
     }
     .ot-field-item {
-      background: transparent;
+      display: grid;
+      grid-template-columns: 20px minmax(0, 1fr);
+      align-items: center;
+      align-content: start;
+      column-gap: 0.34rem;
+      row-gap: 0.28rem;
+      background: #ffffff;
       border: none;
-      border-bottom: 1px dashed #e2e8f0;
       border-radius: 0;
       box-shadow: none;
-      padding: 0.62rem 0.05rem;
-      gap: 0.62rem;
+      padding: 0.6rem 0.56rem;
     }
     .ot-field-item:last-child,
     .ot-field-item:has(+ .ot-field-item.is-note) {
@@ -1025,41 +1047,58 @@ require_once ROOT_PATH . '/includes/header.php';
     }
     .ot-field-item.is-note {
       background: #fffbeb;
-      border: 1px solid #fde68a;
-      border-radius: 10px;
-      padding: 0.6rem 0.72rem;
-      margin: 0.25rem 0 0.55rem;
+      border: none;
+      border-radius: 0;
+      padding: 0.6rem 0.56rem;
+      margin: 0;
     }
     .ot-field-icon {
-      width: 28px;
-      height: 28px;
-      border-radius: 8px;
+      grid-column: 1;
+      grid-row: 1;
+      width: 20px;
+      height: 20px;
+      border-radius: 6px;
     }
     .ot-field-icon svg {
-      width: 14px;
-      height: 14px;
+      width: 11px;
+      height: 11px;
+    }
+    .ot-field-body {
+      display: contents;
     }
     .ot-field-label {
-      font-size: 0.68rem;
-      margin-bottom: 1px;
+      grid-column: 2;
+      grid-row: 1;
+      font-size: clamp(0.51rem, 2.4vw, 0.64rem);
+      letter-spacing: -0.025em;
+      white-space: nowrap;
+      margin-bottom: 0;
+      line-height: 1.25;
+    }
+    .ot-field-val,
+    .ot-field-sub,
+    .ot-phone-pill,
+    #tracking-payment-status {
+      grid-column: 1 / -1;
+      justify-self: start;
     }
     .ot-field-val {
-      font-size: 0.85rem;
+      font-size: 0.82rem;
       line-height: 1.32;
     }
     .ot-field-sub {
-      font-size: 0.78rem;
-      margin-top: 1px;
+      font-size: 0.76rem;
+      margin-top: -0.08rem;
     }
     .ot-phone-pill {
-      font-size: 0.74rem;
+      font-size: 0.73rem;
       padding: 2px 8px;
-      margin-top: 3px;
+      margin-top: 0;
     }
     .ot-pay-chip {
-      font-size: 0.74rem;
-      padding: 2px 9px;
-      margin-top: 2px;
+      font-size: 0.72rem;
+      padding: 2px 8px;
+      margin-top: 0;
     }
     .tracking-steps-track {
       top: 20px;
@@ -1074,6 +1113,13 @@ require_once ROOT_PATH . '/includes/header.php';
     .ot-action-bar {
       flex-direction: column;
       align-items: stretch;
+      margin-top: 0.85rem;
+      padding-top: 0.8rem;
+      gap: 0.55rem;
+    }
+    .ot-action-hint {
+      font-size: 0.77rem;
+      line-height: 1.38;
     }
     .ot-action-btns {
       width: 100%;
@@ -1084,6 +1130,80 @@ require_once ROOT_PATH . '/includes/header.php';
     .ot-btn-reorder-cart {
       flex: 1;
       justify-content: center;
+      height: 38px;
+      font-size: 0.84rem;
+      border-radius: 10px;
+    }
+    .ot-section-head {
+      padding-bottom: 0.7rem;
+      margin-bottom: 0.35rem;
+    }
+    .ot-section-title {
+      font-size: 1.02rem;
+    }
+    .ot-food-row {
+      display: grid;
+      grid-template-columns: 50px minmax(0, 1fr);
+      column-gap: 0.72rem;
+      row-gap: 0.28rem;
+      align-items: start;
+      padding: 0.68rem 0.05rem;
+      border-bottom: 1px dashed #e2e8f0;
+      border-radius: 0;
+    }
+    .ot-food-row:last-child {
+      border-bottom: none;
+      padding-bottom: 0.25rem;
+    }
+    .ot-food-left {
+      display: contents;
+    }
+    .ot-food-thumb {
+      grid-column: 1;
+      grid-row: 1 / span 2;
+      width: 50px;
+      height: 50px;
+      border-radius: 10px;
+    }
+    .ot-food-left > div {
+      grid-column: 2;
+      grid-row: 1;
+    }
+    .ot-food-name {
+      font-size: 0.89rem;
+      line-height: 1.32;
+    }
+    .ot-food-meta {
+      font-size: 0.74rem;
+      line-height: 1.38;
+      gap: 2px;
+      margin-top: 4px;
+    }
+    .ot-food-price {
+      grid-column: 2;
+      grid-row: 2;
+      justify-self: end;
+      font-size: 0.9rem;
+      color: #ea580c;
+    }
+    .ot-totals-box {
+      margin-top: 0.75rem;
+      padding-top: 0.75rem;
+      gap: 0.36rem;
+    }
+    .ot-totals-box .summary-row {
+      font-size: 0.86rem;
+    }
+    .ot-totals-box .summary-row.total-row {
+      font-size: 1.1rem !important;
+      margin-top: 0.35rem !important;
+      padding-top: 0.55rem !important;
+    }
+    .ot-totals-box > div:last-child:not(.summary-row) {
+      margin-top: 0.6rem !important;
+      padding: 0.62rem 0.78rem !important;
+      font-size: 0.8rem !important;
+      border-radius: 10px !important;
     }
   }
 </style>
@@ -1237,8 +1357,12 @@ require_once ROOT_PATH . '/includes/header.php';
       </div>
 
       <div class="ot-field-item">
-        <div class="ot-field-icon is-green" aria-hidden="true">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+        <div class="ot-field-icon <?= $isPaidOrder ? 'is-green' : 'is-red' ?>" id="tracking-payment-icon" aria-hidden="true">
+          <?php if ($isPaidOrder): ?>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          <?php else: ?>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          <?php endif; ?>
         </div>
         <div class="ot-field-body">
           <span class="ot-field-label">Trạng thái thanh toán</span>
@@ -1309,7 +1433,17 @@ require_once ROOT_PATH . '/includes/header.php';
             <img src="<?= escapeHtml($itImg) ?>" alt="<?= escapeHtml($it['product_name']) ?>" class="ot-food-thumb" onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=160&auto=format&fit=crop&q=80';">
             <div style="min-width:0;">
               <strong class="ot-food-name"><?= escapeHtml($it['product_name']) ?></strong>
-              <span class="ot-food-meta">Số lượng: <strong>×<?= (int)$it['quantity'] ?></strong><?= !empty($it['special_instructions']) ? ' • ' . escapeHtml($it['special_instructions']) : '' ?></span>
+              <div class="ot-food-meta">
+                <span class="ot-meta-line">Số lượng: <strong>×<?= (int)$it['quantity'] ?></strong></span>
+                <?php
+                  $metaParts = !empty($it['special_instructions'])
+                    ? array_values(array_filter(array_map('trim', preg_split('/\s*(?:[•\r\n]+|,(?!\d))\s*/u', (string)$it['special_instructions']))))
+                    : [];
+                  foreach ($metaParts as $metaPart):
+                ?>
+                  <span class="ot-meta-line is-opt"><?= escapeHtml($metaPart) ?></span>
+                <?php endforeach; ?>
+              </div>
             </div>
           </div>
           <span class="ot-food-price"><?= formatVND($it['subtotal']) ?></span>
@@ -1581,11 +1715,20 @@ require_once ROOT_PATH . '/includes/header.php';
         shipperPhoneEl.href = normalizedPhone ? `tel:${normalizedPhone.replace(/[^\d+]/g, '')}` : '#';
         shipperPhoneEl.hidden = !normalizedPhone;
       }
-      if (newPaymentStatus === 'completed' || newPaymentStatus === 'paid') {
+      function markPaymentPaidUI() {
         const payEl = document.getElementById('tracking-payment-status');
         if (payEl) {
           payEl.innerHTML = '<span class="ot-pay-chip is-paid">Đã thanh toán</span>';
         }
+        const payIconEl = document.getElementById('tracking-payment-icon');
+        if (payIconEl) {
+          payIconEl.classList.remove('is-red');
+          payIconEl.classList.add('is-green');
+          payIconEl.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+        }
+      }
+      if (newPaymentStatus === 'completed' || newPaymentStatus === 'paid') {
+        markPaymentPaidUI();
       }
       if (!newStatus) return;
       const clean = String(newStatus).toLowerCase();
@@ -1608,8 +1751,7 @@ require_once ROOT_PATH . '/includes/header.php';
       if (targetStep >= 4) {
         const deliveredBanner = document.getElementById('tracking-delivered-banner');
         if (deliveredBanner) deliveredBanner.style.display = 'flex';
-        const payEl = document.getElementById('tracking-payment-status');
-        if (payEl) payEl.innerHTML = '<span class="ot-pay-chip is-paid">Đã thanh toán</span>';
+        markPaymentPaidUI();
         if (!window.__orderReviewed && !window.__reviewModalOpenedOnce) {
           window.__reviewModalOpenedOnce = true;
           setTimeout(() => openReviewModal(), 350);

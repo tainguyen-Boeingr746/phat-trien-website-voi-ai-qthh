@@ -1170,6 +1170,8 @@ require_once ROOT_PATH . '/includes/header.php';
   margin-top: 1.35rem;
 }
 .fd-cta-bar .quantity-control {
+  display: inline-flex;
+  align-items: stretch;
   height: 52px;
   flex-shrink: 0;
   background: #ffffff;
@@ -1180,23 +1182,37 @@ require_once ROOT_PATH . '/includes/header.php';
 }
 .fd-cta-bar .quantity-control .qty-btn {
   width: 48px;
-  height: 100%;
+  height: auto;
   border: none;
-  border-right: 1px solid var(--border-color);
+  border-radius: 0;
+  padding: 0;
+  margin: 0;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
   background: var(--bg-surface);
   color: var(--text-main);
   font-size: 1.3rem;
   font-weight: 800;
   cursor: pointer;
-  transition: background 0.2s ease, color 0.2s ease;
+  transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+.fd-cta-bar .quantity-control .qty-btn:first-child {
+  border-right: 1px solid var(--border-color);
+}
+.fd-cta-bar .quantity-control .qty-btn:last-child {
+  border-left: 1px solid var(--border-color);
 }
 .fd-cta-bar .quantity-control .qty-btn:hover {
   background: var(--primary-color);
+  border-color: var(--primary-color);
   color: #ffffff;
 }
 .fd-cta-bar .quantity-control .qty-input {
   width: 56px;
-  height: 100%;
+  height: auto;
   background: #ffffff;
   border: none;
   outline: none;
@@ -1286,7 +1302,7 @@ require_once ROOT_PATH . '/includes/header.php';
     border-radius: 11px;
   }
   .fd-cta-bar .quantity-control .qty-btn {
-    width: 36px;
+    width: 38px;
     font-size: 1.15rem;
   }
   .fd-cta-bar .quantity-control .qty-input {
