@@ -2091,24 +2091,189 @@
     grid-template-columns: 1fr;
     gap: 1.25rem;
   }
+  .profile-tabs-nav {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.35rem;
+    padding: 0.35rem;
+    margin-bottom: 1.25rem;
+    overflow: visible;
+    white-space: normal;
+  }
+  .profile-tab-btn {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 0.25rem;
+    padding: 0.52rem 0.3rem;
+    font-size: 0.74rem;
+    line-height: 1.24;
+    border-radius: 10px;
+    white-space: normal;
+    min-width: 0;
+  }
+  .tab-nav-icon svg {
+    width: 16px;
+    height: 16px;
+  }
+  .tab-section-header {
+    margin-bottom: 1rem;
+  }
+  .tab-section-title {
+    font-size: 1.08rem;
+    line-height: 1.3;
+  }
+  .tab-section-subtitle {
+    font-size: 0.84rem;
+    line-height: 1.45;
+  }
+  .section-title-icon {
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+  }
   .privileges-grid {
     grid-template-columns: 1fr;
+    gap: 0.9rem;
+    margin-bottom: 1.75rem;
+  }
+  .privilege-card {
+    padding: 0.95rem 0.95rem 0.9rem;
+    border-radius: 15px;
+  }
+  .privilege-ribbon {
+    top: -10px;
+    right: 12px;
+    font-size: 0.68rem;
+    padding: 0.2rem 0.62rem;
+  }
+  .privilege-card-top {
+    display: grid;
+    grid-template-columns: 42px minmax(0, 1fr) auto;
+    grid-template-areas:
+      "icon name badge"
+      "icon spent spent";
+    column-gap: 0.68rem;
+    row-gap: 2px;
+    align-items: center;
+    text-align: left;
+    padding-bottom: 0.75rem;
+    margin-bottom: 0.75rem;
+  }
+  .privilege-icon {
+    grid-area: icon;
+    width: 42px;
+    height: 42px;
+    margin: 0;
+    border-radius: 12px;
+  }
+  .privilege-icon svg {
+    width: 22px;
+    height: 22px;
+  }
+  .privilege-name {
+    grid-area: name;
+    font-size: 1.02rem;
+    margin: 0;
+    line-height: 1.2;
+  }
+  .privilege-spent {
+    grid-area: spent;
+    font-size: 0.77rem;
+    line-height: 1.3;
+  }
+  .privilege-multiplier-badge {
+    grid-area: badge;
+    margin-top: 0;
+    padding: 0.22rem 0.54rem;
+    font-size: 0.73rem;
+    white-space: nowrap;
+    justify-self: end;
+  }
+  .privilege-list {
+    gap: 0.45rem;
+    font-size: 0.83rem;
+  }
+  .privilege-list li {
+    gap: 0.45rem;
+    line-height: 1.36;
+  }
+  .reward-exchange-wrap {
+    margin-bottom: 1.85rem;
   }
   .voucher-exchange-grid {
     grid-template-columns: 1fr;
+    gap: 0.72rem;
+    margin-top: 0.9rem;
+  }
+  .voucher-pkg-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "val price"
+      "desc desc"
+      "badge btn";
+    align-items: center;
+    column-gap: 0.6rem;
+    row-gap: 0.45rem;
+    padding: 0.9rem 0.95rem;
+    border-radius: 14px;
+    text-align: left;
+  }
+  .voucher-pkg-badge {
+    grid-area: badge;
+    position: static;
+    justify-self: start;
+    align-self: center;
+    font-size: 0.72rem;
+    padding: 0.22rem 0.55rem;
+  }
+  .voucher-pkg-val {
+    grid-area: val;
+    font-size: 1.32rem;
+    margin: 0;
+    line-height: 1.15;
+  }
+  .voucher-pkg-price {
+    grid-area: price;
+    justify-self: end;
+    font-size: 0.78rem;
+    padding: 0.24rem 0.65rem;
+    margin: 0;
+    white-space: nowrap;
+  }
+  .voucher-pkg-desc {
+    grid-area: desc;
+    font-size: 0.81rem;
+    margin: 0;
+    line-height: 1.38;
+  }
+  .btn-exchange {
+    grid-area: btn;
+    width: auto;
+    justify-self: end;
+    padding: 0.48rem 0.95rem;
+    font-size: 0.83rem;
+    border-radius: 9px;
+    white-space: nowrap;
   }
   .active-vouchers-grid {
     grid-template-columns: 1fr;
+    gap: 0.75rem;
+    margin-top: 0.9rem;
   }
   .voucher-ticket {
     flex-direction: column;
+    border-radius: 14px;
   }
   .voucher-ticket-left {
     width: 100%;
     min-width: 0;
-    padding: 0.7rem 1rem;
+    padding: 0.58rem 0.9rem;
     flex-direction: row;
     justify-content: space-between;
+    align-items: center;
     border-right: none;
     border-bottom: 1.5px dashed #cbd5e1;
   }
@@ -2116,8 +2281,44 @@
   .voucher-ticket-left::after {
     display: none;
   }
+  .ticket-discount-tag {
+    font-size: 1.12rem;
+  }
+  .ticket-discount-sub {
+    margin-top: 0;
+    font-size: 0.73rem;
+  }
   .voucher-ticket-right {
-    padding: 0.9rem 1rem;
+    padding: 0.75rem 0.9rem;
+    gap: 0.45rem;
+  }
+  .ticket-title {
+    font-size: 0.92rem;
+    margin-bottom: 0.14rem;
+    line-height: 1.3;
+  }
+  .ticket-condition {
+    font-size: 0.77rem;
+    margin-bottom: 0;
+  }
+  .ticket-code-row {
+    padding: 0.34rem 0.5rem;
+    border-radius: 8px;
+  }
+  .ticket-code-badge {
+    font-size: 0.86rem;
+    letter-spacing: 0.6px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ticket-copy-btn {
+    padding: 0.3rem 0.62rem;
+    font-size: 0.75rem;
+  }
+  .ticket-expiry-row {
+    margin-top: 0.38rem;
+    font-size: 0.72rem;
   }
   .tracker-quick-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));

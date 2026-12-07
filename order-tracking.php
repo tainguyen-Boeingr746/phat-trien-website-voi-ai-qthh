@@ -960,12 +960,106 @@ require_once ROOT_PATH . '/includes/header.php';
   }
 
   @media (max-width: 700px) {
+    .ot-main {
+      margin: 1rem auto 2.5rem;
+    }
+    .ot-split-grid {
+      gap: 1rem;
+    }
     .ot-card {
-      padding: 1.25rem;
+      padding: 0.95rem;
       border-radius: 16px;
+    }
+    .ot-card-top {
+      padding-bottom: 0.85rem;
+      margin-bottom: 1rem;
+      gap: 0.65rem;
+    }
+    #tracking-delivered-banner {
+      padding: 0.82rem 0.95rem !important;
+      margin-bottom: 0.95rem !important;
+      gap: 0.65rem !important;
+    }
+    #tracking-delivered-banner > div:last-child {
+      display: grid !important;
+      grid-template-columns: auto minmax(0, 1fr);
+      width: 100%;
+      gap: 0.45rem !important;
+    }
+    #tracking-delivered-banner form {
+      display: flex !important;
+      margin: 0;
+    }
+    #tracking-delivered-banner .ot-btn-reorder,
+    #tracking-delivered-banner #btn-open-review-modal {
+      height: 36px;
+      padding: 0 0.58rem !important;
+      font-size: 0.74rem !important;
+      gap: 4px !important;
+      justify-content: center;
+      white-space: nowrap;
+    }
+    #tracking-delivered-banner #btn-open-review-modal {
+      width: 100%;
     }
     .ot-info-bento {
       grid-template-columns: 1fr;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 0.15rem 0.78rem;
+      gap: 0;
+    }
+    .ot-field-item {
+      background: transparent;
+      border: none;
+      border-bottom: 1px dashed #e2e8f0;
+      border-radius: 0;
+      box-shadow: none;
+      padding: 0.62rem 0.05rem;
+      gap: 0.62rem;
+    }
+    .ot-field-item:last-child,
+    .ot-field-item:has(+ .ot-field-item.is-note) {
+      border-bottom: none;
+    }
+    .ot-field-item.is-note {
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      border-radius: 10px;
+      padding: 0.6rem 0.72rem;
+      margin: 0.25rem 0 0.55rem;
+    }
+    .ot-field-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+    }
+    .ot-field-icon svg {
+      width: 14px;
+      height: 14px;
+    }
+    .ot-field-label {
+      font-size: 0.68rem;
+      margin-bottom: 1px;
+    }
+    .ot-field-val {
+      font-size: 0.85rem;
+      line-height: 1.32;
+    }
+    .ot-field-sub {
+      font-size: 0.78rem;
+      margin-top: 1px;
+    }
+    .ot-phone-pill {
+      font-size: 0.74rem;
+      padding: 2px 8px;
+      margin-top: 3px;
+    }
+    .ot-pay-chip {
+      font-size: 0.74rem;
+      padding: 2px 9px;
+      margin-top: 2px;
     }
     .tracking-steps-track {
       top: 20px;

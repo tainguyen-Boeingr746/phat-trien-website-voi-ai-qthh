@@ -1,4 +1,4 @@
-﻿/* ===================================================================
+/* ===================================================================
    FASTFOOD COMPONENTS (Header, Footer, Product Card, Restaurant Card, Toast, Modal)
    =================================================================== */
 
@@ -382,13 +382,7 @@
   padding: 0.28rem 0.65rem;
   border-radius: 999px;
   white-space: nowrap;
-<<<<<<< HEAD
   flex-shrink: 0;
-=======
-  overflow: hidden;
-  text-overflow: ellipsis;
-  min-width: 0;
->>>>>>> a37d4a2bc0800960aa84cecb4891c37509ae2a9c
   cursor: pointer;
   transition: all 0.15s ease;
 }
@@ -2428,6 +2422,44 @@
   margin-bottom: 0.75rem;
 }
 
+.footer-contact-card {
+  background: #202226;
+  border: 1px solid #2F3238;
+  border-radius: 14px;
+  padding: 1rem 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.footer-hotline-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #A0A5AA;
+}
+
+.footer-hotline-number {
+  font-size: 1.38rem;
+  font-weight: 900;
+  color: #FFA24A;
+  letter-spacing: 0.4px;
+  line-height: 1.2;
+  display: inline-block;
+  width: fit-content;
+}
+
+.footer-hotline-number:hover {
+  color: #FFB973;
+}
+
+.footer-hours,
+.footer-address {
+  margin: 0.15rem 0 0;
+  font-size: 0.82rem;
+  line-height: 1.48;
+  color: #B4B9C0;
+}
+
 .footer-bottom {
   padding-top: 2rem;
   border-top: 1px solid #282A2E;
@@ -2472,7 +2504,6 @@ html {
   scroll-margin-top: 2rem;
 }
 
-<<<<<<< HEAD
 /* Store Dish Search Autocomplete Dropdown (Web & Mobile) */
 .ff-search-suggest-host {
   position: relative;
@@ -2615,6 +2646,3 @@ html {
   font-size: 0.8rem;
   color: #64748b;
 }
-=======
-
->>>>>>> a37d4a2bc0800960aa84cecb4891c37509ae2a9c
