@@ -1842,6 +1842,10 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
     }
 
     .secondary-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
       min-height: 38px;
       padding: 0 13px;
       border: 1px solid #e9e9e9;
@@ -1850,6 +1854,8 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
       color: #666;
       font-size: 11px;
       font-weight: 700;
+      line-height: 1.2;
+      white-space: nowrap;
     }
 
     .modal-actions .primary-button {
@@ -2814,6 +2820,25 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
       gap: 10px;
     }
 
+    .modal-actions .secondary-button,
+    .modal-actions .primary-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 41px;
+      min-height: 41px;
+      padding: 0 22px;
+      border-radius: 11px;
+      font-size: 13.5px;
+      font-weight: 700;
+      line-height: 1;
+      cursor: pointer;
+      user-select: none;
+      white-space: nowrap;
+      transition: background .16s ease, border-color .16s ease, color .16s ease, box-shadow .16s ease, transform .12s ease;
+    }
+
     #record-dialog .modal-actions .secondary-button,
     #record-dialog .modal-actions .primary-button {
       height: 41px;
@@ -2824,6 +2849,283 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
       cursor: pointer;
       user-select: none;
       transition: background .16s ease, border-color .16s ease, color .16s ease, box-shadow .16s ease, transform .12s ease;
+    }
+
+    #detail-dialog {
+      width: min(720px, 94vw);
+      max-width: 720px;
+      max-height: 90vh;
+      margin: auto;
+      padding: 0;
+      border: 1px solid #e2e8f0;
+      border-radius: 20px;
+      background: #ffffff;
+      box-shadow: 0 28px 64px -15px rgba(15, 23, 42, 0.34);
+      overflow: hidden;
+    }
+
+    #detail-dialog[open] {
+      display: flex;
+      flex-direction: column;
+    }
+
+    #detail-dialog::backdrop {
+      background: rgba(15, 23, 42, 0.56);
+      backdrop-filter: blur(4px);
+    }
+
+    #detail-dialog .modal-head {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 18px 24px;
+      background: linear-gradient(180deg, #fffaf5 0%, #ffffff 100%);
+      border-bottom: 1px solid #f1f5f9;
+    }
+
+    #detail-dialog-body {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      padding: 20px 24px;
+      background: #ffffff;
+    }
+
+    #detail-dialog .modal-actions {
+      flex-shrink: 0;
+      margin-top: 0;
+      padding: 14px 24px;
+      background: #f8fafc;
+      border-top: 1px solid #e2e8f0;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    .dd-hero-card {
+      display: grid;
+      grid-template-columns: 132px minmax(0, 1fr);
+      gap: 18px;
+      align-items: start;
+      padding: 16px;
+      background: linear-gradient(135deg, #ffffff 0%, #fffbf7 100%);
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+      margin-bottom: 18px;
+    }
+
+    .dd-hero-thumb {
+      width: 132px;
+      height: 132px;
+      border-radius: 14px;
+      object-fit: cover;
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 6px 16px rgba(15, 23, 42, 0.08);
+      background: #fff;
+      display: block;
+    }
+
+    .dd-hero-badges {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 6px;
+    }
+
+    .dd-hero-title {
+      font-size: 1.12rem;
+      font-weight: 800;
+      color: #0f172a;
+      line-height: 1.3;
+      margin: 0 0 8px;
+    }
+
+    .dd-price-row {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    .dd-price-final {
+      font-size: 1.32rem;
+      font-weight: 850;
+      color: #ea580c;
+      letter-spacing: -0.02em;
+    }
+
+    .dd-price-old {
+      font-size: 0.9rem;
+      color: #94a3b8;
+      text-decoration: line-through;
+    }
+
+    .dd-discount-tag {
+      background: #fee2e2;
+      color: #dc2626;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .dd-meta-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .dd-meta-item {
+      padding: 7px 10px;
+      border-radius: 10px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      font-size: 0.79rem;
+      color: #334155;
+      line-height: 1.35;
+    }
+
+    .dd-meta-item.is-full {
+      grid-column: 1 / -1;
+    }
+
+    .dd-meta-item span {
+      display: block;
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: #64748b;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      margin-bottom: 2px;
+    }
+
+    .dd-web-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 12px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: #fff7ed;
+      border: 1px solid #fed7aa;
+      font-size: 0.8rem;
+      font-weight: 750;
+      color: #ea580c;
+      text-decoration: none;
+      transition: background .15s ease, border-color .15s ease, transform .15s ease;
+    }
+
+    .dd-web-link:hover {
+      background: #ffedd5;
+      border-color: #fb923c;
+      transform: translateY(-1px);
+    }
+
+    .dd-section {
+      margin-bottom: 16px;
+    }
+
+    .dd-section:last-child {
+      margin-bottom: 0;
+    }
+
+    .dd-section-label {
+      font-size: 0.82rem;
+      font-weight: 800;
+      color: #334155;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .dd-gallery-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .dd-gallery-thumb {
+      width: 60px;
+      height: 60px;
+      border-radius: 10px;
+      object-fit: cover;
+      border: 2px solid #e2e8f0;
+      cursor: pointer;
+      transition: border-color .15s ease, transform .15s ease, box-shadow .15s ease;
+    }
+
+    .dd-gallery-thumb:hover,
+    .dd-gallery-thumb.is-active {
+      border-color: #f97316;
+      transform: translateY(-1px);
+      box-shadow: 0 4px 10px rgba(249, 115, 22, 0.18);
+    }
+
+    .dd-desc-box {
+      padding: 12px 14px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-left: 3px solid #f97316;
+      border-radius: 12px;
+      font-size: 0.86rem;
+      color: #334155;
+      line-height: 1.58;
+    }
+
+    .dd-review-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 210px;
+      overflow-y: auto;
+      scrollbar-width: thin;
+    }
+
+    .dd-review-card {
+      padding: 10px 12px;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      background: #ffffff;
+      font-size: 0.83rem;
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+    }
+
+    .dd-review-avatar {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: #fff7ed;
+      border: 1px solid #fed7aa;
+      color: #ea580c;
+      font-size: 0.78rem;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    @media (max-width: 560px) {
+      .dd-hero-card {
+        grid-template-columns: 1fr;
+      }
+      .dd-hero-thumb {
+        width: 100%;
+        height: 180px;
+      }
+      .dd-meta-grid {
+        grid-template-columns: 1fr;
+      }
     }
 
     #record-dialog .modal-actions .primary-button {
@@ -2854,9 +3156,26 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
     }
 
     .modal-close {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      padding: 0;
       border: 1.5px solid #e2e8f0;
+      border-radius: 10px;
       background: #ffffff;
       color: #64748b;
+      font-size: 0;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+
+    .modal-close svg {
+      display: block;
+      width: 16px;
+      height: 16px;
+      pointer-events: none;
     }
 
     .modal-close:hover {
@@ -8482,15 +8801,85 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
       background: #ffffff !important;
       border-right: 1px solid #edf2f7 !important;
       box-shadow: 4px 0 24px rgba(15, 23, 42, 0.03) !important;
+      padding: 18px 14px 12px !important;
+      overflow: hidden !important;
+    }
+
+    .sidebar .brand {
+      padding-bottom: 12px !important;
+    }
+
+    .sidebar .nav-list {
+      display: flex !important;
+      flex-direction: column;
+      gap: 2px !important;
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      overflow-x: hidden;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
+      padding-right: 2px;
+    }
+
+    .sidebar .nav-list::-webkit-scrollbar {
+      width: 5px;
+    }
+    .sidebar .nav-list::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.45);
+      border-radius: 999px;
+    }
+
+    .nav-group-label {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #94a3b8;
+      padding: 8px 10px 3px;
+      margin: 4px 0 0;
+      user-select: none;
+    }
+
+    .nav-group-label:first-child {
+      margin-top: 0;
+      padding-top: 2px;
     }
 
     .nav-item {
-      border-radius: 12px !important;
-      padding: 10px 12px !important;
-      margin: 2px 0 !important;
+      border-radius: 10px !important;
+      min-height: 36px !important;
+      padding: 7px 11px !important;
+      margin: 0 !important;
+      gap: 10px !important;
+      font-size: 13px !important;
       font-weight: 600 !important;
       color: #475569 !important;
+      flex-shrink: 0;
       transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
+    }
+
+    .nav-item svg {
+      width: 17px !important;
+      height: 17px !important;
+    }
+
+    .nav-item::before {
+      top: 7px !important;
+      bottom: 7px !important;
+    }
+
+    .sidebar-bottom {
+      flex-shrink: 0;
+      margin-top: 8px !important;
+      padding-top: 8px;
+      border-top: 1px solid #f1f5f9;
+    }
+
+    .sidebar-bottom .sidebar-link {
+      margin: 0 !important;
+      padding: 8px 11px !important;
+      border-radius: 10px;
     }
 
     .nav-item:hover {
@@ -8575,6 +8964,21 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
       outline: none !important;
       border-color: #f97316 !important;
       box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.14) !important;
+    }
+
+    .top-search input,
+    .top-search input:focus,
+    .admin-chat-input-wrapper input,
+    .admin-chat-input-wrapper input:focus,
+    .chat-search-box input,
+    .chat-search-box input:focus,
+    .mem-search-box input,
+    .mem-search-box input:focus {
+      border: 0 !important;
+      border-radius: 0 !important;
+      background: transparent !important;
+      box-shadow: none !important;
+      outline: none !important;
     }
 
     table tbody tr {
@@ -9381,7 +9785,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
     #chat-inbox .admin-chat-form {
       display: flex;
       flex-wrap: wrap;
-      align-items: flex-end;
+      align-items: center;
       gap: 10px;
       min-width: 0;
     }
@@ -10419,34 +10823,25 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           </svg>
         </button>
       </div>
-      <p class="nav-label">Không gian làm việc</p>
       <nav class="nav-list" id="navigation" aria-label="Điều hướng chính">
+        <p class="nav-group-label">Tổng quan</p>
         <button class="nav-item active" type="button" data-section="dashboard" aria-current="page">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
             <rect x="3" y="3" width="8" height="8" rx="2" />
             <rect x="13" y="3" width="8" height="5" rx="2" />
             <rect x="13" y="10" width="8" height="11" rx="2" />
             <rect x="3" y="13" width="8" height="8" rx="2" />
-          </svg>Dashboard
+          </svg><span>Dashboard</span>
         </button>
-        <button class="nav-item" type="button" data-section="categories">
+        <button class="nav-item" type="button" data-section="stats">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-            <path
-              d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5z" />
-            <path d="M8 8h8M8 12h8M8 16h4" />
-          </svg>Danh mục
+            <line x1="18" y1="20" x2="18" y2="10"></line>
+            <line x1="12" y1="20" x2="12" y2="4"></line>
+            <line x1="6" y1="20" x2="6" y2="14"></line>
+          </svg><span>Thống Kê</span>
         </button>
-        <button class="nav-item" type="button" data-section="products">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-            <path d="M4 8.5 12 4l8 4.5v8L12 21l-8-4.5z" />
-            <path d="m4.5 8.7 7.5 4.2 7.5-4.2M12 13v8" />
-          </svg>Sản phẩm
-        </button>
-        <button class="nav-item" type="button" data-section="restaurants" style="display:none !important;">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-            <path d="M3 21h18M5 21V8l7-4 7 4v13M9 21v-6h6v6M8 10h.01M12 10h.01M16 10h.01" />
-          </svg>Quán ăn
-        </button>
+
+        <p class="nav-group-label">Quản lý bán hàng</p>
         <button class="nav-item" type="button" data-section="orders">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
             <path d="M6 3h12l2 4v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7z" />
@@ -10454,24 +10849,38 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           </svg><span>Đơn hàng</span>
           <span class="nav-badge nav-badge-orders" id="orders-nav-badge" hidden>0</span>
         </button>
+        <button class="nav-item" type="button" data-section="products">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path d="M4 8.5 12 4l8 4.5v8L12 21l-8-4.5z" />
+            <path d="m4.5 8.7 7.5 4.2 7.5-4.2M12 13v8" />
+          </svg><span>Sản phẩm</span>
+        </button>
+        <button class="nav-item" type="button" data-section="categories">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path
+              d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5z" />
+            <path d="M8 8h8M8 12h8M8 16h4" />
+          </svg><span>Danh mục</span>
+        </button>
+        <button class="nav-item" type="button" data-section="restaurants" style="display:none !important;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path d="M3 21h18M5 21V8l7-4 7 4v13M9 21v-6h6v6M8 10h.01M12 10h.01M16 10h.01" />
+          </svg><span>Quán ăn</span>
+        </button>
+
+        <p class="nav-group-label">Khách hàng &amp; CSKH</p>
         <button class="nav-item" type="button" data-section="users">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
             <circle cx="9" cy="8" r="3.5" />
             <path
               d="M3 20v-1.5A4.5 4.5 0 0 1 7.5 14h3a4.5 4.5 0 0 1 4.5 4.5V20M16 5a3.5 3.5 0 0 1 0 6.8M18 14a4.5 4.5 0 0 1 3 4.2V20" />
-          </svg>Người dùng
+          </svg><span>Người dùng</span>
         </button>
         <button class="nav-item" type="button" data-section="membership" id="nav-btn-membership">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
             <circle cx="12" cy="8" r="6" />
             <path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11" />
           </svg><span>Hạng TV &amp; Điểm thưởng</span>
-        </button>
-        <button class="nav-item" type="button" data-section="vouchers" id="nav-btn-vouchers">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-            <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path>
-            <line x1="7" y1="7" x2="7.01" y2="7"></line>
-          </svg><span>Quản lý Voucher</span>
         </button>
         <button class="nav-item" type="button" data-section="messages">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
@@ -10495,15 +10904,23 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           </svg><span>Đánh giá khách hàng</span>
           <span class="nav-badge" id="reviews-nav-badge" hidden>0</span>
         </button>
-        <button class="nav-item" type="button" data-section="bestseller">
+
+        <p class="nav-group-label">Khuyến mãi &amp; Giao diện</p>
+        <button class="nav-item" type="button" data-section="vouchers" id="nav-btn-vouchers">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
-          </svg><span>Best Seller tháng</span>
+            <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path>
+            <line x1="7" y1="7" x2="7.01" y2="7"></line>
+          </svg><span>Quản lý Voucher</span>
         </button>
         <button class="nav-item" type="button" data-section="flash-sale">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
             <path d="M13 2 3 14h7l-1 8 12-14h-7l-1-6z"></path>
           </svg><span>Flash Sale</span>
+        </button>
+        <button class="nav-item" type="button" data-section="bestseller">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+          </svg><span>Best Seller tháng</span>
         </button>
         <button class="nav-item" type="button" data-section="banners">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
@@ -10519,13 +10936,6 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
             <path d="M8 9h8M8 13h5"></path>
             <circle cx="17.5" cy="6.5" r="2.5"></circle>
           </svg><span>Pop-up Quảng Cáo</span>
-        </button>
-        <button class="nav-item" type="button" data-section="stats">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-            <line x1="18" y1="20" x2="18" y2="10"></line>
-            <line x1="12" y1="20" x2="12" y2="4"></line>
-            <line x1="6" y1="20" x2="6" y2="14"></line>
-          </svg><span>Thống Kê</span>
         </button>
         <button class="nav-item" type="button" data-section="footer-settings">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
@@ -12199,7 +12609,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         <h2 id="voucher-dialog-title" style="font-size:1.15rem; font-weight:850; color:#9a3412; margin:0;">Tạo Voucher Mới</h2>
         <p style="font-size:0.8rem; color:#c2410c; margin:2px 0 0;">Thiết lập thông tin, hình thức giảm giá và món ăn áp dụng.</p>
       </div>
-      <button class="modal-close" type="button" onclick="closeVoucherAdminModal()" aria-label="Đóng" style="background:#fff; border:1px solid #fed7aa; border-radius:999px; width:32px; height:32px; font-size:1.2rem; cursor:pointer; color:#9a3412; display:grid; place-items:center;">×</button>
+      <button class="modal-close" type="button" onclick="closeVoucherAdminModal()" aria-label="Đóng" style="border-color:#fed7aa; border-radius:999px; color:#9a3412;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
     </div>
 
     <form id="voucher-admin-form" onsubmit="saveVoucherAdminForm(event)">
@@ -12412,7 +12822,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           <p id="dialog-description">Điền thông tin để cập nhật dữ liệu.</p>
         </div>
       </div>
-      <button class="modal-close" type="button" id="dialog-close" aria-label="Đóng">×</button>
+      <button class="modal-close" type="button" id="dialog-close" aria-label="Đóng"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
     </div>
     <form class="modal-form" id="record-form">
       <div class="form-fields" id="form-fields"></div>
@@ -12430,7 +12840,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         <h2 id="banner-dialog-title" style="font-size:1.25rem; font-weight:800; color:#0f172a; margin:0;">Chỉnh Sửa Banner</h2>
         <p style="font-size:0.85rem; color:#64748b; margin-top:2px; margin-bottom:0;">Cập nhật thông tin và hình ảnh hiển thị trên trình chiếu trang chủ.</p>
       </div>
-      <button class="modal-close" type="button" id="banner-dialog-close" style="font-size:1.5rem; border:none; background:none; cursor:pointer;">×</button>
+      <button class="modal-close" type="button" id="banner-dialog-close" aria-label="Đóng"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
     </div>
     <form class="modal-form" id="banner-form" style="padding:1.5rem;">
       <input type="hidden" id="banner-edit-id">
@@ -12503,7 +12913,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         <h2 id="ad-popup-dialog-title" style="font-size:1.25rem; font-weight:800; color:#0f172a; margin:0;">Chỉnh Sửa Pop-up Quảng Cáo</h2>
         <p style="font-size:0.85rem; color:#64748b; margin-top:2px; margin-bottom:0;">Chọn sản phẩm bất kỳ hoặc cố định để quảng cáo tới tài khoản khách hàng.</p>
       </div>
-      <button class="modal-close" type="button" id="ad-popup-dialog-close" style="font-size:1.5rem; border:none; background:none; cursor:pointer;">×</button>
+      <button class="modal-close" type="button" id="ad-popup-dialog-close" aria-label="Đóng"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
     </div>
     <form class="modal-form" id="ad-popup-form" style="padding:1.5rem;">
       <input type="hidden" id="ad-popup-edit-id">
@@ -12579,16 +12989,16 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
   </dialog>
 
   <!-- RECORD DETAIL DIALOG (XEM CHI TIẾT) -->
-  <dialog id="detail-dialog" style="max-width:680px; width:92%; border-radius:18px; border:none; padding:0; box-shadow:0 25px 50px -12px rgba(0,0,0,0.28);">
-    <div class="modal-head" style="padding:1.25rem 1.5rem; background:#f8fafc; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center;">
+  <dialog id="detail-dialog">
+    <div class="modal-head">
       <div>
-        <h2 id="detail-dialog-title" style="font-size:1.2rem; font-weight:800; color:#0f172a; margin:0;">Chi Tiết</h2>
-        <p id="detail-dialog-subtitle" style="font-size:0.84rem; color:#64748b; margin-top:2px; margin-bottom:0;">Thông tin chi tiết bản ghi trên hệ thống.</p>
+        <h2 id="detail-dialog-title" style="font-size:1.18rem; font-weight:850; color:#0f172a; margin:0; letter-spacing:-0.01em;">Chi Tiết</h2>
+        <p id="detail-dialog-subtitle" style="font-size:0.84rem; color:#64748b; margin-top:3px; margin-bottom:0;">Thông tin chi tiết bản ghi trên hệ thống.</p>
       </div>
-      <button class="modal-close" type="button" id="detail-dialog-close" style="font-size:1.5rem; border:none; background:none; cursor:pointer;">×</button>
+      <button class="modal-close" type="button" id="detail-dialog-close" aria-label="Đóng"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
     </div>
-    <div id="detail-dialog-body" style="padding:1.5rem; max-height:72vh; overflow-y:auto;"></div>
-    <div class="modal-actions" style="padding:1rem 1.5rem; background:#f8fafc; border-top:1px solid #e2e8f0; display:flex; justify-content:flex-end; gap:10px;">
+    <div id="detail-dialog-body"></div>
+    <div class="modal-actions">
       <button class="secondary-button" type="button" id="detail-dialog-edit-btn" style="display:none;">Chỉnh sửa</button>
       <button class="primary-button" type="button" id="detail-dialog-ok-btn">Đóng</button>
     </div>
@@ -12603,7 +13013,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         </h2>
         <p id="points-dialog-subtitle" style="margin:2px 0 0; font-size:0.8rem; color:#64748b;">Chi tiết biến động điểm tích lũy và sử dụng của thành viên.</p>
       </div>
-      <button class="modal-close" type="button" id="btn-close-points-dialog" aria-label="Đóng">×</button>
+      <button class="modal-close" type="button" id="btn-close-points-dialog" aria-label="Đóng"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
     </div>
 
     <div class="points-modal-body">
@@ -12662,7 +13072,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           </h2>
           <p style="margin:2px 0 0; font-size:0.8rem; color:#64748b;">Nâng hạng thành viên, điều chỉnh điểm thưởng hoặc tổng chi tiêu tích lũy.</p>
         </div>
-        <button class="modal-close" type="button" id="btn-close-edit-member-dialog" aria-label="Đóng">×</button>
+        <button class="modal-close" type="button" id="btn-close-edit-member-dialog" aria-label="Đóng"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
       </div>
 
       <div class="points-modal-body" style="display:flex; flex-direction:column; gap:14px;">
@@ -16180,84 +16590,109 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           bodyEl.innerHTML = `
             ${backToCategory ? `
               <div style="margin-bottom:12px;">
-                <button type="button" class="secondary-button" id="detail-back-to-cat-btn" style="padding:6px 12px; font-size:12.5px; font-weight:700;">
+                <button type="button" class="secondary-button" id="detail-back-to-cat-btn" style="min-height:34px; padding:0 12px; font-size:12.5px;">
                   ← Quay lại danh mục "${escapeHtml(backToCategory.name || '')}"
                 </button>
               </div>
             ` : ''}
-            <div style="display:flex; gap:16px; align-items:flex-start; flex-wrap:wrap; padding:14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:14px; margin-bottom:16px;">
-              <img id="detail-product-main-img" src="${escapeHtml(pImg)}" alt="${escapeHtml(record.name || '')}" style="width:124px; height:124px; border-radius:12px; object-fit:cover; border:1px solid #e2e8f0; flex-shrink:0;" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=300&auto=format&fit=crop&q=80';">
-              <div style="min-width:200px; flex:1;">
-                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
-                  <strong style="font-size:1.1rem; color:#0f172a;">${escapeHtml(record.name || '')}</strong>
+            <div class="dd-hero-card">
+              <img id="detail-product-main-img" class="dd-hero-thumb" src="${escapeHtml(pImg)}" alt="${escapeHtml(record.name || '')}" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=300&auto=format&fit=crop&q=80';">
+              <div style="min-width:0;">
+                <h3 class="dd-hero-title">${escapeHtml(record.name || '')}</h3>
+                <div class="dd-hero-badges">
                   <span class="status-pill ${statusClass}">${escapeHtml(record.status || 'Đang bán')}</span>
-                  ${record.isFeatured ? '<span style="background:#fef3c7; color:#b45309; font-size:11px; font-weight:800; padding:3px 8px; border-radius:999px;">★ Nổi bật</span>' : ''}
+                  ${record.isFeatured ? '<span style="background:#fef3c7; color:#b45309; font-size:11px; font-weight:800; padding:3px 9px; border-radius:999px;">★ Nổi bật</span>' : ''}
                 </div>
-                <div style="display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; margin-bottom:8px;">
-                  <strong style="font-size:1.25rem; color:#ea580c;">${fmt(finalP)}</strong>
-                  ${hasDiscount ? `<span style="text-decoration:line-through; color:#94a3b8; font-size:0.9rem;">${fmt(baseP)}</span><span style="background:#fee2e2; color:#dc2626; font-size:11.5px; font-weight:800; padding:2px 8px; border-radius:999px;">-${discountPct}%</span>` : ''}
+                <div class="dd-price-row">
+                  <strong class="dd-price-final">${fmt(finalP)}</strong>
+                  ${hasDiscount ? `<span class="dd-price-old">${fmt(baseP)}</span><span class="dd-discount-tag">-${discountPct}%</span>` : ''}
                 </div>
-                <div style="font-size:0.84rem; color:#475569; display:grid; gap:4px;">
-                  <div><strong>Mã SP:</strong> ${escapeHtml(record.productCode || ('SP-' + record.id))} · <strong>Danh mục:</strong> ${escapeHtml(record.category || 'Khác')}</div>
-                  <div><strong>Quán / Chi nhánh:</strong> ${escapeHtml(record.restaurant || 'FASTFOOD Kitchen')} (${escapeHtml(record.address || '')})</div>
-                  <div><strong>Thời gian chuẩn bị:</strong> ~${Number(record.prepTime || 15)} phút · <strong>Đánh giá:</strong> ${avgRating ? `★ ${avgRating}/5 (${prodReviews.length} lượt)` : 'Chưa có đánh giá'}</div>
-                  <div><strong>Ngày giờ tạo:</strong> ${escapeHtml(record.createdAt ? formatVietnamDateTime(record.createdAt) : (record.createdAtFormatted || '—'))}</div>
+                <div class="dd-meta-grid">
+                  <div class="dd-meta-item">
+                    <span>Mã sản phẩm</span>
+                    <strong>${escapeHtml(record.productCode || ('SP-' + record.id))}</strong>
+                  </div>
+                  <div class="dd-meta-item">
+                    <span>Danh mục</span>
+                    <strong>${escapeHtml(record.category || 'Khác')}</strong>
+                  </div>
+                  <div class="dd-meta-item">
+                    <span>Chuẩn bị &amp; Đánh giá</span>
+                    <strong>~${Number(record.prepTime || 15)} phút · ${avgRating ? `★ ${avgRating}/5 (${prodReviews.length})` : 'Chưa có đánh giá'}</strong>
+                  </div>
+                  <div class="dd-meta-item">
+                    <span>Ngày giờ tạo</span>
+                    <strong>${escapeHtml(record.createdAt ? formatVietnamDateTime(record.createdAt) : (record.createdAtFormatted || '—'))}</strong>
+                  </div>
+                  <div class="dd-meta-item is-full">
+                    <span>Quán / Chi nhánh</span>
+                    <strong>${escapeHtml(record.restaurant || 'FASTFOOD Kitchen')}${record.address ? ` (${escapeHtml(record.address)})` : ''}</strong>
+                  </div>
                 </div>
-                <div style="margin-top:10px;">
-                  <a href="../food-detail.php?id=${encodeURIComponent(record.id || '')}" target="_blank" rel="noopener noreferrer" style="display:inline-flex; align-items:center; gap:5px; font-size:0.82rem; font-weight:700; color:#ea580c; text-decoration:none;">
-                    Xem trang sản phẩm trên web ↗
-                  </a>
-                </div>
+                <a class="dd-web-link" href="../food-detail.php?id=${encodeURIComponent(record.id || '')}" target="_blank" rel="noopener noreferrer">
+                  Xem trang sản phẩm trên web ↗
+                </a>
               </div>
             </div>
             ${gallery.length > 1 ? `
-              <div style="margin-bottom:14px;">
-                <div style="font-size:0.82rem; font-weight:700; color:#475569; margin-bottom:6px;">Thư viện ảnh (${gallery.length}) — bấm để xem</div>
-                <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                  ${gallery.map((g) => `<img class="js-detail-gallery-thumb" src="${escapeHtml(resolveAdminMediaUrl(g))}" alt="" style="width:54px; height:54px; border-radius:8px; object-fit:cover; border:2px solid #e2e8f0; cursor:pointer;">`).join('')}
+              <div class="dd-section">
+                <div class="dd-section-label">
+                  <span>Thư viện ảnh (${gallery.length})</span>
+                  <small style="color:#94a3b8; font-weight:600;">Bấm để xem ảnh lớn</small>
+                </div>
+                <div class="dd-gallery-row">
+                  ${gallery.map((g, gi) => `<img class="dd-gallery-thumb js-detail-gallery-thumb ${gi === 0 ? 'is-active' : ''}" src="${escapeHtml(resolveAdminMediaUrl(g))}" alt="">`).join('')}
                 </div>
               </div>
             ` : ''}
             ${sizes.length ? `
-              <div style="margin-bottom:12px;">
-                <div style="font-size:0.82rem; font-weight:700; color:#475569; margin-bottom:6px;">Tùy chọn kích cỡ (Size)</div>
+              <div class="dd-section">
+                <div class="dd-section-label"><span>Tùy chọn kích cỡ (Size)</span></div>
                 <div style="display:flex; gap:6px; flex-wrap:wrap;">
                   ${sizes.map((s) => `<span style="padding:4px 10px; border-radius:999px; background:#fff7ed; border:1px solid #fed7aa; font-size:0.8rem; color:#9a3412; font-weight:600;">${escapeHtml(s.name || s.label || '')}${Number(s.price || 0) > 0 ? ` (+${fmt(s.price)})` : ''}</span>`).join('')}
                 </div>
               </div>
             ` : ''}
             ${toppings.length ? `
-              <div style="margin-bottom:12px;">
-                <div style="font-size:0.82rem; font-weight:700; color:#475569; margin-bottom:6px;">Topping thêm</div>
+              <div class="dd-section">
+                <div class="dd-section-label"><span>Topping thêm</span></div>
                 <div style="display:flex; gap:6px; flex-wrap:wrap;">
                   ${toppings.map((t) => `<span style="padding:4px 10px; border-radius:999px; background:#f1f5f9; border:1px solid #cbd5e1; font-size:0.8rem; color:#334155; font-weight:600;">${escapeHtml(t.name || t.label || '')}${Number(t.price || 0) > 0 ? ` (+${fmt(t.price)})` : ''}</span>`).join('')}
                 </div>
               </div>
             ` : ''}
             ${attributes.length ? `
-              <div style="margin-bottom:12px;">
-                <div style="font-size:0.82rem; font-weight:700; color:#475569; margin-bottom:6px;">Thuộc tính món</div>
+              <div class="dd-section">
+                <div class="dd-section-label"><span>Thuộc tính món</span></div>
                 <div style="display:flex; gap:6px; flex-wrap:wrap;">
                   ${attributes.map((a) => `<span style="padding:4px 10px; border-radius:8px; background:#f8fafc; border:1px solid #e2e8f0; font-size:0.8rem; color:#334155;"><strong>${escapeHtml(a.name || a.key || '')}:</strong> ${escapeHtml(a.value || '')}</span>`).join('')}
                 </div>
               </div>
             ` : ''}
-            <div style="padding:12px; background:#f8fafc; border-radius:10px; font-size:0.86rem; color:#334155; line-height:1.55; margin-bottom:12px;">
-              <strong>Mô tả sản phẩm:</strong><br>${escapeHtml(record.description || 'Chưa có mô tả chi tiết cho món ăn này.')}
+            <div class="dd-section">
+              <div class="dd-section-label"><span>Mô tả sản phẩm</span></div>
+              <div class="dd-desc-box">${escapeHtml(record.description || 'Chưa có mô tả chi tiết cho món ăn này.')}</div>
             </div>
             ${prodReviews.length ? `
-              <div>
-                <div style="font-size:0.82rem; font-weight:700; color:#475569; margin-bottom:6px;">Đánh giá gần đây (${prodReviews.length})</div>
-                <div style="display:flex; flex-direction:column; gap:6px; max-height:160px; overflow-y:auto;">
-                  ${prodReviews.slice(0, 5).map((rv) => `
-                    <div style="padding:8px 10px; border:1px solid #e2e8f0; border-radius:8px; background:#ffffff; font-size:0.82rem;">
-                      <div style="display:flex; justify-content:space-between; margin-bottom:2px;">
-                        <strong>${escapeHtml(rv.customer_name || 'Khách hàng')}</strong>
-                        <span style="color:#f59e0b;">${'★'.repeat(Math.max(0, Math.min(5, Number(rv.rating) || 0)))}</span>
+              <div class="dd-section">
+                <div class="dd-section-label"><span>Đánh giá gần đây (${prodReviews.length})</span></div>
+                <div class="dd-review-list">
+                  ${prodReviews.slice(0, 5).map((rv) => {
+                    const author = String(rv.customer_name || 'Khách hàng').trim();
+                    const initial = author ? author.charAt(0).toUpperCase() : 'K';
+                    return `
+                      <div class="dd-review-card">
+                        <span class="dd-review-avatar">${escapeHtml(initial)}</span>
+                        <div style="min-width:0; flex:1;">
+                          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:3px;">
+                            <strong style="color:#0f172a;">${escapeHtml(author)}</strong>
+                            <span style="color:#f59e0b; letter-spacing:1px;">${'★'.repeat(Math.max(0, Math.min(5, Number(rv.rating) || 0)))}</span>
+                          </div>
+                          <div style="color:#475569; line-height:1.45;">${escapeHtml(rv.comment || 'Không có nhận xét.')}</div>
+                        </div>
                       </div>
-                      <div style="color:#475569;">${escapeHtml(rv.comment || 'Không có nhận xét.')}</div>
-                    </div>
-                  `).join('')}
+                    `;
+                  }).join('')}
                 </div>
               </div>
             ` : ''}
@@ -16267,6 +16702,8 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
             thumb.addEventListener('click', () => {
               const mainImg = document.getElementById('detail-product-main-img');
               if (mainImg) mainImg.src = thumb.src;
+              bodyEl.querySelectorAll('.js-detail-gallery-thumb').forEach((el) => el.classList.remove('is-active'));
+              thumb.classList.add('is-active');
             });
           });
 

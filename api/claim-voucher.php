@@ -168,13 +168,21 @@ try {
 
     // 5. Gửi thông báo trong hệ thống
     try {
-        $notifStmt = $db->prepare("INSERT INTO notifications (user_id, title, content, type, is_read, created_at)
-                                   VALUES (?, ?, ?, 'promotion', 0, NOW())");
-        $notifStmt->execute([
+        if (!function_exists('createUserNotification')) {
+            require_once ROOT_PATH . '/helpers/notifications.php';
+        }
+        createUserNotification(
+            $db,
             $userId,
             '🎁 Bạn vừa nhận Voucher Chào Mừng 50.000đ!',
-            'Chúc mừng ' . $fullName . ' đã kích hoạt thành công Voucher 50.000đ (Mã: ' . $userVoucherCode . '). Mã đã được áp dụng sẵn vào giỏ hàng cho đơn hàng đầu tiên của bạn.'
-        ]);
+            'Chúc mừng ' . $fullName . ' đã kích hoạt thành công Voucher 50.000đ (Mã: ' . $userVoucherCode . '). Mã đã được áp dụng sẵn vào giỏ hàng cho đơn hàng đầu tiên của bạn.',
+            'new_voucher',
+            [
+                'category' => 'new_voucher',
+                'code'     => $userVoucherCode,
+                'url'      => 'vouchers.php#tab-wallet',
+            ]
+        );
     } catch (Exception $e) {}
 
     $db->commit();

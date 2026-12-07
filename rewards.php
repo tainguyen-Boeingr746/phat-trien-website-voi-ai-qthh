@@ -226,12 +226,11 @@ require_once ROOT_PATH . '/includes/header.php';
 
               <div class="voucher-ticket-right">
                 <div>
-                  <div style="display:flex; align-items:center; gap:0.4rem; margin-bottom:0.25rem;">
-                    <?php if ($isBirthday): ?>
+                  <?php if ($isBirthday): ?>
+                    <div style="display:flex; align-items:center; gap:0.4rem; margin-bottom:0.25rem;">
                       <span style="background:#fef3c7; color:#b45309; font-weight:800; font-size:0.7rem; padding:0.15rem 0.45rem; border-radius:4px; display:inline-flex; align-items:center; gap:3px;"><?= ffIcon('cake', 12) ?> Sinh Nhật</span>
-                    <?php endif; ?>
-                    <span style="background:#ffedd5; color:#ea580c; font-weight:750; font-size:0.7rem; padding:0.15rem 0.45rem; border-radius:4px;"><?= $typeBadge ?></span>
-                  </div>
+                    </div>
+                  <?php endif; ?>
                   <h4 class="ticket-title"><?= escapeHtml($coupon['title'] ?: 'Mã Ưu Đãi VIP FASTFOOD') ?></h4>
                   <div class="ticket-condition">
                     <?= $minOrder > 0 ? 'Đơn tối thiểu ' . number_format($minOrder, 0, ',', '.') . 'đ' : 'Áp dụng cho mọi đơn hàng' ?>

@@ -466,38 +466,44 @@ require_once ROOT_PATH . '/includes/header.php';
 
   @media (max-width: 768px) {
     .oh-summary-grid {
-      grid-template-columns: 1fr;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.65rem;
+    }
+    .oh-summary-card:last-child {
+      grid-column: 1 / -1;
+    }
+    .oh-summary-card:last-child > div:last-child {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+    .oh-summary-card:last-child .oh-summary-label {
+      margin-bottom: 0;
     }
     .oh-card-body {
       grid-template-columns: 1fr;
       align-items: stretch;
-    }
-    .oh-aside {
-      flex-direction: row;
-      align-items: center;
-      justify-content: space-between;
-      text-align: left;
-      padding-top: 0.9rem;
-      border-top: 1px dashed #e2e8f0;
-      flex-wrap: wrap;
-      gap: 0.75rem;
-    }
-    .oh-actions {
-      justify-content: flex-end;
-    }
-  }
-
-  @media (max-width: 480px) {
-    .oh-card {
-      padding: 1.1rem;
-      border-radius: 15px;
+      gap: 0.85rem;
     }
     .oh-aside {
       flex-direction: column;
       align-items: stretch;
+      text-align: left;
+      padding-top: 0.78rem;
+      border-top: 1px dashed #e2e8f0;
+      gap: 0.65rem;
+    }
+    .oh-aside > div:first-child {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 0.5rem;
     }
     .oh-actions {
       width: 100%;
+      justify-content: stretch;
     }
     .oh-track-btn,
     .oh-reorder-btn,
@@ -505,6 +511,124 @@ require_once ROOT_PATH . '/includes/header.php';
     .oh-actions .btn {
       flex: 1;
       justify-content: center;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .oh-main {
+      margin: 1rem auto 2.25rem;
+    }
+    .oh-summary-grid {
+      gap: 0.52rem;
+      margin-bottom: 0.85rem;
+    }
+    .oh-summary-card {
+      padding: 0.65rem 0.75rem;
+      gap: 0.58rem;
+      border-radius: 13px;
+    }
+    .oh-summary-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+    }
+    .oh-summary-icon svg {
+      width: 17px;
+      height: 17px;
+    }
+    .oh-summary-label {
+      font-size: 0.69rem;
+      letter-spacing: -0.2px;
+      margin-bottom: 1px;
+      white-space: nowrap;
+    }
+    .oh-summary-val {
+      font-size: 0.96rem;
+    }
+    .oh-filter-bar {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      gap: 0.4rem;
+      margin-bottom: 0.95rem;
+      padding-bottom: 2px;
+    }
+    .oh-filter-bar::-webkit-scrollbar {
+      display: none;
+    }
+    .oh-filter-pill {
+      flex-shrink: 0;
+      white-space: nowrap;
+      padding: 0.36rem 0.78rem;
+      font-size: 0.78rem;
+    }
+    .oh-list {
+      gap: 0.85rem;
+    }
+    .oh-card {
+      padding: 0.9rem 0.92rem;
+      border-radius: 15px;
+    }
+    .oh-card-head {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 0.32rem 0.5rem;
+      padding-bottom: 0.65rem;
+      margin-bottom: 0.68rem;
+    }
+    .oh-head-left {
+      display: contents;
+    }
+    .oh-order-icon,
+    .oh-meta-dot {
+      display: none;
+    }
+    .oh-code {
+      order: 1;
+      font-size: 0.94rem;
+    }
+    .order-status-badge {
+      order: 2;
+      justify-self: end;
+      padding: 0.22rem 0.58rem;
+      font-size: 0.7rem;
+    }
+    .oh-date {
+      order: 3;
+      font-size: 0.75rem;
+    }
+    .oh-item-count-pill {
+      order: 4;
+      justify-self: end;
+      font-size: 0.69rem;
+      padding: 0.13rem 0.48rem;
+    }
+    .oh-info-col {
+      gap: 0.38rem;
+    }
+    .oh-item-chip {
+      padding: 0.2rem 0.55rem;
+      font-size: 0.75rem;
+    }
+    .oh-info-line {
+      font-size: 0.82rem;
+      line-height: 1.38;
+      gap: 0.42rem;
+    }
+    .oh-pay-pill {
+      font-size: 0.7rem;
+      padding: 0.1rem 0.45rem;
+    }
+    .oh-total-val {
+      font-size: 1.15rem;
+    }
+    .oh-track-btn,
+    .oh-reorder-btn {
+      height: 38px;
+      padding: 0 0.7rem;
+      font-size: 0.8rem;
     }
   }
 </style>

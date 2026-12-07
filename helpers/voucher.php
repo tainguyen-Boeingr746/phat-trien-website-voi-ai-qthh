@@ -1269,7 +1269,7 @@ function saveAdminVoucher(array $data, ?int $voucherId = null): array {
                     [
                         'category' => 'new_voucher',
                         'code'     => $code,
-                        'url'      => 'vouchers.php',
+                        'url'      => 'vouchers.php#tab-hunt',
                     ]
                 );
             } catch (Throwable $e) {}

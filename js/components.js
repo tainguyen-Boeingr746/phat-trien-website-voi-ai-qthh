@@ -313,20 +313,75 @@ const UIComponents = {
     document.body.appendChild(script);
   },
 
-  requireLogin() {
-    const user = window.StorageManager?.getUser();
-    if (user?.isLoggedIn) return true;
+  isAuthenticatedCustomer() {
+    if (typeof window.FASTFOOD_USER !== 'undefined') {
+      return Boolean(window.FASTFOOD_USER && window.FASTFOOD_USER.id);
+    }
+    const user = window.StorageManager?.getUser?.();
+    return Boolean(user?.isLoggedIn && user?.id);
+  },
 
-    const next = `${window.location.pathname}${window.location.search}`;
-    window.location.replace(`/pages/login.html?next=${encodeURIComponent(next)}`);
+  requireCustomerAuth(reason = 'Vui lòng đăng nhập hoặc đăng ký tài khoản để mua hàng.', customRedirect = null) {
+    if (this.isAuthenticatedCustomer()) return true;
+
+    const targetRedirect = customRedirect || `${window.location.pathname}${window.location.search}`;
+    const loginUrl = (typeof window.getApiUrl === 'function')
+      ? window.getApiUrl(`login.php?redirect=${encodeURIComponent(targetRedirect)}`)
+      : ((window.BASE_URL || '').replace(/\/+$/, '') + `/login.php?redirect=${encodeURIComponent(targetRedirect)}`);
+
+    if (typeof this.showToast === 'function') {
+      this.showToast(reason, 'warning');
+    }
+
+    if (!this._authRedirectPending) {
+      this._authRedirectPending = true;
+      setTimeout(() => {
+        this._authRedirectPending = false;
+        window.location.assign(loginUrl);
+      }, 280);
+    }
     return false;
   },
 
+  requireLogin() {
+    return this.requireCustomerAuth();
+  },
+
   // Toggle mobile navigation
-  toggleMobileMenu() {
+  toggleMobileMenu(forceState) {
     const nav = document.querySelector('.nav-menu');
-    if (nav) {
-      nav.classList.toggle('is-mobile-open');
+    const btn = document.getElementById('mobile-menu-btn');
+    if (!nav) return;
+
+    const shouldOpen = typeof forceState === 'boolean'
+      ? forceState
+      : !nav.classList.contains('is-mobile-open');
+
+    nav.classList.toggle('is-mobile-open', shouldOpen);
+    if (btn) {
+      btn.setAttribute('aria-expanded', shouldOpen ? 'true' : 'false');
+      btn.textContent = shouldOpen ? '✕' : '☰';
+    }
+
+    if (!this._mobileMenuListenersBound) {
+      this._mobileMenuListenersBound = true;
+      document.addEventListener('click', (e) => {
+        const curNav = document.querySelector('.nav-menu.is-mobile-open');
+        if (!curNav) return;
+        const header = document.getElementById('site-header');
+        if (header && !header.contains(e.target)) {
+          UIComponents.toggleMobileMenu(false);
+        }
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          const curNav = document.querySelector('.nav-menu.is-mobile-open');
+          if (curNav) UIComponents.toggleMobileMenu(false);
+        }
+      });
+      nav.querySelectorAll('a.nav-link').forEach((link) => {
+        link.addEventListener('click', () => UIComponents.toggleMobileMenu(false));
+      });
     }
   },
 
@@ -423,6 +478,9 @@ const UIComponents = {
 
   // Modal xem nhanh & tùy biến món ăn (Quick View & Toppings)
   async openFoodModal(productId) {
+    if (!this.requireCustomerAuth('Vui lòng đăng nhập hoặc đăng ký tài khoản để mua hàng.')) {
+      return;
+    }
     let overlay = document.getElementById('food-modal-overlay');
     if (!overlay) {
       overlay = document.createElement('div');
@@ -518,7 +576,7 @@ const UIComponents = {
             <div class="modal-footer-toolbar">
               <div class="modal-quantity-control quantity-control">
                 <button class="modal-qty-btn qty-btn" type="button" title="Giảm số lượng" onclick="UIComponents.adjustModalQty(-1, '${product.id}')">−</button>
-                <input type="text" id="modal-qty-input" class="modal-qty-input qty-input" value="1" readonly>
+                <input type="text" id="modal-qty-input" class="modal-qty-input qty-input" value="1" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" oninput="this.value = this.value.replace(/[^0-9]/g, ''); if(window.UIComponents){window.UIComponents.updateModalCalculatedTotal('${product.id}')}" onblur="var _q = parseInt(this.value, 10); if(!_q || _q < 1){_q = 1;} this.value = _q; if(window.UIComponents){window.UIComponents.updateModalCalculatedTotal('${product.id}')}" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}">
                 <button class="modal-qty-btn qty-btn" type="button" title="Tăng số lượng" onclick="UIComponents.adjustModalQty(1, '${product.id}')">+</button>
               </div>
 
@@ -579,6 +637,10 @@ const UIComponents = {
   },
 
   async confirmAddToCart(productId) {
+    if (!this.requireCustomerAuth('Vui lòng đăng nhập hoặc đăng ký tài khoản để mua hàng.')) {
+      this.closeFoodModal();
+      return;
+    }
     const product = this._currentModalProduct;
     if (!product) return;
 
@@ -615,6 +677,11 @@ const UIComponents = {
         })
       });
       const result = await res.json();
+      if (res.status === 401) {
+        this.closeFoodModal();
+        this.requireCustomerAuth(result.message || 'Vui lòng đăng nhập hoặc đăng ký tài khoản để mua hàng.');
+        return;
+      }
       if (result.success) {
         const toppingText = selectedToppings.length ? ` (kèm ${selectedToppings.length} topping)` : '';
         this.showToast(`Đã thêm ${qty} phần "${product.name}"${toppingText} vào giỏ hàng!`, 'success');
@@ -640,8 +707,167 @@ const UIComponents = {
     if (overlay) overlay.classList.remove('active');
   },
 
+  initMobileBottomCartSync() {
+    const navBadge = document.getElementById('nav-cart-badge');
+    const mobBadge = document.getElementById('mobile-bottom-cart-badge');
+    if (!navBadge || !mobBadge || this._mobCartObserved) return;
+    this._mobCartObserved = true;
+    const sync = () => {
+      const txt = (navBadge.textContent || '0').trim();
+      const num = parseInt(txt, 10) || 0;
+      mobBadge.textContent = String(num);
+      mobBadge.style.display = num > 0 ? 'flex' : 'none';
+    };
+    sync();
+    if (typeof MutationObserver !== 'undefined') {
+      new MutationObserver(sync).observe(navBadge, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['style'] });
+    }
+  },
+
+  initDishSearchAutocomplete() {
+    const inputs = Array.from(document.querySelectorAll('#header-search-input, #food-search-input, .mobile-nav-search input[name="search"]'));
+    if (inputs.length === 0) return;
+
+    const apiBase = (typeof window.getApiUrl === 'function')
+      ? window.getApiUrl('api/products.php')
+      : ((window.BASE_URL || '').replace(/\/+$/, '') + '/api/products.php');
+
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    }[ch]));
+
+    const highlightName = (name, q) => {
+      const safeName = esc(name);
+      if (!q) return safeName;
+      const safeQ = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      try {
+        return safeName.replace(new RegExp(`(${safeQ})`, 'ig'), '<mark>$1</mark>');
+      } catch (_) {
+        return safeName;
+      }
+    };
+
+    inputs.forEach((input) => {
+      if (input.dataset.ffSuggestBound) return;
+      input.dataset.ffSuggestBound = '1';
+
+      const form = input.closest('form');
+      const host = input.closest('.ff-search-suggest-host') || form || input.parentElement;
+      if (!host) return;
+      host.classList.add('ff-search-suggest-host');
+
+      const menu = document.createElement('div');
+      menu.className = 'ff-search-suggest-menu';
+      menu.setAttribute('role', 'listbox');
+      host.appendChild(menu);
+
+      let activeIdx = -1;
+      let timer = null;
+      let ctrl = null;
+      let lastQueryKey = null;
+
+      const closeMenu = () => {
+        menu.classList.remove('is-open');
+        activeIdx = -1;
+      };
+
+      const renderMenu = (items, query) => {
+        activeIdx = -1;
+        const headText = query
+          ? `Gợi ý tên món khớp "${esc(query)}"`
+          : 'Món ăn nổi bật trong cửa hàng';
+
+        let bodyHtml = '';
+        if (!items || items.length === 0) {
+          bodyHtml = `<div class="ff-suggest-empty">Không tìm thấy món nào khớp "${esc(query)}"</div>`;
+        } else {
+          bodyHtml = `<div class="ff-suggest-list">` + items.map((it) => `
+            <a href="${esc(it.url)}" class="ff-suggest-item" role="option" data-name="${esc(it.name)}">
+              <img src="${esc(it.image)}" alt="${esc(it.name)}" class="ff-suggest-thumb" loading="lazy" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=120&auto=format&fit=crop&q=70';">
+              <div class="ff-suggest-body">
+                <div class="ff-suggest-name">${highlightName(it.name, query)}</div>
+                <div class="ff-suggest-meta"><span>${esc(it.category_name || 'FASTFOOD')}</span></div>
+              </div>
+              <span class="ff-suggest-price">${esc(it.price_formatted || '')}</span>
+            </a>
+          `).join('') + `</div>`;
+        }
+
+        const footerHtml = (query && form)
+          ? `<button type="button" class="ff-suggest-all-btn">Tìm tất cả món với "${esc(query)}" →</button>`
+          : '';
+
+        menu.innerHTML = `<div class="ff-suggest-head"><span>${headText}</span></div>${bodyHtml}${footerHtml}`;
+
+        menu.querySelector('.ff-suggest-all-btn')?.addEventListener('click', () => {
+          closeMenu();
+          form?.submit();
+        });
+
+        menu.classList.add('is-open');
+      };
+
+      const fetchSuggest = async (rawQ) => {
+        const q = String(rawQ || '').trim();
+        lastQueryKey = q;
+        if (ctrl) ctrl.abort();
+        ctrl = new AbortController();
+        try {
+          const res = await fetch(`${apiBase}?suggest=1&limit=8&search=${encodeURIComponent(q)}`, { signal: ctrl.signal });
+          const json = await res.json();
+          if (lastQueryKey !== q) return;
+          if (json?.success && Array.isArray(json.data?.suggestions)) {
+            renderMenu(json.data.suggestions, q);
+          }
+        } catch (err) {
+          if (err?.name !== 'AbortError') closeMenu();
+        }
+      };
+
+      input.addEventListener('focus', () => {
+        fetchSuggest(input.value);
+      });
+
+      input.addEventListener('input', () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => fetchSuggest(input.value), 140);
+      });
+
+      input.addEventListener('keydown', (e) => {
+        if (!menu.classList.contains('is-open')) return;
+        const rows = Array.from(menu.querySelectorAll('.ff-suggest-item'));
+        if (e.key === 'Escape') {
+          closeMenu();
+          return;
+        }
+        if (rows.length === 0) return;
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          activeIdx = (activeIdx + 1) % rows.length;
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          activeIdx = activeIdx <= 0 ? rows.length - 1 : activeIdx - 1;
+        } else if (e.key === 'Enter' && activeIdx >= 0 && rows[activeIdx]) {
+          e.preventDefault();
+          rows[activeIdx].click();
+          return;
+        } else {
+          return;
+        }
+        rows.forEach((r, idx) => r.classList.toggle('is-active', idx === activeIdx));
+        rows[activeIdx]?.scrollIntoView({ block: 'nearest' });
+      });
+
+      document.addEventListener('click', (e) => {
+        if (!host.contains(e.target)) closeMenu();
+      });
+    });
+  },
+
   // Tự động khởi tạo Trợ lý FASTFOOD AI Chatbot nổi trên toàn hệ thống
   initChatbot() {
+    this.initMobileBottomCartSync();
+    this.initDishSearchAutocomplete();
     if (document.querySelector('script[src*="chatbot.js"]') || window.FASTFOODChatbot) return;
     const script = document.createElement('script');
     script.src = '/js/chatbot.js';

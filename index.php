@@ -296,6 +296,17 @@ require_once ROOT_PATH . '/includes/header.php';
         <p style="grid-column:1/-1;color:#fff;text-align:center;padding:1.5rem;">Chưa có dữ liệu đơn hàng trong 30 ngày gần đây.</p>
       <?php endif; ?>
     </div>
+    <?php if (!empty($bestSellers) && count($bestSellers) > 1): ?>
+      <div class="mob-carousel-nav is-bottom" data-carousel-target="best-sellers-container" aria-label="Điều hướng món bán chạy">
+        <button type="button" class="mob-carousel-btn" data-dir="-1" aria-label="Xem món trước">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+        <div class="mob-carousel-dots" aria-hidden="true"></div>
+        <button type="button" class="mob-carousel-btn" data-dir="1" aria-label="Xem món tiếp theo">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+      </div>
+    <?php endif; ?>
   </section>
 
   <section class="bestseller-orange-board flash-sale-section" id="flash-sale">
@@ -320,11 +331,22 @@ require_once ROOT_PATH . '/includes/header.php';
       </div>
     </div>
     <?php if (!empty($flashSaleProducts)): ?>
-      <div class="grid flash-deals-products">
+      <div class="grid flash-deals-products" id="flash-sale-container">
         <?php foreach ($flashSaleProducts as $p): ?>
           <?= renderProductCard($p) ?>
         <?php endforeach; ?>
       </div>
+      <?php if (count($flashSaleProducts) > 1): ?>
+        <div class="mob-carousel-nav is-bottom" data-carousel-target="flash-sale-container" aria-label="Điều hướng Flash Sale">
+          <button type="button" class="mob-carousel-btn" data-dir="-1" aria-label="Xem món trước">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+          </button>
+          <div class="mob-carousel-dots" aria-hidden="true"></div>
+          <button type="button" class="mob-carousel-btn" data-dir="1" aria-label="Xem món tiếp theo">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          </button>
+        </div>
+      <?php endif; ?>
     <?php else: ?>
       <p style="color:#fff;text-align:center;padding:1.5rem;">Hiện chưa có món ăn giảm giá trong Flash Sale.</p>
     <?php endif; ?>
@@ -488,7 +510,7 @@ require_once ROOT_PATH . '/includes/header.php';
       </div>
     </div>
 
-    <div class="review-grid">
+    <div class="review-grid" id="home-reviews-carousel">
       <?php foreach ($reviews as $rev): 
         $avatar = getAvatarUrl($rev['avatar_url'] ?? '', 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=160&auto=format&fit=crop&q=80');
         $rating = max(1, min(5, (int)($rev['rating'] ?? 5)));
@@ -538,6 +560,17 @@ require_once ROOT_PATH . '/includes/header.php';
         </article>
       <?php endforeach; ?>
     </div>
+    <?php if (count($reviews) > 1): ?>
+      <div class="mob-carousel-nav is-bottom mob-carousel-nav-light" data-carousel-target="home-reviews-carousel" aria-label="Điều hướng đánh giá">
+        <button type="button" class="mob-carousel-btn" data-dir="-1" aria-label="Đánh giá trước">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+        <div class="mob-carousel-dots" aria-hidden="true"></div>
+        <button type="button" class="mob-carousel-btn" data-dir="1" aria-label="Đánh giá tiếp theo">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+      </div>
+    <?php endif; ?>
   </section>
   <?php endif; ?>
 
@@ -546,6 +579,9 @@ require_once ROOT_PATH . '/includes/header.php';
 <script>
 // Thêm món vào giỏ hàng qua AJAX PHP
 async function addToCart(productId) {
+  if (window.UIComponents && !window.UIComponents.requireCustomerAuth('Vui lòng đăng nhập hoặc đăng ký tài khoản để mua hàng.')) {
+    return;
+  }
   try {
     const res = await fetch('<?= getUrl('api/cart.php') ?>', {
       method: 'POST',
@@ -553,6 +589,14 @@ async function addToCart(productId) {
       body: JSON.stringify({ action: 'add', productId, qty: 1 })
     });
     const result = await res.json();
+    if (res.status === 401) {
+      if (window.UIComponents?.requireCustomerAuth) {
+        window.UIComponents.requireCustomerAuth(result.message || 'Vui lòng đăng nhập hoặc đăng ký tài khoản để mua hàng.');
+      } else {
+        window.location.href = '<?= getUrl('login.php?redirect=') ?>' + encodeURIComponent(window.location.pathname + window.location.search);
+      }
+      return;
+    }
     if (result.success) {
       if (window.UIComponents?.showToast) {
         window.UIComponents.showToast('Đã thêm món vào giỏ hàng!', 'success');
@@ -719,6 +763,69 @@ function toggleFavorite(productId, btn) {
 
   // Kích hoạt chạy tự động
   startAutoSlide();
+})();
+
+// Điều hướng nút chuyển trái/phải + chấm chỉ báo giống banner cho các carousel trên mobile
+(function() {
+  document.querySelectorAll('.mob-carousel-nav[data-carousel-target]').forEach((nav) => {
+    const track = document.getElementById(nav.getAttribute('data-carousel-target'));
+    const prevBtn = nav.querySelector('.mob-carousel-btn[data-dir="-1"]');
+    const nextBtn = nav.querySelector('.mob-carousel-btn[data-dir="1"]');
+    const dotsWrap = nav.querySelector('.mob-carousel-dots');
+    if (!track || !prevBtn || !nextBtn) return;
+
+    const getMetrics = () => {
+      const firstCard = track.firstElementChild;
+      const cardStep = firstCard ? (firstCard.getBoundingClientRect().width + 11) : Math.max(180, track.clientWidth * 0.78);
+      const maxScroll = Math.max(0, track.scrollWidth - track.clientWidth);
+      const pages = maxScroll > 4 ? Math.max(2, Math.min(6, Math.ceil(maxScroll / cardStep) + 1)) : 1;
+      return { cardStep, maxScroll, pages };
+    };
+
+    const renderDots = () => {
+      if (!dotsWrap) return;
+      const { pages, maxScroll } = getMetrics();
+      if (dotsWrap.childElementCount !== pages) {
+        dotsWrap.innerHTML = '';
+        for (let i = 0; i < pages; i++) {
+          const dot = document.createElement('button');
+          dot.type = 'button';
+          dot.className = 'mob-dot' + (i === 0 ? ' active' : '');
+          dot.setAttribute('aria-label', 'Trang ' + (i + 1));
+          dot.addEventListener('click', () => {
+            const cur = getMetrics();
+            const targetLeft = cur.pages > 1 ? (cur.maxScroll * i) / (cur.pages - 1) : 0;
+            track.scrollTo({ left: targetLeft, behavior: 'smooth' });
+          });
+          dotsWrap.appendChild(dot);
+        }
+      }
+      const dots = dotsWrap.querySelectorAll('.mob-dot');
+      if (dots.length > 0) {
+        const ratio = maxScroll > 0 ? Math.min(1, Math.max(0, track.scrollLeft / maxScroll)) : 0;
+        const activeIdx = Math.min(dots.length - 1, Math.round(ratio * (dots.length - 1)));
+        dots.forEach((d, idx) => d.classList.toggle('active', idx === activeIdx));
+      }
+    };
+
+    const updateState = () => {
+      const { maxScroll } = getMetrics();
+      prevBtn.disabled = track.scrollLeft <= 4;
+      nextBtn.disabled = track.scrollLeft >= maxScroll - 4;
+      renderDots();
+    };
+
+    const stepScroll = (dir) => {
+      const { cardStep } = getMetrics();
+      track.scrollBy({ left: dir * cardStep, behavior: 'smooth' });
+    };
+
+    prevBtn.addEventListener('click', () => stepScroll(-1));
+    nextBtn.addEventListener('click', () => stepScroll(1));
+    track.addEventListener('scroll', updateState, { passive: true });
+    window.addEventListener('resize', updateState);
+    setTimeout(updateState, 90);
+  });
 })();
 </script>
 

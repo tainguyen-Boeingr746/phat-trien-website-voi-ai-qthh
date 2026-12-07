@@ -76,9 +76,14 @@
       this.cacheElements();
       this.initSession();
       this.bindEvents();
-      this.bindRealtimeBridge();
       this.initialized = true;
 
+      if (!this.isAuthenticated()) {
+        this.renderGuestAuthGate();
+        return;
+      }
+
+      this.bindRealtimeBridge();
       await this.loadHistory();
       this.joinSupportRoom();
     },
@@ -348,6 +353,10 @@
           ? 'Hỏi món ngon, giá cả, voucher, đơn hàng...'
           : 'Nhắn tin trực tiếp cho Admin FASTFOOD...';
       }
+      if (!this.isAuthenticated()) {
+        this.renderGuestAuthGate();
+        return;
+      }
       if (this.elements.quickChipsLabel) {
         const bulbIc = window.ffIcon ? window.ffIcon('bulb', 14) : '';
         this.elements.quickChipsLabel.innerHTML = isAi
@@ -388,16 +397,69 @@
 
     getCurrentUserId() {
       try {
-        if (window.FASTFOOD_USER && window.FASTFOOD_USER.id) {
-          return parseInt(window.FASTFOOD_USER.id, 10);
+        if (typeof window.FASTFOOD_USER !== 'undefined') {
+          return (window.FASTFOOD_USER && window.FASTFOOD_USER.id)
+            ? parseInt(window.FASTFOOD_USER.id, 10)
+            : null;
         }
         const u = window.StorageManager?.getUser?.();
-        if (u?.id) return parseInt(u.id, 10);
+        if (u?.isLoggedIn && u?.id) return parseInt(u.id, 10);
       } catch (_) { }
       return null;
     },
 
+    isAuthenticated() {
+      return Boolean(this.getCurrentUserId());
+    },
+
+    getAuthUrls() {
+      const next = encodeURIComponent(`${window.location.pathname}${window.location.search}`);
+      return {
+        loginUrl: this.resolveFrontendPath(`login.php?redirect=${next}`),
+        registerUrl: this.resolveFrontendPath(`register.php?redirect=${next}`),
+      };
+    },
+
+    renderGuestAuthGate() {
+      const { window: chatWindow, bodyAi, bodyAdmin, disclaimer } = this.elements;
+      if (chatWindow) {
+        chatWindow.classList.add('is-guest-locked');
+      }
+      const { loginUrl, registerUrl } = this.getAuthUrls();
+      const lockIc = window.ffIcon
+        ? window.ffIcon('lock', 24)
+        : '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>';
+
+      const buildCardHtml = (isAdminTab) => `
+        <div class="ff-chat-auth-gate" role="region" aria-label="Yêu cầu đăng nhập để chat">
+          <div class="ff-auth-gate-icon" aria-hidden="true">${lockIc}</div>
+          <h4 class="ff-auth-gate-title">${isAdminTab ? 'Đăng nhập để chat với Admin' : 'Đăng nhập để sử dụng Trợ lý Chat'}</h4>
+          <p class="ff-auth-gate-desc">
+            ${isAdminTab
+              ? 'Vui lòng đăng nhập hoặc đăng ký tài khoản thành viên để nhắn tin trực tiếp với cửa hàng FASTFOOD.'
+              : 'Vui lòng đăng nhập hoặc đăng ký tài khoản để hỏi món ngon, nhận tư vấn voucher và kiểm tra đơn hàng.'}
+          </p>
+          <div class="ff-auth-gate-actions">
+            <a href="${loginUrl}" class="ff-auth-gate-btn ff-auth-gate-btn-primary">Đăng Nhập</a>
+            <a href="${registerUrl}" class="ff-auth-gate-btn ff-auth-gate-btn-secondary">Đăng Ký</a>
+          </div>
+        </div>
+      `;
+
+      if (bodyAi) bodyAi.innerHTML = buildCardHtml(false);
+      if (bodyAdmin) bodyAdmin.innerHTML = buildCardHtml(true);
+
+      if (disclaimer) {
+        const lockSmall = window.ffIcon ? window.ffIcon('lock', 13) : '';
+        disclaimer.innerHTML = `<span>${lockSmall} Vui lòng <strong>Đăng nhập / Đăng ký</strong> để trò chuyện với cửa hàng</span>`;
+      }
+    },
+
     handleImageSelect(file) {
+      if (!this.isAuthenticated()) {
+        this.renderGuestAuthGate();
+        return;
+      }
       if (!file) return;
 
       const allowedExts = ['jpg', 'jpeg', 'png', 'webp'];
@@ -687,6 +749,7 @@
     },
 
     async syncLatestMessages() {
+      if (!this.isAuthenticated()) return;
       try {
         const token = this.getAuthToken();
         const headers = {};
@@ -736,8 +799,16 @@
       if (this.isOpen) {
         chatWindow.removeAttribute('hidden');
         trigger.classList.add('is-active');
-        this.joinSupportRoom();
+        if (window.innerWidth <= 640) {
+          document.body.style.overflow = 'hidden';
+        }
         this.switchChannel(this.currentChannel || 'ai');
+        if (!this.isAuthenticated()) {
+          this.stopPolling();
+          return;
+        }
+        chatWindow.classList.remove('is-guest-locked');
+        this.joinSupportRoom();
         this.syncLatestMessages();
         this.startPolling();
         this.scrollToBottom();
@@ -745,6 +816,7 @@
       } else {
         chatWindow.setAttribute('hidden', '');
         trigger.classList.remove('is-active');
+        document.body.style.overflow = '';
         this.stopPolling();
       }
     },
@@ -770,6 +842,10 @@
     },
 
     async startNewSession() {
+      if (!this.isAuthenticated()) {
+        this.renderGuestAuthGate();
+        return;
+      }
       if (this.isSubmitting) return;
 
       const isAi = (this.currentChannel === 'ai');
@@ -932,6 +1008,11 @@
     },
 
     async sendMessage(text) {
+      if (!this.isAuthenticated()) {
+        this.renderGuestAuthGate();
+        window.UIComponents?.showToast?.('Vui lòng đăng nhập hoặc đăng ký để chat với cửa hàng.', 'warning');
+        return;
+      }
       if ((!text && !this.selectedImageFile) || this.isSubmitting) return;
 
       const userText = (text || '').trim();
@@ -1080,6 +1161,13 @@
         });
 
         const result = await res.json();
+
+        if (res.status === 401) {
+          if (pendingRow) pendingRow.remove();
+          this.renderGuestAuthGate();
+          window.UIComponents?.showToast?.(result?.message || 'Vui lòng đăng nhập hoặc đăng ký để tiếp tục chat.', 'warning');
+          return;
+        }
 
         // 1. Cập nhật ID thật của TIN NHẮN NGƯỜI DÙNG để chống trùng lặp khi sync history
         const userRealId = result.data?.userMessageId || (result.data?.autoReplied === false ? result.data?.messageId : null);
@@ -1477,6 +1565,14 @@
     },
 
     handleQuickAddToCart(item) {
+      if (window.UIComponents && !window.UIComponents.requireCustomerAuth('Vui lòng đăng nhập hoặc đăng ký tài khoản để mua hàng.')) {
+        return;
+      }
+      if (!this.isAuthenticated()) {
+        const { loginUrl } = this.getAuthUrls();
+        window.location.assign(loginUrl);
+        return;
+      }
       try {
         const catalogProduct = window.FASTFOOD_DATA?.products?.find(p => String(p.id) === String(item.id));
         const productToAdd = catalogProduct || {

@@ -4,6 +4,7 @@
  * Hỗ trợ Polling & Đồng bộ Realtime Đơn Hàng và Chat giữa các Tab
  */
 date_default_timezone_set('Asia/Ho_Chi_Minh');
+header('Content-Type: application/json; charset=utf-8');
 header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
 header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With');
@@ -296,14 +297,12 @@ switch ($action) {
             }
             $isRead = 1;
         } else {
+            if (!$currentUser || empty($currentUser['id'])) {
+                jsonError('Vui lòng đăng nhập hoặc đăng ký tài khoản để chat với cửa hàng.', 401);
+            }
             $senderRole = 'customer';
-            $senderId = $currentUser['id'] ?? 0;
-            if ($targetCustomerId <= 0) {
-                $targetCustomerId = $senderId;
-            }
-            if ($targetCustomerId <= 0) {
-                $targetCustomerId = 7; // Khách vãng lai mặc định
-            }
+            $senderId = (int)$currentUser['id'];
+            $targetCustomerId = $senderId;
             $isRead = 0;
         }
 
@@ -345,9 +344,14 @@ switch ($action) {
      * 3. Lấy lịch sử tin nhắn của một khách hàng
      */
     case 'get_chat_history':
-        $targetCustomerId = (int)($body['customerId'] ?? $_GET['customerId'] ?? ($currentUser['id'] ?? 0));
+        if (!$isAdminUser && (!$currentUser || empty($currentUser['id']))) {
+            jsonError('Vui lòng đăng nhập hoặc đăng ký tài khoản để xem lịch sử chat.', 401);
+        }
+        $targetCustomerId = $isAdminUser
+            ? (int)($body['customerId'] ?? $_GET['customerId'] ?? 0)
+            : (int)($currentUser['id'] ?? 0);
         if ($targetCustomerId <= 0) {
-            $targetCustomerId = 7;
+            jsonError('Không xác định được tài khoản trò chuyện.', 400);
         }
 
         $stmt = $db->prepare("SELECT * FROM chat_messages WHERE customer_id = ? ORDER BY id ASC LIMIT 100");
@@ -465,70 +469,76 @@ switch ($action) {
         $comment = mb_substr($comment, 0, 2000);
         $shipperComment = mb_substr($shipperComment, 0, 1000);
 
-        $existStmt = $db->prepare("SELECT id FROM reviews WHERE order_id = ? LIMIT 1");
-        $existStmt->execute([(int)$ord['id']]);
-        $existingId = $existStmt->fetchColumn();
+        try {
+            $existStmt = $db->prepare("SELECT id FROM reviews WHERE order_id = ? LIMIT 1");
+            $existStmt->execute([(int)$ord['id']]);
+            $existingId = $existStmt->fetchColumn();
 
-        if ($existingId) {
-            $upd = $db->prepare(
-                'UPDATE reviews SET user_id = ?, restaurant_id = ?, rating = ?, comment = ?, updated_at = NOW()
-                 WHERE id = ?'
-            );
-            $upd->execute([$userId, $restaurantId, $rating, $comment, (int)$existingId]);
-            $reviewId = (int)$existingId;
-        } else {
-            $ins = $db->prepare("INSERT INTO reviews (order_id, user_id, restaurant_id, rating, comment, created_at, updated_at) VALUES (?, ?, ?, ?, ?, NOW(), NOW())");
-            $ins->execute([(int)$ord['id'], $userId, $restaurantId, $rating, $comment]);
-            $reviewId = (int)$db->lastInsertId();
-        }
+            if ($existingId) {
+                $upd = $db->prepare(
+                    'UPDATE reviews SET user_id = ?, restaurant_id = ?, rating = ?, comment = ?, updated_at = NOW()
+                     WHERE id = ?'
+                );
+                $upd->execute([$userId, $restaurantId, $rating, $comment, (int)$existingId]);
+                $reviewId = (int)$existingId;
+            } else {
+                $ins = $db->prepare("INSERT INTO reviews (order_id, user_id, restaurant_id, rating, comment, created_at, updated_at) VALUES (?, ?, ?, ?, ?, NOW(), NOW())");
+                $ins->execute([(int)$ord['id'], $userId, $restaurantId, $rating, $comment]);
+                $reviewId = (int)$db->lastInsertId();
+            }
 
-        // Đồng bộ đánh giá đơn hàng sang từng món ăn trong đơn (product_reviews)
-        require_once ROOT_PATH . '/helpers/reviews.php';
-        ensureProductReviewsSchema($db);
-        syncOrderReviewToProducts($db, (int)$ord['id'], $userId, $rating, $comment);
+            // Đồng bộ đánh giá đơn hàng sang từng món ăn trong đơn (product_reviews)
+            require_once ROOT_PATH . '/helpers/reviews.php';
+            ensureProductReviewsSchema($db);
+            syncOrderReviewToProducts($db, (int)$ord['id'], $userId, $rating, $comment);
 
-        $shipperReview = null;
-        if ($shipperRating !== null) {
-            $shipperReviewStmt = $db->prepare(
-                'INSERT INTO shipper_reviews (order_id, user_id, shipper_id, rating, comment, created_at, updated_at)
-                 VALUES (?, ?, ?, ?, ?, NOW(), NOW())
-                 ON DUPLICATE KEY UPDATE
-                    user_id = VALUES(user_id), shipper_id = VALUES(shipper_id),
-                    rating = VALUES(rating), comment = VALUES(comment), updated_at = NOW()'
-            );
-            $shipperReviewStmt->execute([
-                (int)$ord['id'],
-                $userId,
-                (int)$ord['shipper_id'],
-                $shipperRating,
-                $shipperComment !== '' ? $shipperComment : null,
+            $shipperReview = null;
+            if ($shipperRating !== null) {
+                ensureShipperReviewsSchema($db);
+                $shipperReviewStmt = $db->prepare(
+                    'INSERT INTO shipper_reviews (order_id, user_id, shipper_id, rating, comment, created_at, updated_at)
+                     VALUES (?, ?, ?, ?, ?, NOW(), NOW())
+                     ON DUPLICATE KEY UPDATE
+                        user_id = VALUES(user_id), shipper_id = VALUES(shipper_id),
+                        rating = VALUES(rating), comment = VALUES(comment), updated_at = NOW()'
+                );
+                $shipperReviewStmt->execute([
+                    (int)$ord['id'],
+                    $userId,
+                    (int)$ord['shipper_id'],
+                    $shipperRating,
+                    $shipperComment !== '' ? $shipperComment : null,
+                ]);
+                $shipperReviewIdStmt = $db->prepare('SELECT id FROM shipper_reviews WHERE order_id = ? LIMIT 1');
+                $shipperReviewIdStmt->execute([(int)$ord['id']]);
+                $shipperReview = [
+                    'id' => (int)$shipperReviewIdStmt->fetchColumn(),
+                    'orderCode' => $ord['order_code'],
+                    'customerName' => $currentUser['full_name'] ?? $ord['recipient_name'] ?? 'Khách hàng',
+                    'target' => 'driver',
+                    'rating' => $shipperRating,
+                    'comment' => $shipperComment,
+                    'submittedAt' => date('c'),
+                ];
+            }
+
+            jsonSuccess('Cảm ơn bạn đã đánh giá đơn hàng!', [
+                'review' => [
+                    'id'           => $reviewId,
+                    'orderCode'    => $ord['order_code'],
+                    'customerName' => $currentUser['full_name'] ?? $ord['recipient_name'] ?? 'Khách hàng',
+                    'target'       => 'restaurant',
+                    'rating'       => $rating,
+                    'comment'      => $comment,
+                    'submittedAt'  => date('c'),
+                    'isNew'        => true
+                ],
+                'shipperReview' => $shipperReview,
             ]);
-            $shipperReviewIdStmt = $db->prepare('SELECT id FROM shipper_reviews WHERE order_id = ? LIMIT 1');
-            $shipperReviewIdStmt->execute([(int)$ord['id']]);
-            $shipperReview = [
-                'id' => (int)$shipperReviewIdStmt->fetchColumn(),
-                'orderCode' => $ord['order_code'],
-                'customerName' => $currentUser['full_name'] ?? $ord['recipient_name'] ?? 'Khách hàng',
-                'target' => 'driver',
-                'rating' => $shipperRating,
-                'comment' => $shipperComment,
-                'submittedAt' => date('c'),
-            ];
+        } catch (Throwable $e) {
+            error_log('[Realtime API submit_review] ' . $e->getMessage());
+            jsonError('Không thể lưu đánh giá lúc này, vui lòng thử lại sau.', 500);
         }
-
-        jsonSuccess('Cảm ơn bạn đã đánh giá đơn hàng!', [
-            'review' => [
-                'id'           => $reviewId,
-                'orderCode'    => $ord['order_code'],
-                'customerName' => $currentUser['full_name'] ?? $ord['recipient_name'] ?? 'Khách hàng',
-                'target'       => 'restaurant',
-                'rating'       => $rating,
-                'comment'      => $comment,
-                'submittedAt'  => date('c'),
-                'isNew'        => true
-            ],
-            'shipperReview' => $shipperReview,
-        ]);
         break;
 
     default:

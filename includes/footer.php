@@ -98,6 +98,42 @@ $fPolicyLinks  = !empty($footerData['policy_links']) && is_array($footerData['po
   </footer>
 
   <!-- Tích hợp Khung Chat Nhân Viên Hỗ Trợ AI -->
+  <?php if (empty($hideHeader)): ?>
+    <?php
+      $curScript = basename($_SERVER['PHP_SELF'] ?? '');
+      $mActive = $activeNav ?? '';
+      $mCartUrl = !empty($currentUser)
+        ? getUrl('cart.php')
+        : getUrl('login.php?redirect=' . urlencode(parse_url(getUrl('cart.php'), PHP_URL_PATH) ?: '/cart.php'));
+      $mCartQty = isset($cartCount) ? (int)$cartCount : 0;
+    ?>
+    <nav class="ff-mobile-bottom-nav" id="ff-mobile-bottom-nav" aria-label="Điều hướng nhanh di động">
+      <a href="<?= getUrl('index.php') ?>" class="ff-mb-item <?= ($mActive === 'home' || $curScript === 'index.php') ? 'active' : '' ?>">
+        <?= ffIcon('home', 20) ?>
+        <span>Trang chủ</span>
+      </a>
+      <a href="<?= getUrl('foods.php') ?>" class="ff-mb-item <?= ($mActive === 'foods' || $curScript === 'foods.php' || $curScript === 'food-detail.php') ? 'active' : '' ?>">
+        <?= ffIcon('utensils', 20) ?>
+        <span>Thực đơn</span>
+      </a>
+      <a href="<?= getUrl('vouchers.php') ?>" class="ff-mb-item <?= ($mActive === 'vouchers' || $curScript === 'vouchers.php' || $curScript === 'rewards.php') ? 'active' : '' ?>">
+        <?= ffIcon('gift', 20) ?>
+        <span>Ưu đãi</span>
+      </a>
+      <a href="<?= $mCartUrl ?>" class="ff-mb-item <?= ($curScript === 'cart.php' || $curScript === 'checkout.php') ? 'active' : '' ?>">
+        <span class="ff-mb-icon-wrap">
+          <?= ffIcon('bag', 20) ?>
+          <span id="mobile-bottom-cart-badge" class="ff-mb-badge" style="<?= $mCartQty > 0 ? 'display:flex;' : 'display:none;' ?>"><?= $mCartQty ?></span>
+        </span>
+        <span>Giỏ hàng</span>
+      </a>
+      <a href="<?= getUrl('order-history.php') ?>" class="ff-mb-item <?= ($mActive === 'orders' || $curScript === 'order-history.php' || $curScript === 'order-tracking.php') ? 'active' : '' ?>">
+        <?= ffIcon('clock', 20) ?>
+        <span>Đơn hàng</span>
+      </a>
+    </nav>
+  <?php endif; ?>
+
   <?php require_once __DIR__ . '/chatbot.php'; ?>
 
   <!-- Tích hợp Modal Chọn Voucher tại Giỏ hàng / Thanh toán -->

@@ -15,6 +15,15 @@ $lat = isset($body['lat']) && $body['lat'] !== '' && $body['lat'] !== null ? (fl
 $lng = isset($body['lng']) && $body['lng'] !== '' && $body['lng'] !== null ? (float)$body['lng'] : null;
 $address = trim((string)($body['address'] ?? $_GET['address'] ?? ''));
 $productId = (int)($body['product_id'] ?? $_GET['product_id'] ?? 0);
+$resolveAddress = !empty($body['resolve_address']);
+
+$resolvedAddress = null;
+if ($resolveAddress && $lat !== null && $lng !== null && abs($lat) > 0.001 && abs($lng) > 0.001) {
+    $resolvedAddress = reverseGeocodeCoordinates($lat, $lng);
+    if ($resolvedAddress !== null && $resolvedAddress !== '') {
+        $address = $resolvedAddress;
+    }
+}
 
 if ($productId > 0) {
     $targetCart = [['productId' => $productId]];
@@ -27,6 +36,9 @@ if ($productId > 0) {
 }
 
 $shipInfo = computeOrderShipping($db, $targetCart, $lat, $lng, $address);
+if ($resolvedAddress !== null && $resolvedAddress !== '') {
+    $shipInfo['resolved_address'] = $resolvedAddress;
+}
 
 if ($shipInfo['customer_lat'] !== null && $shipInfo['customer_lng'] !== null) {
     $savedPrev = $_SESSION['delivery_location'] ?? [];

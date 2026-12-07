@@ -79,7 +79,42 @@ require_once ROOT_PATH . '/includes/header.php';
   </div>
 </div>
 
-<main class="container">
+<main class="container foods-page">
+  <!-- Mobile Quick Category & Sort Chips (GrabFood style) -->
+  <div class="foods-mobile-chips-bar" role="navigation" aria-label="Danh mục món ăn nhanh">
+    <a href="<?= getUrl('foods.php' . ($search ? '?search=' . urlencode($search) : '')) ?>"
+       class="foods-mobile-chip <?= $selectedCat === 'all' ? 'active' : '' ?>">Tất cả</a>
+    <?php foreach ($categories as $cat):
+      $val = $cat['slug'] ?: (string)$cat['id'];
+      $isChecked = ($selectedCat === $val || $selectedCat == $cat['id']);
+      $catHref = getUrl('foods.php?category=' . urlencode($val) . ($search ? '&search=' . urlencode($search) : '') . ($sort !== 'default' ? '&sort=' . urlencode($sort) : ''));
+    ?>
+      <a href="<?= $catHref ?>" class="foods-mobile-chip <?= $isChecked ? 'active' : '' ?>">
+        <?= escapeHtml($cat['name']) ?>
+      </a>
+    <?php endforeach; ?>
+  </div>
+
+  <?php
+    $sortChipList = [
+      'default'    => 'Tất cả',
+      'popular'    => 'Bán chạy',
+      'price-asc'  => 'Giá thấp',
+      'price-desc' => 'Giá cao',
+      'name'       => 'A - Z',
+    ];
+    $baseFoodsQuery = 'foods.php?category=' . urlencode($selectedCat) . ($search ? '&search=' . urlencode($search) : '');
+  ?>
+  <div class="foods-mobile-sort-bar" role="navigation" aria-label="Sắp xếp món ăn">
+    <span class="foods-mobile-sort-label">Sắp xếp:</span>
+    <?php foreach ($sortChipList as $sVal => $sLbl): ?>
+      <a href="<?= getUrl($baseFoodsQuery . '&sort=' . urlencode($sVal)) ?>"
+         class="foods-mobile-sort-chip <?= $sort === $sVal ? 'active' : '' ?>">
+        <?= escapeHtml($sLbl) ?>
+      </a>
+    <?php endforeach; ?>
+  </div>
+
   <div class="layout-with-sidebar">
     
     <!-- Filter Sidebar -->
@@ -110,12 +145,12 @@ require_once ROOT_PATH . '/includes/header.php';
     <!-- Main Content Area -->
     <div>
       <div class="content-top-toolbar">
-        <form action="<?= getUrl('foods.php') ?>" method="GET" style="flex:1; max-width:320px; display:flex; gap:0.5rem;">
+        <form action="<?= getUrl('foods.php') ?>" method="GET" autocomplete="off" class="ff-search-suggest-host" style="flex:1; max-width:340px; display:flex; gap:0.5rem; position:relative;">
           <?php if ($selectedCat && $selectedCat !== 'all'): ?>
             <input type="hidden" name="category" value="<?= escapeHtml($selectedCat) ?>">
           <?php endif; ?>
           <input type="text" name="search" id="food-search-input" class="form-control" 
-                 placeholder="Tìm theo tên món hoặc mô tả..." value="<?= escapeHtml($search) ?>">
+                 placeholder="Tìm theo tên món hoặc mô tả..." value="<?= escapeHtml($search) ?>" autocomplete="off">
           <button type="submit" class="btn btn-primary btn-sm" style="padding:0.4rem 0.8rem;">Tìm</button>
         </form>
 
@@ -165,6 +200,9 @@ function toggleFavorite(productId, btn) {
 }
 
 async function addToCart(productId) {
+  if (window.UIComponents && !window.UIComponents.requireCustomerAuth('Vui lòng đăng nhập hoặc đăng ký tài khoản để mua hàng.')) {
+    return;
+  }
   try {
     const res = await fetch('<?= getUrl('api/cart.php') ?>', {
       method: 'POST',
@@ -172,6 +210,14 @@ async function addToCart(productId) {
       body: JSON.stringify({ action: 'add', productId, qty: 1 })
     });
     const result = await res.json();
+    if (res.status === 401) {
+      if (window.UIComponents?.requireCustomerAuth) {
+        window.UIComponents.requireCustomerAuth(result.message || 'Vui lòng đăng nhập hoặc đăng ký tài khoản để mua hàng.');
+      } else {
+        window.location.href = '<?= getUrl('login.php?redirect=') ?>' + encodeURIComponent(window.location.pathname + window.location.search);
+      }
+      return;
+    }
     if (result.success) {
       if (window.UIComponents?.showToast) {
         window.UIComponents.showToast('Đã thêm món vào giỏ hàng!', 'success');

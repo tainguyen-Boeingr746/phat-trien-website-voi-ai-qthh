@@ -49,9 +49,10 @@ $reorderPrefill = $_SESSION['reorder_prefill'] ?? null;
 if ($reorderPrefill) {
     unset($_SESSION['reorder_prefill']);
 }
+$savedLoc = $_SESSION['delivery_location'] ?? [];
 $defaultName = $reorderPrefill['name'] ?? ($userLoyalty['full_name'] ?? ($currentUser['full_name'] ?? ''));
 $defaultPhone = $reorderPrefill['phone'] ?? ($userLoyalty['phone'] ?? ($currentUser['phone'] ?? ''));
-$defaultAddress = $reorderPrefill['address'] ?? ($userLoyalty['address'] ?? ($currentUser['address'] ?? ''));
+$defaultAddress = $reorderPrefill['address'] ?? (!empty($savedLoc['address']) ? (string)$savedLoc['address'] : ($userLoyalty['address'] ?? ($currentUser['address'] ?? '')));
 $defaultNotes = $reorderPrefill['notes'] ?? '';
 $prefillPay = strtolower((string)($reorderPrefill['payment_method'] ?? 'cod'));
 $selectedPayUi = strtolower((string)($_POST['paymentMethod'] ?? (in_array($prefillPay, ['banking', 'vietqr', 'momo'], true) ? 'vietqr' : 'cod')));
@@ -62,7 +63,6 @@ foreach ($cart as $item) {
     $subtotal += (float)$item['price'] * (int)$item['qty'];
 }
 require_once ROOT_PATH . '/helpers/shipping.php';
-$savedLoc = $_SESSION['delivery_location'] ?? [];
 $reqLat = isset($_POST['delivery_latitude']) && $_POST['delivery_latitude'] !== '' ? (float)$_POST['delivery_latitude'] : ($savedLoc['lat'] ?? null);
 $reqLng = isset($_POST['delivery_longitude']) && $_POST['delivery_longitude'] !== '' ? (float)$_POST['delivery_longitude'] : ($savedLoc['lng'] ?? null);
 $reqAddr = trim((string)($_POST['customer_address'] ?? $defaultAddress ?? ($savedLoc['address'] ?? '')));
@@ -499,14 +499,14 @@ require_once ROOT_PATH . '/includes/header.php';
 
   <form action="<?= getUrl('checkout.php') ?>" method="POST" class="checkout-layout">
     <!-- Left: Delivery Information & Payment Method -->
-    <div>
+    <div class="co-form-col">
       <!-- 1. Thông tin nhận hàng -->
-      <div class="card" style="margin-bottom:2rem; padding:1.5rem; background:#fff; border-radius:12px; box-shadow:0 2px 10px rgba(0,0,0,0.04);">
-        <h3 style="font-size:1.2rem; font-weight:800; color:var(--text-main); margin-bottom:1.25rem; display:flex; align-items:center; gap:8px;">
+      <div class="card co-card">
+        <h3 class="co-card-title">
           <?= ffIcon('pin', 20) ?> <span>1. Thông Tin Nhận Hàng</span>
         </h3>
 
-        <div class="grid grid-cols-2" style="gap:1rem; margin-bottom:1rem;">
+        <div class="grid grid-cols-2 co-grid-2">
           <div class="form-group">
             <label class="form-label" for="customer-name">Họ và Tên người nhận *</label>
             <input type="text" name="customer_name" id="customer-name" class="form-control" 
@@ -519,10 +519,10 @@ require_once ROOT_PATH . '/includes/header.php';
           </div>
         </div>
 
-        <div class="form-group" style="margin-bottom:1rem;">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.4rem; gap:8px; flex-wrap:wrap;">
+        <div class="form-group" style="margin-bottom:0.85rem;">
+          <div class="co-addr-label-row">
             <label class="form-label" for="customer-address" style="margin-bottom:0;">Địa chỉ nhận món chi tiết *</label>
-            <button type="button" id="btn-detect-gps" style="display:inline-flex; align-items:center; gap:6px; padding:5px 12px; border-radius:999px; border:1px solid #00b14f; background:#ecfdf5; color:#047857; font-size:0.8rem; font-weight:700; cursor:pointer; transition:all .16s ease;">
+            <button type="button" id="btn-detect-gps" class="co-gps-btn">
               <?= ffIcon('pin', 14) ?><span>Lấy vị trí hiện tại (GPS)</span>
             </button>
           </div>
@@ -533,23 +533,23 @@ require_once ROOT_PATH . '/includes/header.php';
         </div>
 
         <!-- Thẻ Khoảng cách & Giá ship theo km (đặt ngay dưới ô địa chỉ để định vị trực tiếp) -->
-        <div id="grab-distance-card" style="background:linear-gradient(135deg, #f0fdf4 0%, #ecfdf5 100%); border:1.5px solid #a7f3d0; border-radius:12px; padding:0.9rem 1.05rem; margin-bottom:1rem;">
-          <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px;">
-            <div style="flex:1; min-width:0;">
-              <div style="font-size:0.86rem; font-weight:800; color:#047857; display:flex; align-items:center; gap:6px;">
+        <div id="grab-distance-card" class="co-distance-card">
+          <div class="co-distance-inner">
+            <div class="co-distance-left">
+              <div class="co-distance-head">
                 <?= ffIcon('truck', 16) ?><span>Khoảng cách &amp; Thời gian giao hàng</span>
               </div>
-              <div style="font-size:0.8rem; color:#065f46; margin-top:4px; line-height:1.4;">
+              <div class="co-distance-sub">
                 Từ quán: <strong><?= escapeHtml($shippingInfo['restaurant_name'] ?? 'FASTFOOD') ?></strong><br>
-                <span style="color:#047857; font-size:0.76rem;"><?= escapeHtml($shippingInfo['restaurant_address'] ?? '') ?></span>
+                <span><?= escapeHtml($shippingInfo['restaurant_address'] ?? '') ?></span>
               </div>
             </div>
-            <div style="flex-shrink:0; text-align:right;">
-              <span id="grab-distance-badge" style="display:inline-block; background:#059669; color:#fff; font-size:0.82rem; font-weight:800; padding:3px 10px; border-radius:999px; white-space:nowrap;">
+            <div class="co-distance-right">
+              <span id="grab-distance-badge" class="co-dist-pill">
                 <?= $shippingInfo['distance_km'] !== null ? number_format((float)$shippingInfo['distance_km'], 1) . ' km' : '≤ 2.0 km' ?>
               </span>
-              <div id="grab-eta-badge" style="font-size:0.8rem; color:#065f46; font-weight:700; margin-top:5px; white-space:nowrap;">
-                ~<?= (int)$shippingInfo['eta_minutes'] ?> phút • <span id="grab-fee-inline" style="color:#047857; font-weight:800;"><?= formatVND($shippingFee) ?></span>
+              <div id="grab-eta-badge" class="co-eta-line">
+                ~<?= (int)$shippingInfo['eta_minutes'] ?> phút • <span id="grab-fee-inline"><?= formatVND($shippingFee) ?></span>
               </div>
             </div>
           </div>
@@ -564,26 +564,26 @@ require_once ROOT_PATH . '/includes/header.php';
 
       <!-- 2. Sử Dụng Điểm Thưởng FASTFOOD Rewards -->
       <?php if ($userId > 0): ?>
-        <div class="card" style="margin-bottom:2rem; padding:1.5rem; background:#fff; border-radius:12px; box-shadow:0 2px 10px rgba(0,0,0,0.04); border-left:4px solid #ea580c;">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.25rem;">
-            <h3 style="font-size:1.2rem; font-weight:800; color:var(--text-main); margin:0; display:flex; align-items:center; gap:8px;">
-              <?= ffIcon('gift', 20) ?> <span>2. Điểm Thưởng FASTFOOD Rewards</span>
+        <div class="card co-card co-card-rewards">
+          <div class="co-card-head">
+            <h3 class="co-card-title" style="margin:0;">
+              <?= ffIcon('gift', 20) ?> <span>2. Điểm Thưởng FASTFOOD</span>
             </h3>
-            <span style="display:inline-flex; align-items:center; gap:0.4rem; padding:0.25rem 0.75rem; border-radius:20px; font-size:0.8rem; font-weight:700; background:<?= escapeHtml($currentTierData['badge_color'] ?? '#cd7f32') ?>18; color:<?= escapeHtml($currentTierData['badge_color'] ?? '#cd7f32') ?>; border:1px solid <?= escapeHtml($currentTierData['badge_color'] ?? '#cd7f32') ?>44;">
-              <?= renderTierIconSvg($userTier, 15) ?> Hạng <?= escapeHtml($currentTierData['tier_name'] ?? 'Đồng') ?>
+            <span class="co-tier-pill" style="background:<?= escapeHtml($currentTierData['badge_color'] ?? '#cd7f32') ?>18; color:<?= escapeHtml($currentTierData['badge_color'] ?? '#cd7f32') ?>; border:1px solid <?= escapeHtml($currentTierData['badge_color'] ?? '#cd7f32') ?>44;">
+              <?= renderTierIconSvg($userTier, 14) ?> Hạng <?= escapeHtml($currentTierData['tier_name'] ?? 'Đồng') ?>
             </span>
           </div>
 
-          <div style="display:flex; align-items:center; justify-content:space-between; background:#fff7ed; border:1px solid #fed7aa; border-radius:10px; padding:0.85rem 1rem; margin-bottom:1.25rem;">
+          <div class="co-points-banner">
             <div>
-              <span style="font-size:0.85rem; color:#9a3412;">Số dư điểm khả dụng:</span>
-              <div style="font-size:1.25rem; font-weight:900; color:#ea580c;">
-                <?= number_format($userPoints) ?> <span style="font-size:0.85rem; font-weight:600;">điểm</span>
+              <span class="co-points-lbl">Số dư điểm khả dụng:</span>
+              <div class="co-points-val">
+                <?= number_format($userPoints) ?> <span>điểm</span>
               </div>
             </div>
             <div style="text-align:right;">
-              <span style="font-size:0.8rem; color:#9a3412;">Quy đổi tương đương:</span>
-              <div style="font-size:1.05rem; font-weight:800; color:#c2410c;">
+              <span class="co-points-lbl">Quy đổi tương đương:</span>
+              <div class="co-points-eq">
                 ≈ <?= formatVND($userPoints * $pointRate) ?>
               </div>
             </div>
@@ -591,13 +591,13 @@ require_once ROOT_PATH . '/includes/header.php';
 
           <?php if ($maxUsablePoints >= $minRedeem): ?>
             <div class="form-group" style="margin-bottom:0.75rem;">
-              <label class="form-label" for="points-to-use" style="display:flex; justify-content:space-between; align-items:center; font-weight:700; font-size:0.9rem;">
+              <label class="form-label co-points-input-label" for="points-to-use">
                 <span>Số điểm bạn muốn sử dụng:</span>
-                <span style="font-size:0.8rem; color:var(--text-muted);">
-                  Tối đa: <strong style="color:#ea580c;"><?= number_format($maxUsablePoints) ?></strong> điểm
+                <span class="co-points-max">
+                  Tối đa: <strong><?= number_format($maxUsablePoints) ?></strong> điểm
                 </span>
               </label>
-              <div style="display:flex; gap:0.5rem; align-items:center;">
+              <div class="co-points-input-row">
                 <input type="number" 
                        name="points_to_use" 
                        id="points-to-use" 
@@ -606,44 +606,37 @@ require_once ROOT_PATH . '/includes/header.php';
                        max="<?= $maxUsablePoints ?>" 
                        step="10" 
                        placeholder="Nhập số điểm (VD: 100, 200...)" 
-                       value="<?= escapeHtml($_POST['points_to_use'] ?? '') ?>"
-                       style="font-weight:700; font-size:1.05rem; color:#ea580c;">
-                <button type="button" id="btn-clear-points" class="btn" style="padding:0.6rem 0.9rem; white-space:nowrap; border-radius:8px; border:1px solid #cbd5e1; background:#f8fafc; font-weight:600; font-size:0.85rem; color:#64748b; cursor:pointer;">
+                       value="<?= escapeHtml($_POST['points_to_use'] ?? '') ?>">
+                <button type="button" id="btn-clear-points" class="btn co-btn-clear-pts">
                   ✕ Bỏ chọn
                 </button>
               </div>
             </div>
 
             <!-- Quick selection chips -->
-            <div style="display:flex; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.85rem;">
+            <div class="co-points-chips">
               <?php if ($maxUsablePoints >= 100): ?>
-                <button type="button" class="btn-quick-points" data-points="100" style="padding:0.35rem 0.75rem; border-radius:6px; border:1px solid #fdba74; background:#fffaf0; font-size:0.82rem; font-weight:700; color:#c2410c; cursor:pointer;">
-                  +100 điểm (-10K)
-                </button>
+                <button type="button" class="btn-quick-points co-pt-chip" data-points="100">+100 điểm (-10K)</button>
               <?php endif; ?>
               <?php if ($maxUsablePoints >= 200): ?>
-                <button type="button" class="btn-quick-points" data-points="200" style="padding:0.35rem 0.75rem; border-radius:6px; border:1px solid #fdba74; background:#fffaf0; font-size:0.82rem; font-weight:700; color:#c2410c; cursor:pointer;">
-                  +200 điểm (-20K)
-                </button>
+                <button type="button" class="btn-quick-points co-pt-chip" data-points="200">+200 điểm (-20K)</button>
               <?php endif; ?>
               <?php if ($maxUsablePoints >= 500): ?>
-                <button type="button" class="btn-quick-points" data-points="500" style="padding:0.35rem 0.75rem; border-radius:6px; border:1px solid #fdba74; background:#fffaf0; font-size:0.82rem; font-weight:700; color:#c2410c; cursor:pointer;">
-                  +500 điểm (-50K)
-                </button>
+                <button type="button" class="btn-quick-points co-pt-chip" data-points="500">+500 điểm (-50K)</button>
               <?php endif; ?>
-              <button type="button" class="btn-quick-points" data-points="<?= $maxUsablePoints ?>" style="padding:0.35rem 0.75rem; border-radius:6px; border:1px solid #ea580c; background:#ea580c; font-size:0.82rem; font-weight:700; color:#fff; cursor:pointer; display:inline-flex; align-items:center; gap:5px;">
+              <button type="button" class="btn-quick-points co-pt-chip is-max" data-points="<?= $maxUsablePoints ?>">
                 <?= ffIcon('star', 13) ?><span>Dùng tối đa (<?= number_format($maxUsablePoints) ?> điểm)</span>
               </button>
             </div>
 
-            <div id="points-feedback-msg" style="font-size:0.85rem; font-weight:600; min-height:1.25rem; margin-bottom:0.5rem;"></div>
+            <div id="points-feedback-msg" style="font-size:0.84rem; font-weight:600; min-height:1.15rem; margin-bottom:0.4rem;"></div>
 
-            <p style="font-size:0.78rem; color:var(--text-muted); margin:0; line-height:1.4; display:flex; align-items:center; gap:6px;">
-              <?= ffIcon('bulb', 14) ?> <span><strong>Tỷ lệ quy đổi:</strong> 100 điểm = 10.000 VNĐ. Điểm sẽ được trừ trực tiếp vào giá trị thanh toán của đơn hàng.</span>
+            <p class="co-points-tip">
+              <?= ffIcon('bulb', 14) ?> <span><strong>Quy đổi:</strong> 100 điểm = 10.000đ, trừ trực tiếp vào giá trị đơn hàng.</span>
             </p>
           <?php else: ?>
-            <p style="font-size:0.85rem; color:#64748b; margin:0; line-height:1.5;">
-              ℹ️ Bạn cần tối thiểu <strong><?= $minRedeem ?> điểm</strong> (tương đương <?= formatVND($minRedeem * $pointRate) ?>) để áp dụng giảm giá. Hãy tích lũy thêm điểm từ các đơn hàng tiếp theo nhé!
+            <p style="font-size:0.84rem; color:#64748b; margin:0; line-height:1.5;">
+              Bạn cần tối thiểu <strong><?= $minRedeem ?> điểm</strong> (tương đương <?= formatVND($minRedeem * $pointRate) ?>) để áp dụng giảm giá. Hãy tích lũy thêm điểm từ các đơn hàng tiếp theo nhé!
             </p>
             <input type="hidden" name="points_to_use" value="0">
           <?php endif; ?>
@@ -651,44 +644,44 @@ require_once ROOT_PATH . '/includes/header.php';
       <?php endif; ?>
 
       <!-- 3. Phương thức thanh toán -->
-      <div class="card" style="padding:1.5rem; background:#fff; border-radius:12px; box-shadow:0 2px 10px rgba(0,0,0,0.04);">
-        <h3 style="font-size:1.2rem; font-weight:800; color:var(--text-main); margin-bottom:1.25rem; display:flex; align-items:center; gap:8px;">
+      <div class="card co-card co-card-last">
+        <h3 class="co-card-title">
           <?= ffIcon('card', 20) ?> <span>3. Phương Thức Thanh Toán</span>
         </h3>
 
-        <label class="payment-method-card" style="display:flex; align-items:center; gap:1rem; padding:1rem; border:2px solid <?= $selectedPayUi === 'cod' ? '#00b14f' : 'var(--border-color)' ?>; background:<?= $selectedPayUi === 'cod' ? '#f6fef9' : '#fff' ?>; border-radius:10px; margin-bottom:1rem; cursor:pointer;">
-          <input type="radio" name="paymentMethod" value="cod" <?= $selectedPayUi === 'cod' ? 'checked' : '' ?> style="accent-color:var(--primary-color);">
-          <div style="width:44px; height:44px; border-radius:8px; background:#e8f8ee; color:#00b14f; display:flex; align-items:center; justify-content:center; font-weight:800;">
-            COD
-          </div>
-          <div>
-            <strong style="display:block; font-size:0.95rem;">Thanh toán tiền mặt khi nhận hàng (COD)</strong>
-            <small style="color:var(--text-secondary);">Thanh toán trực tiếp cho shipper khi giao đồ ăn</small>
+        <label class="payment-method-card co-pay-card <?= $selectedPayUi === 'cod' ? 'is-cod-active' : '' ?>" id="co-pay-cod">
+          <input type="radio" name="paymentMethod" value="cod" <?= $selectedPayUi === 'cod' ? 'checked' : '' ?> style="accent-color:var(--primary-color); flex-shrink:0;">
+          <div class="co-pay-badge is-cod">COD</div>
+          <div class="co-pay-text">
+            <strong>Thanh toán tiền mặt khi nhận hàng (COD)</strong>
+            <small>Thanh toán trực tiếp cho shipper khi giao đồ ăn</small>
           </div>
         </label>
 
-        <label class="payment-method-card" style="display:flex; align-items:center; gap:1rem; padding:1rem; border:2px solid <?= $selectedPayUi === 'vietqr' ? '#ea580c' : '#fed7aa' ?>; background:<?= $selectedPayUi === 'vietqr' ? '#fff7ed' : '#fffaf6' ?>; border-radius:10px; margin-bottom:1rem; cursor:pointer;">
-          <input type="radio" name="paymentMethod" value="vietqr" <?= $selectedPayUi === 'vietqr' ? 'checked' : '' ?> style="accent-color:var(--primary-color);">
-          <div style="width:44px; height:44px; border-radius:8px; background:#ffedd5; color:#ea580c; display:flex; align-items:center; justify-content:center; font-weight:900;">
-            QR
-          </div>
-          <div>
-            <strong style="display:block; font-size:0.95rem; color:#ea580c;">Chuyển khoản VietQR tự động (Khuyên dùng)</strong>
-            <small style="color:var(--text-secondary);">Quét mã QR chuẩn VietQR / Napas 247, hệ thống tự động duyệt đơn</small>
+        <label class="payment-method-card co-pay-card <?= $selectedPayUi === 'vietqr' ? 'is-qr-active' : '' ?>" id="co-pay-vietqr" style="margin-bottom:0;">
+          <input type="radio" name="paymentMethod" value="vietqr" <?= $selectedPayUi === 'vietqr' ? 'checked' : '' ?> style="accent-color:var(--primary-color); flex-shrink:0;">
+          <div class="co-pay-badge is-qr">QR</div>
+          <div class="co-pay-text">
+            <strong style="color:#ea580c;">Chuyển khoản VietQR tự động (Khuyên dùng)</strong>
+            <small>Quét mã QR chuẩn VietQR / Napas 247, tự động duyệt đơn</small>
           </div>
         </label>
       </div>
+
+      <p class="co-mobile-terms-note">
+        Bằng việc nhấn đặt hàng, bạn đồng ý với Điều khoản dịch vụ và Chính sách giao nhận của FASTFOOD.
+      </p>
     </div>
 
     <!-- Right: Order Summary Bill -->
-    <div>
-      <div class="cart-summary-card" style="padding:1.5rem; background:#fff; border-radius:12px; box-shadow:0 2px 10px rgba(0,0,0,0.04); position:sticky; top:90px;">
-        <h3 style="font-size:1.15rem; font-weight:800; color:var(--text-main); margin-bottom:1.25rem;">
+    <div class="co-summary-col">
+      <div class="cart-summary-card co-summary-card" id="checkout-summary-card">
+        <h3 class="co-summary-heading">
           Đơn Hàng Của Bạn (<?= count($cart) ?> món)
         </h3>
 
         <!-- Danh sách tóm tắt món -->
-        <div style="max-height:240px; overflow-y:auto; margin-bottom:1rem; border-bottom:1px solid var(--border-color); padding-bottom:0.75rem;">
+        <div class="co-items-list">
           <?php foreach ($cart as $cKey => $item): 
             $cImg = !empty($item['image']) ? $item['image'] : '';
             if (!$cImg) {
@@ -701,35 +694,35 @@ require_once ROOT_PATH . '/includes/header.php';
             }
             $cImg = getFoodImageUrl($cImg);
           ?>
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem; font-size:0.9rem; gap:0.75rem;">
-              <div style="display:flex; align-items:center; gap:0.75rem;">
-                <img src="<?= escapeHtml($cImg) ?>" alt="<?= escapeHtml($item['name']) ?>" style="width:44px; height:44px; border-radius:8px; object-fit:cover; border:1px solid #f1f5f9; box-shadow:0 1px 3px rgba(0,0,0,0.06);" onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=160&auto=format&fit=crop&q=80';">
-                <div>
+            <div class="co-item-row">
+              <div class="co-item-left">
+                <img src="<?= escapeHtml($cImg) ?>" alt="<?= escapeHtml($item['name']) ?>" class="co-item-img" onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=160&auto=format&fit=crop&q=80';">
+                <div class="co-item-info">
                   <strong><?= escapeHtml($item['name']) ?></strong>
-                  <span style="color:var(--text-muted);"> × <?= $item['qty'] ?></span>
+                  <span class="co-item-qty"> × <?= $item['qty'] ?></span>
                   <?php if (!empty($item['size']['name'])): ?>
-                    <div style="font-size:0.75rem; color:#2563eb; font-weight:700; margin-top:2px; display:flex; align-items:center; gap:4px;">
+                    <div class="co-item-meta is-size">
                       <?= ffIcon('ruler', 12) ?> <span>Cỡ: <?= escapeHtml($item['size']['name']) ?><?= !empty($item['size']['price']) ? ' (+' . formatVND($item['size']['price']) . ')' : '' ?></span>
                     </div>
                   <?php endif; ?>
                   <?php if (!empty($item['toppings']) && is_array($item['toppings'])): ?>
-                    <div style="font-size:0.75rem; color:#ea580c; font-weight:600; margin-top:2px; display:flex; align-items:center; gap:4px;">
+                    <div class="co-item-meta is-topping">
                       <?= ffIcon('sparkles', 12) ?> <span>Topping: <?= implode(', ', array_map(function($t) { return escapeHtml($t['name']); }, $item['toppings'])) ?></span>
                     </div>
                   <?php endif; ?>
                   <?php if (!empty($item['attributes']) && is_array($item['attributes'])): ?>
-                    <div style="font-size:0.72rem; color:#64748b; font-weight:500; margin-top:1px; display:flex; align-items:center; gap:4px;">
+                    <div class="co-item-meta is-attr">
                       <?= ffIcon('tag', 12) ?> <span><?= implode(' • ', array_map(function($a) { return escapeHtml($a['name'] . ': ' . $a['value']); }, $item['attributes'])) ?></span>
                     </div>
                   <?php endif; ?>
                   <?php if (!empty($item['note'])): ?>
-                    <div style="font-size:0.72rem; color:#64748b; font-style:italic; margin-top:1px; display:flex; align-items:center; gap:4px;">
+                    <div class="co-item-meta is-note">
                       <?= ffIcon('note', 12) ?> <span><?= escapeHtml($item['note']) ?></span>
                     </div>
                   <?php endif; ?>
                 </div>
               </div>
-              <span style="font-weight:700; white-space:nowrap;"><?= formatVND((float)$item['price'] * (int)$item['qty']) ?></span>
+              <span class="co-item-price"><?= formatVND((float)$item['price'] * (int)$item['qty']) ?></span>
             </div>
           <?php endforeach; ?>
         </div>
@@ -767,7 +760,7 @@ require_once ROOT_PATH . '/includes/header.php';
         <!-- Khung gộp Freeship & Voucher giảm giá (Freeship trên + Voucher dưới) -->
         <div id="checkout-voucher-box" class="summary-voucher-box <?= ($appliedFreeship || $appliedCoupon) ? 'is-applied' : '' ?>">
           <div class="svb-input-row">
-            <input type="text" id="checkout-coupon-input" placeholder="Nhập mã Freeship hoặc giảm giá..." onkeydown="if(event.key==='Enter'){event.preventDefault();applyCheckoutManualVoucher();}">
+            <input type="text" id="checkout-coupon-input" placeholder="Nhập mã ưu đãi..." onkeydown="if(event.key==='Enter'){event.preventDefault();applyCheckoutManualVoucher();}">
             <button type="button" class="svb-apply-btn" onclick="applyCheckoutManualVoucher()">Áp dụng</button>
           </div>
 
@@ -822,14 +815,25 @@ require_once ROOT_PATH . '/includes/header.php';
           <span id="order-total-display" style="color:var(--primary-color); font-size:1.4rem; font-weight:800;"><?= formatVND($total) ?></span>
         </div>
 
-        <button type="submit" class="btn btn-primary btn-lg" style="width:100%; margin-top:1.5rem; font-size:1.05rem; display:inline-flex; align-items:center; justify-content:center; gap:8px;">
+        <button type="submit" id="checkout-submit-btn" class="btn btn-primary btn-lg co-submit-btn">
           <?= ffIcon('check', 18) ?> <span>Xác Nhận Đặt Hàng</span>
         </button>
 
-        <p style="font-size:0.8rem; color:var(--text-muted); text-align:center; margin-top:0.75rem; line-height:1.4;">
+        <p class="co-terms-note">
           Bằng việc nhấn đặt hàng, bạn đồng ý với Điều khoản dịch vụ và Chính sách giao nhận của FASTFOOD.
         </p>
       </div>
+    </div>
+
+    <!-- Thanh đặt hàng nhanh cố định trên Mobile -->
+    <div class="checkout-mobile-sticky-bar" id="checkout-mobile-sticky-bar">
+      <div class="cmsb-total-col">
+        <span class="cmsb-total-label">Tổng thanh toán</span>
+        <strong id="mobile-order-total-display" class="cmsb-total-value"><?= formatVND($total) ?></strong>
+      </div>
+      <button type="submit" id="mobile-checkout-submit-btn" class="btn btn-primary cmsb-cta-btn">
+        <?= ffIcon('check', 16) ?> <span>Đặt Hàng Ngay</span>
+      </button>
     </div>
   </form>
 </main>
@@ -885,12 +889,12 @@ document.addEventListener('DOMContentLoaded', function() {
     }
     if (typeof updatePreview === 'function' && pointsInput && pointsInput.value.trim() !== '') {
       updatePreview();
-    } else if (totalDisplay) {
-      totalDisplay.textContent = formatVND(cfg.payableBeforePoints);
+    } else {
+      setOrderTotalDisplay(cfg.payableBeforePoints);
     }
   }
 
-  async function recalcGrabShipping(lat = null, lng = null) {
+  async function recalcGrabShipping(lat = null, lng = null, resolveAddress = false) {
     try {
       const apiUrl = window.getApiUrl ? window.getApiUrl('api/shipping.php') : 'api/shipping.php';
       const res = await fetch(apiUrl, {
@@ -899,7 +903,8 @@ document.addEventListener('DOMContentLoaded', function() {
         body: JSON.stringify({
           lat: lat,
           lng: lng,
-          address: addrInput ? addrInput.value.trim() : ''
+          address: addrInput ? addrInput.value.trim() : '',
+          resolve_address: Boolean(resolveAddress)
         })
       });
       const json = await res.json();
@@ -907,10 +912,28 @@ document.addEventListener('DOMContentLoaded', function() {
         if (latInput && json.data.customer_lat !== null) latInput.value = json.data.customer_lat;
         if (lngInput && json.data.customer_lng !== null) lngInput.value = json.data.customer_lng;
         applyShippingUpdate(json.data);
+        return json.data;
       }
     } catch (err) {
       console.warn('[Shipping Calc]', err);
     }
+    return null;
+  }
+
+  function formatReverseGeocodeAddress(nomJson) {
+    if (!nomJson || typeof nomJson !== 'object') return '';
+    const addr = nomJson.address || {};
+    const street = [addr.house_number, addr.road || addr.pedestrian].filter(Boolean).join(' ').trim();
+    const ward = addr.suburb || addr.quarter || addr.neighbourhood || addr.village || '';
+    const district = addr.city_district || addr.district || addr.town || addr.city || addr.county || '';
+    const province = addr.state || '';
+    const parts = [];
+    [street, ward, district, province].forEach((p) => {
+      const clean = String(p || '').trim();
+      if (clean && !parts.includes(clean)) parts.push(clean);
+    });
+    if (parts.length > 0) return parts.join(', ').slice(0, 240);
+    return String(nomJson.display_name || '').trim().slice(0, 240);
   }
 
   let addrDebounce = null;
@@ -938,20 +961,62 @@ document.addEventListener('DOMContentLoaded', function() {
         const lng = Number(pos.coords.longitude.toFixed(6));
         if (latInput) latInput.value = String(lat);
         if (lngInput) lngInput.value = String(lng);
+
+        // Luôn cập nhật ô địa chỉ theo vị trí GPS vừa xác nhận (client Nominatim -> fallback server Nominatim -> tọa độ)
+        let resolvedAddress = '';
         try {
-          localStorage.setItem('ff_delivery_loc', JSON.stringify({ lat, lng, ts: Date.now() }));
+          const ctrl = new AbortController();
+          const tid = setTimeout(() => ctrl.abort(), 4500);
+          const nomRes = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&accept-language=vi`,
+            { signal: ctrl.signal }
+          );
+          clearTimeout(tid);
+          const nomJson = await nomRes.json();
+          resolvedAddress = formatReverseGeocodeAddress(nomJson);
         } catch (e) {}
-        // Reverse geocode nhẹ qua OpenStreetMap nếu ô địa chỉ đang trống
-        if (addrInput && !addrInput.value.trim()) {
-          try {
-            const nomRes = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&accept-language=vi`);
-            const nomJson = await nomRes.json();
-            if (nomJson && nomJson.display_name) {
-              addrInput.value = nomJson.display_name;
-            }
-          } catch (e) {}
+
+        let shipRes = null;
+        if (resolvedAddress && addrInput) {
+          addrInput.value = resolvedAddress;
+          shipRes = await recalcGrabShipping(lat, lng, false);
+        } else {
+          shipRes = await recalcGrabShipping(lat, lng, true);
+          if (shipRes && shipRes.resolved_address) {
+            resolvedAddress = String(shipRes.resolved_address).trim();
+          }
+          if (!resolvedAddress) {
+            resolvedAddress = `Vị trí GPS ${lat}, ${lng}`;
+          }
+          if (addrInput) {
+            addrInput.value = resolvedAddress;
+          }
+          if (!shipRes || !shipRes.resolved_address) {
+            await recalcGrabShipping(lat, lng, false);
+          }
         }
-        await recalcGrabShipping(lat, lng);
+
+        if (addrInput) {
+          addrInput.style.borderColor = '#10b981';
+          addrInput.style.boxShadow = '0 0 0 3px rgba(16, 185, 129, 0.16)';
+          setTimeout(() => {
+            addrInput.style.borderColor = '';
+            addrInput.style.boxShadow = '';
+          }, 2200);
+        }
+
+        try {
+          localStorage.setItem('ff_delivery_loc', JSON.stringify({
+            lat,
+            lng,
+            address: resolvedAddress || (addrInput ? addrInput.value.trim() : ''),
+            ts: Date.now()
+          }));
+        } catch (e) {}
+
+        if (typeof UIComponents !== 'undefined' && typeof UIComponents.showToast === 'function') {
+          UIComponents.showToast('Đã cập nhật địa chỉ nhận món theo vị trí GPS!', 'success');
+        }
         gpsBtn.disabled = false;
         gpsBtn.innerHTML = GPS_DONE_HTML;
         setTimeout(() => { gpsBtn.innerHTML = GPS_PIN_HTML; }, 2500);
@@ -972,11 +1037,28 @@ document.addEventListener('DOMContentLoaded', function() {
   const pointsUsedText = document.getElementById('points-used-text');
   const discountDisplay = document.getElementById('points-discount-display');
   const totalDisplay = document.getElementById('order-total-display');
+  const mobTotalDisplay = document.getElementById('mobile-order-total-display');
   const feedbackMsg = document.getElementById('points-feedback-msg');
 
   function formatVND(val) {
     return new Intl.NumberFormat('vi-VN').format(Math.round(val)) + 'đ';
   }
+
+  function setOrderTotalDisplay(val) {
+    const formatted = formatVND(val);
+    if (totalDisplay) totalDisplay.textContent = formatted;
+    if (mobTotalDisplay) mobTotalDisplay.textContent = formatted;
+  }
+
+  document.querySelectorAll('input[name="paymentMethod"]').forEach((radio) => {
+    radio.addEventListener('change', () => {
+      const codCard = document.getElementById('co-pay-cod');
+      const qrCard = document.getElementById('co-pay-vietqr');
+      const val = document.querySelector('input[name="paymentMethod"]:checked')?.value;
+      if (codCard) codCard.classList.toggle('is-cod-active', val === 'cod');
+      if (qrCard) qrCard.classList.toggle('is-qr-active', val === 'vietqr');
+    });
+  });
 
   function updatePreview() {
     if (!pointsInput) return;
@@ -993,7 +1075,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     if (pts < cfg.minRedeem) {
       if (discountRow) discountRow.style.display = 'none';
-      if (totalDisplay) totalDisplay.textContent = formatVND(cfg.payableBeforePoints);
+      setOrderTotalDisplay(cfg.payableBeforePoints);
       if (feedbackMsg) {
         feedbackMsg.style.color = '#dc2626';
         feedbackMsg.innerHTML = `<span style="display:inline-flex;align-items:center;gap:5px;">${window.ffIcon ? window.ffIcon('alert', 14) : ''}<span>Tối thiểu cần ${cfg.minRedeem} điểm để đổi giảm giá.</span></span>`;
@@ -1003,7 +1085,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     if (pts > cfg.maxUsablePoints) {
       if (discountRow) discountRow.style.display = 'none';
-      if (totalDisplay) totalDisplay.textContent = formatVND(cfg.payableBeforePoints);
+      setOrderTotalDisplay(cfg.payableBeforePoints);
       if (feedbackMsg) {
         feedbackMsg.style.color = '#dc2626';
         feedbackMsg.innerHTML = `<span style="display:inline-flex;align-items:center;gap:5px;">${window.ffIcon ? window.ffIcon('alert', 14) : ''}<span>Số điểm không được vượt quá ${cfg.maxUsablePoints.toLocaleString('vi-VN')} điểm.</span></span>`;
@@ -1018,7 +1100,7 @@ document.addEventListener('DOMContentLoaded', function() {
     if (discountRow) discountRow.style.display = 'flex';
     if (pointsUsedText) pointsUsedText.textContent = pts.toLocaleString('vi-VN');
     if (discountDisplay) discountDisplay.textContent = '-' + formatVND(discountVnd);
-    if (totalDisplay) totalDisplay.textContent = formatVND(netTotal);
+    setOrderTotalDisplay(netTotal);
     if (feedbackMsg) {
       feedbackMsg.style.color = '#16a34a';
       feedbackMsg.innerHTML = `<span style="display:inline-flex;align-items:center;gap:5px;">${window.ffIcon ? window.ffIcon('check', 14) : ''}<span>Áp dụng giảm ${formatVND(discountVnd)} thành công!</span></span>`;
@@ -1027,7 +1109,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
   function resetPreview() {
     if (discountRow) discountRow.style.display = 'none';
-    if (totalDisplay) totalDisplay.textContent = formatVND(cfg.payableBeforePoints);
+    setOrderTotalDisplay(cfg.payableBeforePoints);
     if (feedbackMsg) {
       feedbackMsg.textContent = '';
     }

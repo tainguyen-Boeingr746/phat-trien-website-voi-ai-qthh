@@ -614,7 +614,8 @@ document.addEventListener('DOMContentLoaded', function() {
   const tabs = document.querySelectorAll('.voucher-tab-btn');
   const panes = document.querySelectorAll('.voucher-tab-pane');
 
-  function activateTab(targetId) {
+  function activateTab(targetId, scrollToBar = false) {
+    if (!targetId || !document.getElementById(targetId)) return;
     tabs.forEach(btn => {
       const active = (btn.dataset.target === targetId);
       btn.classList.toggle('active', active);
@@ -631,8 +632,19 @@ document.addEventListener('DOMContentLoaded', function() {
       }
     });
 
-    if (history.replaceState) {
+    if (history.replaceState && window.location.hash !== '#' + targetId) {
       history.replaceState(null, '', '#' + targetId);
+    }
+    if (scrollToBar) {
+      const bar = document.querySelector('.voucher-tabs-bar');
+      bar?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
+  function syncTabFromHash(scrollToBar = false) {
+    const hash = window.location.hash ? window.location.hash.substring(1) : '';
+    if (hash && document.getElementById(hash)) {
+      activateTab(hash, scrollToBar);
     }
   }
 
@@ -640,11 +652,116 @@ document.addEventListener('DOMContentLoaded', function() {
     btn.addEventListener('click', () => activateTab(btn.dataset.target));
   });
 
-  // Tự động mở tab từ URL Hash
-  const hash = window.location.hash ? window.location.hash.substring(1) : '';
-  if (hash && document.getElementById(hash)) {
-    activateTab(hash);
+  // Tự động mở tab từ URL Hash khi tải trang và khi đổi hash trên cùng trang
+  syncTabFromHash(false);
+  window.addEventListener('hashchange', () => syncTabFromHash(true));
+  window.activateVoucherTab = (targetId) => activateTab(targetId, true);
+
+  function findVoucherCardInPane(pane, code, keywordText) {
+    if (!pane) return null;
+    const cards = [...pane.querySelectorAll('.voucher-ticket-card')];
+    if (!cards.length) return null;
+    const cleanCode = String(code || '').trim().toLowerCase();
+    if (cleanCode) {
+      const exact = cards.find((c) => (c.dataset.code || '').trim().toLowerCase() === cleanCode);
+      if (exact) return exact;
+      const prefix = cleanCode.split('-')[0];
+      const partial = cards.find((c) => {
+        const dc = (c.dataset.code || '').trim().toLowerCase();
+        return (dc && (dc.includes(cleanCode) || cleanCode.includes(dc)))
+          || (prefix.length >= 4 && dc.startsWith(prefix));
+      });
+      if (partial) return partial;
+    }
+    const kwLower = String(keywordText || '').toLowerCase();
+    const hints = [];
+    if (kwLower.includes('sinh nhật')) hints.push('sinh nhật');
+    if (kwLower.includes('chào mừng')) hints.push('chào mừng');
+    if (kwLower.includes('thăng hạng')) hints.push('thăng hạng');
+    if (kwLower.includes('50%')) hints.push('50%');
+    if (kwLower.includes('50.000')) hints.push('50.000');
+    if (hints.length) {
+      const matched = cards.find((c) => {
+        const hay = `${c.dataset.title || ''} ${c.textContent || ''}`.toLowerCase();
+        return hints.some((h) => hay.includes(h));
+      });
+      if (matched) return matched;
+    }
+    return cards.find((c) => !c.classList.contains('is-used') && !c.classList.contains('is-expired')) || cards[0];
   }
+
+  let notifBlinkTimer = null;
+  let activeNotifHighlight = null;
+
+  function applyNotifHighlightToDom() {
+    if (!activeNotifHighlight || Date.now() > activeNotifHighlight.expiresAt) {
+      activeNotifHighlight = null;
+      return false;
+    }
+    const { code, title, targetTab } = activeNotifHighlight;
+    const searchOrder = targetTab === 'tab-hunt' ? ['tab-hunt', 'tab-wallet'] : ['tab-wallet', 'tab-hunt'];
+
+    let chosenTab = targetTab;
+    let targetCard = null;
+    for (const tabId of searchOrder) {
+      const pane = document.getElementById(tabId);
+      const found = findVoucherCardInPane(pane, code, title);
+      if (found) {
+        chosenTab = tabId;
+        targetCard = found;
+        break;
+      }
+    }
+
+    if (document.getElementById(chosenTab)) {
+      activateTab(chosenTab, false);
+    }
+    if (!targetCard) return false;
+
+    document.querySelectorAll('.voucher-ticket-card.is-notif-highlight').forEach((el) => {
+      el.classList.remove('is-notif-highlight');
+    });
+    void targetCard.offsetWidth;
+    targetCard.classList.add('is-notif-highlight');
+    return targetCard;
+  }
+
+  window.focusAndBlinkVoucherCard = function(opts = {}) {
+    const code = String(opts.code || '').trim();
+    const title = String(opts.title || '').trim();
+    const preferredTab = String(opts.targetTab || '').trim();
+    const hashId = preferredTab || (window.location.hash ? window.location.hash.substring(1) : 'tab-wallet');
+
+    activeNotifHighlight = {
+      code,
+      title,
+      targetTab: hashId,
+      expiresAt: Date.now() + 4500,
+    };
+
+    if (hashId === 'tab-wallet') {
+      document.getElementById('wallet-filter-all-btn')?.click();
+    } else if (hashId === 'tab-hunt') {
+      document.getElementById('hunt-filter-all-btn')?.click();
+    }
+
+    const card = applyNotifHighlightToDom();
+    if (!card) return false;
+
+    setTimeout(() => {
+      const latestCard = applyNotifHighlightToDom() || card;
+      latestCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 80);
+
+    clearTimeout(notifBlinkTimer);
+    notifBlinkTimer = setTimeout(() => {
+      activeNotifHighlight = null;
+      document.querySelectorAll('.voucher-ticket-card.is-notif-highlight').forEach((el) => {
+        el.classList.remove('is-notif-highlight');
+      });
+    }, 3600);
+    return true;
+  };
 
   // Helper: Toast thông báo
   function showVoucherToast(msg, iconName = 'check') {
@@ -1011,6 +1128,10 @@ document.addEventListener('DOMContentLoaded', function() {
     if (typeof state.user_points === 'number') {
       updateLoyaltyCardsUi(state.user_points);
     }
+
+    if (activeNotifHighlight) {
+      applyNotifHighlightToDom();
+    }
   }
 
   let syncInFlight = null;
@@ -1153,6 +1274,17 @@ document.addEventListener('DOMContentLoaded', function() {
   tabs.forEach(btn => {
     btn.addEventListener('click', () => window.syncVouchersLiveState());
   });
+
+  // Tự động nháy highlight thẻ voucher khi đi từ thông báo (?highlight=CODE)
+  const urlParams = new URLSearchParams(window.location.search);
+  const hlCode = urlParams.get('highlight') || '';
+  const hlKw = urlParams.get('highlight_kw') || '';
+  if (hlCode || hlKw) {
+    const targetTab = (window.location.hash && window.location.hash.length > 1)
+      ? window.location.hash.substring(1)
+      : 'tab-wallet';
+    window.focusAndBlinkVoucherCard({ code: hlCode, title: hlKw, targetTab });
+  }
 });
 </script>
 

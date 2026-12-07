@@ -229,3 +229,69 @@ function computeOrderShipping(PDO $db, array $cart, ?float $customerLat = null, 
     ];
 }
 
+/**
+ * Reverse geocode tọa độ GPS sang địa chỉ tiếng Việt ngắn gọn (OpenStreetMap Nominatim)
+ */
+function reverseGeocodeCoordinates(float $lat, float $lng): ?string {
+    $url = sprintf(
+        'https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=%s&lon=%s&accept-language=vi',
+        rawurlencode((string)$lat),
+        rawurlencode((string)$lng)
+    );
+    $raw = '';
+    if (function_exists('curl_init')) {
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT        => 4,
+            CURLOPT_CONNECTTIMEOUT => 3,
+            CURLOPT_USERAGENT      => 'FASTFOOD-BMT/1.0',
+            CURLOPT_SSL_VERIFYPEER => true,
+        ]);
+        $resp = curl_exec($ch);
+        if (is_string($resp)) {
+            $raw = $resp;
+        }
+        curl_close($ch);
+    } elseif (ini_get('allow_url_fopen')) {
+        $ctx = stream_context_create([
+            'http' => [
+                'method'  => 'GET',
+                'header'  => "User-Agent: FASTFOOD-BMT/1.0\r\n",
+                'timeout' => 4,
+            ],
+        ]);
+        $resp = @file_get_contents($url, false, $ctx);
+        if (is_string($resp)) {
+            $raw = $resp;
+        }
+    }
+    if ($raw === '') {
+        return null;
+    }
+    $data = json_decode($raw, true);
+    if (!is_array($data)) {
+        return null;
+    }
+    $addr = is_array($data['address'] ?? null) ? $data['address'] : [];
+    $street = trim(implode(' ', array_filter([
+        (string)($addr['house_number'] ?? ''),
+        (string)($addr['road'] ?? ($addr['pedestrian'] ?? '')),
+    ])));
+    $ward = (string)($addr['suburb'] ?? ($addr['quarter'] ?? ($addr['neighbourhood'] ?? ($addr['village'] ?? ''))));
+    $district = (string)($addr['city_district'] ?? ($addr['district'] ?? ($addr['town'] ?? ($addr['city'] ?? ($addr['county'] ?? '')))));
+    $province = (string)($addr['state'] ?? '');
+    $parts = [];
+    foreach ([$street, $ward, $district, $province] as $p) {
+        $p = trim($p);
+        if ($p !== '' && !in_array($p, $parts, true)) {
+            $parts[] = $p;
+        }
+    }
+    if (!empty($parts)) {
+        return mb_substr(implode(', ', $parts), 0, 240, 'UTF-8');
+    }
+    $displayName = trim((string)($data['display_name'] ?? ''));
+    return $displayName !== '' ? mb_substr($displayName, 0, 240, 'UTF-8') : null;
+}
+

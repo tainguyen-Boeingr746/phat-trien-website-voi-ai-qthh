@@ -14,6 +14,9 @@ if (!$message) {
 }
 
 $currentUser = currentUser();
+if (!$currentUser || empty($currentUser['id'])) {
+    jsonError('Vui lòng đăng nhập hoặc đăng ký tài khoản để sử dụng chatbot.', 401);
+}
 $db = getDB();
 
 // Lưu tin nhắn khách hàng vào CSDL

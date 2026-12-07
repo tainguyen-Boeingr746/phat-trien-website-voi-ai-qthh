@@ -525,6 +525,15 @@ require_once ROOT_PATH . '/includes/header.php';
                class="profile-avatar-file-input"
                accept="image/jpeg,image/png,image/webp,image/gif">
 
+        <?php
+          $vnRoleLabel = match (strtolower((string)($currentUser['role'] ?? 'customer'))) {
+              'admin'   => 'Quản Trị Viên',
+              'staff'   => 'Nhân Viên',
+              'shipper' => 'Tài Xế Giao Hàng',
+              default   => 'Thành Viên',
+          };
+          $tierDisplayLabel = $currentTier['name'] ?? $currentTierCode;
+        ?>
         <div class="profile-avatar-row" id="profile-avatar-dropzone">
           <label for="profile-avatar-input" class="profile-avatar-picker" title="Bấm hoặc kéo thả ảnh để đổi ảnh đại diện">
             <img src="<?= escapeHtml($resolvedProfileAvatar) ?>"
@@ -532,6 +541,12 @@ require_once ROOT_PATH . '/includes/header.php';
                  class="profile-avatar-img"
                  id="profile-avatar-preview"
                  data-saved-src="<?= escapeHtml($resolvedProfileAvatar) ?>">
+            <span class="profile-avatar-cam-badge" aria-hidden="true">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+                <circle cx="12" cy="13" r="4"></circle>
+              </svg>
+            </span>
             <span class="profile-avatar-overlay" aria-hidden="true">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
@@ -541,29 +556,31 @@ require_once ROOT_PATH . '/includes/header.php';
           </label>
 
           <div class="profile-avatar-meta">
-            <h3 style="font-size: 1.3rem; font-weight: 800; margin: 0 0 0.25rem; color: var(--ff-dark-slate);">
+            <h3 class="profile-identity-name">
               <?= escapeHtml($user['full_name']) ?>
             </h3>
-            <div>
-              <span class="badge badge-secondary"><?= strtoupper($currentUser['role']) ?></span>
-              <span style="color: var(--ff-muted-slate); font-size: 0.85rem; margin-left: 0.5rem;">
-                <?= escapeHtml($user['email']) ?>
-              </span>
+            <div class="profile-identity-badges">
+              <span class="profile-role-pill"><?= escapeHtml($vnRoleLabel) ?></span>
+              <span class="profile-tier-chip"><?= ffIcon('crown', 12) ?> Hạng <?= escapeHtml($tierDisplayLabel) ?></span>
             </div>
-            <div style="margin-top:0.35rem; font-size:0.85rem; color:#475569; display:flex; align-items:center; gap:5px;">
-              <?= ffIcon('cake', 15) ?> <strong>Ngày sinh:</strong>
-              <?= !empty($user['date_of_birth']) ? date('d/m/Y', strtotime($user['date_of_birth'])) : '<span style="color:#94a3b8; font-style:italic;">Chưa cập nhật ngày sinh</span>' ?>
+            <div class="profile-identity-sub">
+              <span><?= escapeHtml($user['email']) ?></span>
+              <span class="profile-identity-sep">•</span>
+              <span class="profile-identity-dob">
+                <?= ffIcon('cake', 14) ?>
+                <?= !empty($user['date_of_birth']) ? date('d/m/Y', strtotime($user['date_of_birth'])) : '<em style="color:#94a3b8;">Chưa cập nhật ngày sinh</em>' ?>
+              </span>
             </div>
             <div class="profile-avatar-actions">
               <label for="profile-avatar-input" class="profile-avatar-upload-btn">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                   <polyline points="17 8 12 3 7 8"></polyline>
                   <line x1="12" y1="3" x2="12" y2="15"></line>
                 </svg>
                 <span>Đổi ảnh đại diện</span>
               </label>
-              <span class="profile-avatar-hint">JPG, PNG, WebP, GIF • Tối đa 5MB</span>
+              <span class="profile-avatar-hint">JPG, PNG, WebP • Tối đa 5MB</span>
             </div>
           </div>
         </div>
@@ -579,45 +596,65 @@ require_once ROOT_PATH . '/includes/header.php';
           </div>
         </div>
 
-        <div class="profile-form-grid">
-          <div class="profile-form-group">
-            <label class="profile-form-label" for="profile-name">Họ và Tên *</label>
-            <input type="text" name="fullName" id="profile-name" class="profile-form-control" 
-                   value="<?= escapeHtml($user['full_name']) ?>" required>
+        <div class="profile-section-block">
+          <div class="profile-section-head">
+            <?= ffIcon('user', 16) ?>
+            <span>Thông Tin Liên Hệ</span>
           </div>
+          <div class="profile-form-grid">
+            <div class="profile-form-group">
+              <label class="profile-form-label" for="profile-name">Họ và Tên <span style="color:#ea580c;">*</span></label>
+              <input type="text" name="fullName" id="profile-name" class="profile-form-control" 
+                     value="<?= escapeHtml($user['full_name']) ?>" required>
+            </div>
 
-          <div class="profile-form-group">
-            <label class="profile-form-label" for="profile-phone">Số điện thoại *</label>
-            <input type="tel" name="phone" id="profile-phone" class="profile-form-control" 
-                   value="<?= escapeHtml($user['phone']) ?>" required>
+            <div class="profile-form-group">
+              <label class="profile-form-label" for="profile-phone">Số điện thoại <span style="color:#ea580c;">*</span></label>
+              <input type="tel" name="phone" id="profile-phone" class="profile-form-control" 
+                     value="<?= escapeHtml($user['phone']) ?>" required>
+            </div>
+
+            <div class="profile-form-group is-full">
+              <label class="profile-form-label" for="profile-email">
+                <span>Địa chỉ Email</span>
+                <span class="profile-locked-tag"><?= ffIcon('lock', 11) ?> Cố định</span>
+              </label>
+              <input type="email" id="profile-email" class="profile-form-control" 
+                     value="<?= escapeHtml($user['email']) ?>" readonly>
+            </div>
           </div>
+        </div>
 
-          <div class="profile-form-group">
-            <label class="profile-form-label" for="profile-email">Địa chỉ Email (Không thể thay đổi)</label>
-            <input type="email" id="profile-email" class="profile-form-control" 
-                   value="<?= escapeHtml($user['email']) ?>" readonly>
+        <div class="profile-section-block">
+          <div class="profile-section-head">
+            <?= ffIcon('pin', 16) ?>
+            <span>Sinh Nhật &amp; Địa Chỉ Giao Món</span>
           </div>
+          <div class="profile-form-grid">
+            <div class="profile-form-group is-full">
+              <label class="profile-form-label" for="profile-dob">
+                <?= ffIcon('cake', 14) ?> <span>Ngày Sinh (Nhận quà ưu đãi sinh nhật)</span>
+              </label>
+              <input type="date" name="date_of_birth" id="profile-dob" class="profile-form-control" 
+                     value="<?= escapeHtml($user['date_of_birth'] ?? '') ?>" 
+                     max="<?= date('Y-m-d') ?>" min="1920-01-01">
+              <div class="profile-dob-tip">
+                <?= ffIcon('bulb', 14) ?>
+                <span>FASTFOOD tự động tặng voucher ưu đãi lên tới 25% vào đúng ngày sinh nhật mỗi năm!</span>
+              </div>
+            </div>
 
-          <div class="profile-form-group">
-            <label class="profile-form-label" for="profile-dob" style="display:inline-flex; align-items:center; gap:6px;"><?= ffIcon('cake', 15) ?> Ngày Sinh (Nhận quà ưu đãi sinh nhật)</label>
-            <input type="date" name="date_of_birth" id="profile-dob" class="profile-form-control" 
-                   value="<?= escapeHtml($user['date_of_birth'] ?? '') ?>" 
-                   max="<?= date('Y-m-d') ?>" min="1920-01-01">
-            <small style="color: var(--ff-muted-slate); font-size: 0.8rem; margin-top: 4px; display: flex; align-items: center; gap: 5px;">
-              <?= ffIcon('bulb', 13) ?> <span>FASTFOOD tự động tặng voucher ưu đãi lên tới 25% vào đúng ngày sinh nhật mỗi năm!</span>
-            </small>
-          </div>
-
-          <div class="profile-form-group is-full">
-            <label class="profile-form-label" for="profile-address">Địa chỉ mặc định</label>
-            <input type="text" name="address" id="profile-address" class="profile-form-control" 
-                   value="<?= escapeHtml($user['address'] ?? '') ?>" placeholder="Nhập địa chỉ nhà riêng hoặc cơ quan để giao hàng nhanh...">
+            <div class="profile-form-group is-full">
+              <label class="profile-form-label" for="profile-address">Địa chỉ giao hàng mặc định</label>
+              <input type="text" name="address" id="profile-address" class="profile-form-control" 
+                     value="<?= escapeHtml($user['address'] ?? '') ?>" placeholder="Nhập số nhà, đường, phường/xã để giao hàng nhanh...">
+            </div>
           </div>
         </div>
 
         <div class="profile-actions-row">
-          <button type="submit" class="btn btn-primary btn-lg" style="min-width: 170px;">
-            Lưu Thay Đổi
+          <button type="submit" class="btn btn-primary btn-lg profile-submit-btn">
+            <?= ffIcon('check', 17) ?> <span>Lưu Thay Đổi</span>
           </button>
         </div>
       </form>

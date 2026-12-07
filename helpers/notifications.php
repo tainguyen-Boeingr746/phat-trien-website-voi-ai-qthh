@@ -218,12 +218,15 @@ if (!function_exists('formatNotificationRow')) {
                 $meta = $decoded;
             }
         }
+        $titleLower = mb_strtolower((string)($row['title'] ?? ''), 'UTF-8');
+        $contentLower = mb_strtolower((string)($row['content'] ?? ''), 'UTF-8');
+        $textLower = $titleLower . ' ' . $contentLower;
+
         $category = (string)($meta['category'] ?? '');
         if ($category === '') {
-            $titleLower = mb_strtolower((string)($row['title'] ?? ''), 'UTF-8');
             if (strpos($titleLower, 'sinh nhật') !== false) {
                 $category = 'birthday';
-            } elseif (strpos($titleLower, 'voucher') !== false || strpos($titleLower, 'khuyến mãi') !== false) {
+            } elseif (strpos($textLower, 'voucher') !== false || strpos($titleLower, 'khuyến mãi') !== false) {
                 $category = 'new_voucher';
             } elseif (strpos($titleLower, 'chat') !== false || strpos($titleLower, 'tin nhắn') !== false) {
                 $category = 'admin_chat';
@@ -235,13 +238,52 @@ if (!function_exists('formatNotificationRow')) {
                 $category = 'admin_update';
             }
         }
+
+        $orderCode = trim((string)($meta['orderCode'] ?? ''));
+        if ($orderCode === '' && preg_match('/#([A-Z]{1,4}\d{3,})/i', (string)($row['title'] ?? ''), $om)) {
+            $orderCode = strtoupper($om[1]);
+        }
+
+        $isWalletVoucher = strpos($textLower, 'chào mừng') !== false
+            || strpos($textLower, 'vừa nhận') !== false
+            || strpos($textLower, 'tặng bạn') !== false
+            || strpos($textLower, 'tặng riêng') !== false
+            || strpos($textLower, 'đã được tặng') !== false
+            || strpos($textLower, 'áp dụng sẵn') !== false
+            || strpos($textLower, 'vào ví voucher') !== false
+            || strpos($textLower, 'đổi thành công') !== false;
+
         $defaultUrl = match ($category) {
             'birthday'     => 'vouchers.php#tab-wallet',
-            'new_voucher'  => 'vouchers.php',
-            'order_status' => 'order-history.php',
+            'new_voucher'  => $isWalletVoucher ? 'vouchers.php#tab-wallet' : 'vouchers.php#tab-hunt',
+            'order_status' => $orderCode !== '' ? ('order-tracking.php?id=' . urlencode($orderCode)) : 'order-history.php',
             'admin_chat'   => '',
-            default        => 'foods.php',
+            'loyalty'      => 'rewards.php?tab=history',
+            default        => ($orderCode !== ''
+                ? ('order-tracking.php?id=' . urlencode($orderCode))
+                : (strpos($textLower, 'hạng') !== false || strpos($textLower, 'điểm thưởng') !== false
+                    ? 'profile.php'
+                    : (strpos($textLower, 'voucher') !== false ? 'vouchers.php#tab-wallet' : 'foods.php'))),
         };
+
+        $resolvedUrl = trim((string)($meta['url'] ?? ''));
+        if ($resolvedUrl === '') {
+            $resolvedUrl = $defaultUrl;
+        }
+
+        $voucherCode = trim((string)($meta['code'] ?? ''));
+        if ($voucherCode === '' && in_array($category, ['new_voucher', 'birthday', 'loyalty'], true)) {
+            $rawCombined = (string)($row['content'] ?? '') . ' ' . (string)($row['title'] ?? '');
+            if (preg_match('/(?:mã|code|voucher\s+mới)\s*[:#]?\s*([A-Z0-9][A-Z0-9_-]{3,31})/iu', $rawCombined, $cm)) {
+                $voucherCode = strtoupper(trim($cm[1]));
+            }
+        }
+
+        if ($voucherCode !== '' && strpos($resolvedUrl, 'vouchers.php') !== false && strpos($resolvedUrl, 'highlight=') === false) {
+            [$uPath, $uHash] = array_pad(explode('#', $resolvedUrl, 2), 2, '');
+            $sep = strpos($uPath, '?') !== false ? '&' : '?';
+            $resolvedUrl = $uPath . $sep . 'highlight=' . urlencode($voucherCode) . ($uHash !== '' ? '#' . $uHash : '');
+        }
 
         return [
             'id'         => (int)$row['id'],
@@ -251,8 +293,8 @@ if (!function_exists('formatNotificationRow')) {
             'type'       => (string)($row['type'] ?? 'system'),
             'category'   => $category,
             'is_read'    => !empty($row['is_read']),
-            'url'        => (string)($meta['url'] ?? $defaultUrl),
-            'code'       => (string)($meta['code'] ?? ''),
+            'url'        => $resolvedUrl,
+            'code'       => $voucherCode,
             'session_id' => (string)($meta['sessionId'] ?? ''),
             'action'     => (string)($meta['action'] ?? ($category === 'admin_chat' ? 'open_admin_chat' : '')),
             'created_at' => (string)$row['created_at'],
