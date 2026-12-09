@@ -1722,6 +1722,7 @@ CREATE TABLE `reviews` (
   `rating` tinyint(3) unsigned NOT NULL DEFAULT 5 COMMENT 'Điểm từ 1 đến 5 sao',
   `comment` text DEFAULT NULL COMMENT 'Nội dung nhận xét',
   `reply_from_restaurant` text DEFAULT NULL COMMENT 'Quán phản hồi lại đánh giá của khách',
+  `is_approved` tinyint(1) NOT NULL DEFAULT 1 COMMENT '1 = Hiển thị, 0 = Ẩn',
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   PRIMARY KEY (`id`),
@@ -1745,13 +1746,13 @@ CREATE TABLE `reviews` (
 LOCK TABLES `reviews` WRITE;
 /*!40000 ALTER TABLE `reviews` DISABLE KEYS */;
 INSERT INTO `reviews` VALUES
-(1,2,19,1,5,'Ngonn',NULL,'2026-11-25 10:26:44','2026-11-25 10:26:44'),
-(2,3,20,1,5,'ngon',NULL,'2026-11-25 10:30:56','2026-11-25 10:30:56'),
-(3,4,20,13,5,'ok',NULL,'2026-11-25 10:34:55','2026-11-25 10:34:55'),
-(4,5,20,1,5,'okkkk',NULL,'2026-11-25 10:42:55','2026-11-25 10:42:55'),
-(5,6,20,1,5,'jjjjj',NULL,'2026-11-25 10:45:17','2026-11-25 10:45:17'),
-(6,7,21,1,5,'ok',NULL,'2026-11-25 10:52:39','2026-11-25 10:52:39'),
-(7,8,21,1,2,'ughh',NULL,'2026-11-25 11:03:32','2026-11-25 11:03:32');
+(1,2,19,1,5,'Ngonn',NULL,1,'2026-11-25 10:26:44','2026-11-25 10:26:44'),
+(2,3,20,1,5,'ngon',NULL,1,'2026-11-25 10:30:56','2026-11-25 10:30:56'),
+(3,4,20,13,5,'ok',NULL,1,'2026-11-25 10:34:55','2026-11-25 10:34:55'),
+(4,5,20,1,5,'okkkk',NULL,1,'2026-11-25 10:42:55','2026-11-25 10:42:55'),
+(5,6,20,1,5,'jjjjj',NULL,1,'2026-11-25 10:45:17','2026-11-25 10:45:17'),
+(6,7,21,1,5,'ok',NULL,1,'2026-11-25 10:52:39','2026-11-25 10:52:39'),
+(7,8,21,1,2,'ughh',NULL,1,'2026-11-25 11:03:32','2026-11-25 11:03:32');
 /*!40000 ALTER TABLE `reviews` ENABLE KEYS */;
 UNLOCK TABLES;
 

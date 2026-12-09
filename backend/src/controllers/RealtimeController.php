@@ -189,7 +189,9 @@ class RealtimeController extends BaseController {
 
     public function getReviews(): void {
         $db = Database::getConnection();
-        $stmt = $db->query("SELECT r.*, u.full_name AS customer_name FROM reviews r LEFT JOIN users u ON r.user_id = u.id ORDER BY r.id DESC LIMIT 100");
+        require_once dirname(__DIR__, 3) . '/helpers/reviews.php';
+        ensureOrderReviewModerationSchema($db);
+        $stmt = $db->query("SELECT r.*, u.full_name AS customer_name FROM reviews r LEFT JOIN users u ON r.user_id = u.id WHERE r.is_approved = 1 ORDER BY r.id DESC LIMIT 100");
         $reviews = $stmt->fetchAll();
         $this->sendSuccess('Lấy danh sách đánh giá thành công!', $reviews);
     }

@@ -162,12 +162,15 @@ if (empty($banners)) {
 }
 
 // 5. Lấy đánh giá khách hàng & thống kê điểm sao thực tế
+require_once __DIR__ . '/helpers/reviews.php';
+ensureOrderReviewModerationSchema($db);
 $reviews = $db->query("SELECT r.*, u.full_name, u.avatar_url 
                        FROM reviews r 
                        LEFT JOIN users u ON r.user_id = u.id 
+                       WHERE r.is_approved = 1
                        ORDER BY r.id DESC LIMIT 3")->fetchAll();
 
-$reviewStats = $db->query("SELECT COUNT(*) AS total_reviews, COALESCE(AVG(rating), 5) AS avg_rating FROM reviews")->fetch();
+$reviewStats = $db->query("SELECT COUNT(*) AS total_reviews, COALESCE(AVG(rating), 5) AS avg_rating FROM reviews WHERE is_approved = 1")->fetch();
 $totalReviewsCount = (int)($reviewStats['total_reviews'] ?? 0);
 $avgReviewRating = $totalReviewsCount > 0 ? round((float)$reviewStats['avg_rating'], 1) : 5.0;
 $avgReviewRatingFormatted = number_format($avgReviewRating, 1);

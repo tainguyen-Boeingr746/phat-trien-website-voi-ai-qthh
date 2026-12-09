@@ -280,6 +280,7 @@ $restaurants = array_map(function($r) {
 // 6. Reviews (Order reviews + Product reviews)
 require_once ROOT_PATH . '/helpers/reviews.php';
 ensureProductReviewsSchema($db);
+ensureOrderReviewModerationSchema($db);
 $reviews = $db->query("SELECT r.*, o.order_code, res.name AS restaurant_name, u.full_name AS customer_name 
                        FROM reviews r 
                        LEFT JOIN orders o ON r.order_id = o.id
@@ -2857,6 +2858,59 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
       cursor: pointer;
       user-select: none;
       transition: background .16s ease, border-color .16s ease, color .16s ease, box-shadow .16s ease, transform .12s ease;
+    }
+
+    #review-reply-dialog {
+      width: min(540px, calc(100vw - 32px));
+      border: 1px solid rgba(251, 146, 60, .35);
+      overflow: hidden;
+    }
+
+    #review-reply-dialog .modal-head {
+      background: linear-gradient(135deg, #fff7ed 0%, #fffaf5 55%, #fff 100%);
+      border-bottom-color: #ffedd5;
+    }
+
+    #review-reply-form {
+      padding: 20px 22px;
+    }
+
+    #review-reply-description {
+      margin: 0 0 14px;
+      color: #64748b;
+      font-size: 13px;
+    }
+
+    #review-reply-form label {
+      display: block;
+      margin-bottom: 7px;
+      color: #334155;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    #review-reply-text {
+      width: 100%;
+      min-height: 132px;
+      padding: 11px 12px;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 11px;
+      outline: 0;
+      background: #fff;
+      color: #0f172a;
+      font: inherit;
+      font-size: 13px;
+      resize: vertical;
+      transition: border-color .18s ease, box-shadow .18s ease;
+    }
+
+    #review-reply-text:focus {
+      border-color: #f97316;
+      box-shadow: 0 0 0 3px rgba(249, 115, 22, .16);
+    }
+
+    #review-reply-form .modal-actions {
+      margin-top: 16px;
     }
 
     #detail-dialog {
@@ -12980,6 +13034,26 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
     </form>
   </dialog>
 
+  <dialog id="review-reply-dialog" aria-labelledby="review-reply-title">
+    <div class="modal-head">
+      <div>
+        <h2 id="review-reply-title">Phản hồi đánh giá</h2>
+        <p id="review-reply-description">Nhập nội dung phản hồi gửi tới khách hàng.</p>
+      </div>
+      <button class="modal-close" type="button" id="review-reply-close" aria-label="Đóng">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <form class="modal-form" id="review-reply-form">
+      <label for="review-reply-text">Nội dung phản hồi</label>
+      <textarea id="review-reply-text" maxlength="3000" required placeholder="Nhập phản hồi của bạn..."></textarea>
+      <div class="modal-actions">
+        <button class="secondary-button" type="button" id="review-reply-cancel">Hủy</button>
+        <button class="primary-button" type="submit">Gửi phản hồi</button>
+      </div>
+    </form>
+  </dialog>
+
   <!-- BANNER EDIT/ADD DIALOG -->
   <dialog id="banner-dialog" style="max-width:550px; width:90%; border-radius:16px; border:none; padding:0; box-shadow:0 25px 50px -12px rgba(0,0,0,0.25);">
     <div class="modal-head" style="padding:1.25rem 1.5rem; background:#f8fafc; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center;">
@@ -13740,18 +13814,31 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
 
       async function loadOrderReviews(options = {}) {
         const requestId = ++reviewsRequestId;
-        const rawOrderReviews = (window.FASTFOOD_DATA && Array.isArray(window.FASTFOOD_DATA.reviews)) ? window.FASTFOOD_DATA.reviews : [];
+        let rawOrderReviews = (window.FASTFOOD_DATA && Array.isArray(window.FASTFOOD_DATA.reviews)) ? window.FASTFOOD_DATA.reviews : [];
         let rawProdReviews = (window.FASTFOOD_DATA && Array.isArray(window.FASTFOOD_DATA.productReviews)) ? window.FASTFOOD_DATA.productReviews : [];
 
         if (!options.skipFetch) {
           try {
-            const res = await fetch('api.php?action=get_product_reviews');
-            const json = await res.json();
-            if (json.success && json.data && Array.isArray(json.data.product_reviews)) {
-              rawProdReviews = json.data.product_reviews;
-              if (window.FASTFOOD_DATA) window.FASTFOOD_DATA.productReviews = rawProdReviews;
+            const [orderResponse, productResponse] = await Promise.all([
+              fetch('api.php?action=get_order_reviews'),
+              fetch('api.php?action=get_product_reviews')
+            ]);
+            const [orderResult, productResult] = await Promise.all([orderResponse.json(), productResponse.json()]);
+            if (orderResponse.ok && orderResult.success && Array.isArray(orderResult.data?.order_reviews)) {
+              rawOrderReviews = orderResult.data.order_reviews;
+              if (window.FASTFOOD_DATA) window.FASTFOOD_DATA.reviews = rawOrderReviews;
+            } else {
+              throw new Error(orderResult.message || 'Không thể tải đánh giá quán.');
             }
-          } catch {}
+            if (productResponse.ok && productResult.success && Array.isArray(productResult.data?.product_reviews)) {
+              rawProdReviews = productResult.data.product_reviews;
+              if (window.FASTFOOD_DATA) window.FASTFOOD_DATA.productReviews = rawProdReviews;
+            } else {
+              throw new Error(productResult.message || 'Không thể tải đánh giá món ăn.');
+            }
+          } catch (error) {
+            console.warn('[loadOrderReviews]', error);
+          }
         }
         if (requestId !== reviewsRequestId) return;
 
@@ -13765,6 +13852,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           rating: Number(r.rating || 5),
           comment: r.comment || '',
           replyContent: r.reply_from_restaurant || '',
+          isApproved: Number(r.is_approved ?? 1) === 1,
           submittedAt: r.created_at || new Date().toISOString()
         }));
 
@@ -13826,6 +13914,41 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         ));
       }
 
+      function openReviewReplyDialog(review) {
+        return new Promise((resolve) => {
+          const dialog = document.getElementById('review-reply-dialog');
+          const form = document.getElementById('review-reply-form');
+          const textarea = document.getElementById('review-reply-text');
+          const description = document.getElementById('review-reply-description');
+          const finish = (value) => {
+            dialog.removeEventListener('close', onClose);
+            form.removeEventListener('submit', onSubmit);
+            resolve(value);
+          };
+          const onClose = () => finish(null);
+          const onSubmit = (event) => {
+            event.preventDefault();
+            const reply = textarea.value.trim();
+            if (!reply) {
+              textarea.focus();
+              showToast('Vui lòng nhập nội dung phản hồi.', true);
+              return;
+            }
+            finish(reply);
+            dialog.close();
+          };
+
+          description.textContent = `Phản hồi đánh giá của ${review.customerName || 'khách hàng'}.`;
+          textarea.value = review.replyContent || '';
+          document.getElementById('review-reply-close').onclick = () => dialog.close();
+          document.getElementById('review-reply-cancel').onclick = () => dialog.close();
+          dialog.addEventListener('close', onClose);
+          form.addEventListener('submit', onSubmit);
+          dialog.showModal();
+          requestAnimationFrame(() => textarea.focus());
+        });
+      }
+
       function renderOrderReviews(reviews) {
         renderedReviews = reviews;
         let filtered = reviews;
@@ -13869,7 +13992,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         filtered.forEach((review) => {
           const card = document.createElement('article');
           card.className = `review-card${review.isNew ? ' just-added' : ''}`;
-          if (review.target === 'product' && review.isApproved === false) {
+          if (review.isApproved === false) {
             card.style.opacity = '0.62';
             card.style.borderStyle = 'dashed';
           }
@@ -13892,6 +14015,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
             if (review.isApproved === false) subMeta.textContent += ' · Đang ẩn';
           } else {
             subMeta.textContent = `Đơn #${review.orderCode || ''}`;
+            if (review.isApproved === false) subMeta.textContent += ' · Đang ẩn';
           }
           customer.append(name, subMeta);
 
@@ -13951,23 +14075,23 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
             : submittedAt.toLocaleString('vi-VN', { dateStyle: 'medium', timeStyle: 'short' });
           meta.appendChild(timeText);
 
-          if (review.target === 'product') {
+          if (review.target === 'product' || review.target === 'restaurant') {
             const actions = document.createElement('div');
             actions.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;';
+            const isProductReview = review.target === 'product';
+            const reviewAction = (action) => `${action}_${isProductReview ? 'product' : 'order'}_review`;
 
             const replyBtn = document.createElement('button');
             replyBtn.type = 'button';
             replyBtn.className = 'action-button';
-            replyBtn.innerHTML = review.replyContent
-              ? `${ffIcon('edit', 13)}<span>Sửa phản hồi</span>`
-              : `${ffIcon('message', 13)}<span>Phản hồi</span>`;
+            replyBtn.innerHTML = `${ffIcon('message', 13)}<span>Phản hồi</span>`;
             replyBtn.onclick = async () => {
-              const txt = prompt(`Nhập phản hồi cho nhận xét của ${review.customerName}:`, review.replyContent || '');
-              if (txt === null || !txt.trim()) return;
+              const txt = await openReviewReplyDialog(review);
+              if (!txt) return;
               const r = await fetch('api.php', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ action: 'reply_product_review', review_id: review.rawId, reply_content: txt.trim() })
+                body: JSON.stringify({ action: reviewAction('reply'), review_id: review.rawId, reply_content: txt.trim() })
               });
               const j = await r.json();
               if (j.success) {
@@ -13986,7 +14110,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
               const r = await fetch('api.php', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ action: 'toggle_product_review', review_id: review.rawId })
+                body: JSON.stringify({ action: reviewAction('toggle'), review_id: review.rawId })
               });
               const j = await r.json();
               if (j.success) {
@@ -14000,11 +14124,11 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
             delBtn.className = 'action-button delete';
             delBtn.innerHTML = `${ffIcon('trash', 13)}<span>Xóa</span>`;
             delBtn.onclick = async () => {
-              if (!confirm('Xóa đánh giá món ăn này?')) return;
+              if (!confirm(isProductReview ? 'Xóa đánh giá món ăn này?' : 'Xóa đánh giá quán này?')) return;
               const r = await fetch('api.php', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ action: 'delete_product_review', review_id: review.rawId })
+                body: JSON.stringify({ action: reviewAction('delete'), review_id: review.rawId })
               });
               const j = await r.json();
               if (j.success) {
