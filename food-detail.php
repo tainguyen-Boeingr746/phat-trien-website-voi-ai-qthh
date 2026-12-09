@@ -317,6 +317,35 @@ require_once ROOT_PATH . '/includes/header.php';
   color: var(--text-muted);
   font-weight: 500;
 }
+.fd-restaurant-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  margin: 0 0 1rem;
+  padding: 0.75rem 0.85rem;
+  border: 1px solid #fed7aa;
+  border-radius: 12px;
+  background: #fffaf5;
+  color: #c2410c;
+}
+.fd-restaurant-card > svg {
+  margin-top: 2px;
+}
+.fd-restaurant-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+  min-width: 0;
+}
+.fd-restaurant-info strong {
+  color: #7c2d12;
+  font-size: 0.88rem;
+}
+.fd-restaurant-info small {
+  color: #78716c;
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
 .fd-eta-chip {
   background: #f8fafc;
   border: 1px solid #e2e8f0;
@@ -2449,6 +2478,17 @@ require_once ROOT_PATH . '/includes/header.php';
         <p style="color:var(--text-secondary); line-height:1.65; font-size:0.93rem; margin-bottom:1.15rem;">
           <?= nl2br(escapeHtml($product['description'] ?: 'Món ăn thơm ngon, nóng hổi, chuẩn vị chế biến từ nguyên liệu tươi sạch hàng ngày.')) ?>
         </p>
+
+        <div class="fd-restaurant-card">
+          <?= ffIcon('store', 17) ?>
+          <div class="fd-restaurant-info">
+            <span style="font-size:0.72rem; font-weight:700;">Cửa hàng</span>
+            <strong><?= escapeHtml($product['restaurant_name'] ?: 'FASTFOOD') ?></strong>
+            <?php if (!empty($product['restaurant_address'])): ?>
+              <small><?= escapeHtml($product['restaurant_address']) ?></small>
+            <?php endif; ?>
+          </div>
+        </div>
 
         <!-- Tóm tắt mở Pop-up tùy chọn trên Mobile -->
         <div class="fd-customize-trigger" id="fd-customize-trigger" role="button" tabindex="0"

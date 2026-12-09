@@ -337,7 +337,6 @@ function renderProductCard($p) {
     $rawImg = !empty($p['image_url']) ? $p['image_url'] : (!empty($p['image']) ? $p['image'] : '');
     $imgUrl = escapeHtml(getFoodImageUrl($rawImg));
     
-    $restaurant = !empty($p['restaurant_name']) ? $p['restaurant_name'] : (!empty($p['restaurant']) ? $p['restaurant'] : 'FASTFOOD Partner');
     $category = !empty($p['category_name']) ? $p['category_name'] : (!empty($p['category']) ? $p['category'] : 'FASTFOOD');
     $ratingCount = (int)($p['rating_count'] ?? 0);
     $ratingAvgVal = (float)($p['rating_avg'] ?? 0);
@@ -378,9 +377,6 @@ function renderProductCard($p) {
         <a href="<?= $detailUrl ?>" class="product-title" title="<?= escapeHtml($name) ?>">
           <?= escapeHtml($name) ?>
         </a>
-        <div class="product-restaurant-name" style="color:var(--text-muted); font-size:0.8rem; display:inline-flex; align-items:center; gap:5px;">
-          <?= ffIcon('truck', 14) ?> <span>FASTFOOD • Giao nhanh 15-20p</span>
-        </div>
         <div class="product-bottom-row">
           <div class="product-price-box">
             <span class="product-price"><?= formatVND($currentPrice) ?></span>
@@ -390,7 +386,7 @@ function renderProductCard($p) {
           </div>
           <div class="product-actions-group">
             <button type="button" class="favorite-btn" data-id="<?= $id ?>" onclick="toggleFavorite(<?= $id ?>, this)" title="Yêu thích món này" aria-label="Yêu thích món này"><?= ffIcon('heart', 15, 'fav-heart-svg') ?></button>
-            <button type="button" class="btn-add-cart" onclick="openFoodModal(<?= $id ?>)" title="Tùy chọn món & Topping" aria-label="Thêm vào giỏ"><?= ffIcon('plus', 16) ?></button>
+            <a href="<?= $detailUrl ?>" class="btn-add-cart" title="Xem chi tiết món ăn" aria-label="Xem chi tiết món ăn"><?= ffIcon('eye', 16) ?></a>
           </div>
         </div>
       </div>

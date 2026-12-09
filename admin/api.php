@@ -327,6 +327,7 @@ switch ($action) {
     case 'save_product':
         $id          = (int)($body['id'] ?? 0);
         $name        = trim($body['name'] ?? '');
+        $description = trim((string)($body['description'] ?? ''));
         $basePrice   = (float)($body['basePrice'] ?? $body['price'] ?? 0);
         $discountPrice = (float)($body['discountPrice'] ?? 0);
         $categoryId  = (int)($body['categoryId'] ?? 1);
@@ -409,11 +410,11 @@ switch ($action) {
 
         if ($id > 0) {
             if ($optionsJson !== null) {
-                $stmt = $db->prepare("UPDATE products SET name = ?, base_price = ?, discount_price = ?, category_id = ?, image_url = ?, is_available = ?, options = ?, updated_at = NOW() WHERE id = ?");
-                $stmt->execute([$name, $basePrice, $discountPrice, $categoryId, $imageUrl, $isAvailable, $optionsJson, $id]);
+                $stmt = $db->prepare("UPDATE products SET name = ?, description = ?, base_price = ?, discount_price = ?, category_id = ?, image_url = ?, is_available = ?, options = ?, updated_at = NOW() WHERE id = ?");
+                $stmt->execute([$name, $description, $basePrice, $discountPrice, $categoryId, $imageUrl, $isAvailable, $optionsJson, $id]);
             } else {
-                $stmt = $db->prepare("UPDATE products SET name = ?, base_price = ?, discount_price = ?, category_id = ?, image_url = ?, is_available = ?, updated_at = NOW() WHERE id = ?");
-                $stmt->execute([$name, $basePrice, $discountPrice, $categoryId, $imageUrl, $isAvailable, $id]);
+                $stmt = $db->prepare("UPDATE products SET name = ?, description = ?, base_price = ?, discount_price = ?, category_id = ?, image_url = ?, is_available = ?, updated_at = NOW() WHERE id = ?");
+                $stmt->execute([$name, $description, $basePrice, $discountPrice, $categoryId, $imageUrl, $isAvailable, $id]);
             }
             $syncGallery($db, $id, $galleryList, $hasGalleryPayload);
             if ($isAvailable === 1) {
@@ -427,8 +428,8 @@ switch ($action) {
             }
             jsonSuccess('Cập nhật món ăn và biến thể tùy chọn thành công!', ['id' => $id, 'gallery' => $galleryList]);
         } else {
-            $stmt = $db->prepare("INSERT INTO products (name, slug, restaurant_id, category_id, base_price, discount_price, image_url, is_available, options, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())");
-            $stmt->execute([$name, $slug, $restaurantId, $categoryId, $basePrice, $discountPrice, $imageUrl, $isAvailable, $optionsJson]);
+            $stmt = $db->prepare("INSERT INTO products (name, slug, description, restaurant_id, category_id, base_price, discount_price, image_url, is_available, options, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())");
+            $stmt->execute([$name, $slug, $description, $restaurantId, $categoryId, $basePrice, $discountPrice, $imageUrl, $isAvailable, $optionsJson]);
             $newId = (int)$db->lastInsertId();
             $syncGallery($db, $newId, $galleryList, true);
             if ($isAvailable === 1 && $newId > 0) {
@@ -594,15 +595,43 @@ switch ($action) {
     case 'save_user':
         requireAdmin(); // Chỉ Admin mới có quyền sửa người dùng
         $id     = (int)($body['id'] ?? 0);
+        $name   = trim((string)($body['name'] ?? ''));
+        $email  = strtolower(trim((string)($body['email'] ?? '')));
+        $phone  = trim((string)($body['phone'] ?? ''));
         $roleId = (int)($body['roleId'] ?? 2);
         $status = trim($body['status'] ?? 'active');
 
         if ($id <= 0) jsonError('Thiếu ID người dùng.');
-        if ($id === $currentUser['id']) jsonError('Không thể tự hạ quyền của chính bạn.');
+        if ($id === (int)($currentUser['id'] ?? 0)) jsonError('Không thể tự hạ quyền của chính bạn.');
+        if ($name === '' || mb_strlen($name, 'UTF-8') > 150) {
+            jsonError('Họ tên không được để trống và tối đa 150 ký tự.');
+        }
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 191) {
+            jsonError('Email không hợp lệ.');
+        }
+        if (strlen($phone) > 20) {
+            jsonError('Số điện thoại không được vượt quá 20 ký tự.');
+        }
+        if (!in_array($status, ['active', 'inactive', 'banned'], true)) {
+            jsonError('Trạng thái người dùng không hợp lệ.');
+        }
 
-        $stmt = $db->prepare("UPDATE users SET role_id = ?, status = ?, updated_at = NOW() WHERE id = ?");
-        $stmt->execute([$roleId, $status, $id]);
-        jsonSuccess('Cập nhật phân quyền người dùng thành công!');
+        $emailStmt = $db->prepare("SELECT id FROM users WHERE email = ? AND id <> ? LIMIT 1");
+        $emailStmt->execute([$email, $id]);
+        if ($emailStmt->fetchColumn()) {
+            jsonError('Email này đã được sử dụng bởi tài khoản khác.');
+        }
+        if ($phone !== '') {
+            $phoneStmt = $db->prepare("SELECT id FROM users WHERE phone = ? AND id <> ? LIMIT 1");
+            $phoneStmt->execute([$phone, $id]);
+            if ($phoneStmt->fetchColumn()) {
+                jsonError('Số điện thoại này đã được sử dụng bởi tài khoản khác.');
+            }
+        }
+
+        $stmt = $db->prepare("UPDATE users SET full_name = ?, email = ?, phone = ?, role_id = ?, status = ?, updated_at = NOW() WHERE id = ?");
+        $stmt->execute([$name, $email, $phone !== '' ? $phone : null, $roleId, $status, $id]);
+        jsonSuccess('Cập nhật thông tin người dùng thành công!');
         break;
 
     case 'upload_image':

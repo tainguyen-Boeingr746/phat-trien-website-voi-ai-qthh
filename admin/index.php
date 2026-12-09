@@ -251,7 +251,9 @@ foreach ($rawUsers as $u) {
         'phone' => $u['phone'] ?: 'Chưa cập nhật',
         'role' => $roleMap[$u['role_id']] ?? 'Khách hàng',
         'roleId' => (int)$u['role_id'],
-        'status' => ($u['status'] === 'active' || $u['status'] === 'Đang hoạt động') ? 'Đang hoạt động' : 'Đã khóa',
+        'status' => ($u['status'] === 'active' || $u['status'] === 'Đang hoạt động')
+            ? 'Đang hoạt động'
+            : (($u['status'] === 'inactive' || $u['status'] === 'Không hoạt động') ? 'Không hoạt động' : 'Đã khóa'),
         'createdAt' => $createdAt,
         'createdAtFormatted' => $createdAt ? date('d/m/Y H:i', strtotime($createdAt)) : '—'
     ];
@@ -13484,8 +13486,8 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         },
         products: {
           singular: 'sản phẩm', statusOptions: ['Đang bán', 'Tạm hết'],
-          columns: [{ key: 'name', label: 'Sản phẩm' }, { key: 'category', label: 'Danh mục' }, { key: 'restaurant', label: 'Cửa hàng' }, { key: 'price', label: 'Giá bán' }, { key: 'toppings', label: 'Tùy chọn' }, { key: 'status', label: 'Trạng thái' }],
-          fields: [{ key: 'name', label: 'Tên sản phẩm', required: true }, { key: 'category', label: 'Danh mục', required: true }, { key: 'restaurant', label: 'Nhà hàng', required: true }, { key: 'address', label: 'Địa chỉ món ăn', required: true }, { key: 'image', label: 'URL ảnh món ăn', type: 'image' }, { key: 'price', label: 'Giá gốc (đ)', type: 'number', min: 0, required: true }, { key: 'discountPrice', label: 'Giá ưu đãi (đ, 0 = không giảm)', type: 'number', min: 0 }, { key: 'status', label: 'Trạng thái', type: 'status' }],
+          columns: [{ key: 'name', label: 'Sản phẩm' }, { key: 'category', label: 'Danh mục' }, { key: 'price', label: 'Giá bán' }, { key: 'status', label: 'Trạng thái' }],
+          fields: [{ key: 'name', label: 'Tên sản phẩm', required: true }, { key: 'description', label: 'Mô tả sản phẩm', type: 'textarea', rows: 4, placeholder: 'Nhập mô tả chi tiết cho sản phẩm...' }, { key: 'category', label: 'Danh mục', required: true }, { key: 'restaurant', label: 'Nhà hàng', required: true }, { key: 'address', label: 'Địa chỉ món ăn', required: true }, { key: 'image', label: 'URL ảnh món ăn', type: 'image' }, { key: 'price', label: 'Giá gốc (đ)', type: 'number', min: 0, required: true }, { key: 'discountPrice', label: 'Giá ưu đãi (đ, 0 = không giảm)', type: 'number', min: 0 }, { key: 'status', label: 'Trạng thái', type: 'status' }],
         },
         restaurants: {
           singular: 'quán ăn', statusOptions: ['Đang hoạt động', 'Đã ẩn'],
@@ -13500,7 +13502,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         users: {
           singular: 'người dùng', statusOptions: ['Đang hoạt động', 'Không hoạt động', 'Đã khóa'],
           columns: [{ key: 'name', label: 'Họ và tên' }, { key: 'email', label: 'Email' }, { key: 'phone', label: 'Số điện thoại' }, { key: 'role', label: 'Vai trò' }, { key: 'status', label: 'Trạng thái' }],
-          fields: [{ key: 'name', label: 'Họ và tên', required: true }, { key: 'email', label: 'Email', type: 'email', required: true }, { key: 'phone', label: 'Số điện thoại', type: 'tel', required: true }, { key: 'role', label: 'Vai trò', required: true }, { key: 'status', label: 'Trạng thái', type: 'status' }],
+          fields: [{ key: 'name', label: 'Họ và tên', required: true }, { key: 'email', label: 'Email', type: 'email', required: true }, { key: 'phone', label: 'Số điện thoại', type: 'tel' }, { key: 'role', label: 'Vai trò', required: true }, { key: 'status', label: 'Trạng thái', type: 'status' }],
         },
       };
       const seedData = {
@@ -14702,6 +14704,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
                   action: 'save_product',
                   id: numId,
                   name: currentRecord.name,
+                  description: currentRecord.description || '',
                   price: currentRecord.price,
                   discountPrice: Number(currentRecord.discountPrice) || 0,
                   categoryId: currentRecord.categoryId || 1,
@@ -14802,17 +14805,28 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
                 'Nhân viên hỗ trợ': 5
               };
               const roleId = roleMapReverse[currentRecord.role] || currentRecord.roleId || 2;
-              const statusVal = currentRecord.status === 'Đang hoạt động' ? 'active' : 'inactive';
-              await fetch('api.php', {
+              const statusVal = {
+                'Đang hoạt động': 'active',
+                'Không hoạt động': 'inactive',
+                'Đã khóa': 'banned'
+              }[currentRecord.status] || 'inactive';
+              const response = await fetch('api.php', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                   action: 'save_user',
                   id: numId,
+                  name: currentRecord.name,
+                  email: currentRecord.email,
+                  phone: currentRecord.phone === 'Chưa cập nhật' ? '' : (currentRecord.phone || ''),
                   roleId: roleId,
                   status: statusVal
                 })
               });
+              const result = await response.json();
+              if (!response.ok || !result.success) {
+                throw new Error(result.message || 'Không thể cập nhật thông tin người dùng.');
+              }
             }
           }
 
@@ -14824,8 +14838,8 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           return true;
         } catch (error) {
           console.warn('[Persist] Error:', error);
-          if (collection === 'orders') {
-            showToast(error.message || 'Không thể cập nhật trạng thái đơn hàng.', true);
+          if (collection === 'orders' || collection === 'users') {
+            showToast(error.message || (collection === 'users' ? 'Không thể cập nhật thông tin người dùng.' : 'Không thể cập nhật trạng thái đơn hàng.'), true);
             return false;
           }
           return true;
@@ -15435,11 +15449,15 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
                    <option value="" ${!record.shipperId ? 'selected' : ''}>${activeShippers.length ? 'Chọn tài xế' : 'Chưa có tài xế'}</option>${shipperOptions}
                  </select>`
               : '';
+            const editBtn = `<button class="action-button" type="button" data-action="edit" data-id="${escapeHtml(record.id)}" aria-label="Sửa ${escapeHtml(record.name || record.email || '')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m14 5 5 5M4 20l4.5-1 11-11a2.1 2.1 0 0 0-3-3l-11 11z"/></svg>Sửa</button>`;
+            const deleteBtn = `<button class="action-button delete" type="button" data-action="delete" data-id="${escapeHtml(record.id)}" aria-label="Xóa ${escapeHtml(record.name || record.email || '')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M5 7l1 14h12l1-14M9 7V4h6v3"/></svg>Xóa</button>`;
             const orderActions = collection === 'orders'
               ? `${shipperSelect}${detailBtn}`
-              : (collection === 'users' && !isSuperAdmin
+              : (collection === 'users' && (!isSuperAdmin || Number(record.id) === Number(serverUser.id))
                 ? `${detailBtn}<span class="status-pill status-active" style="font-size:11px; padding:4px 8px; color:var(--muted); background:#f1f5f9;">Chỉ xem</span>`
-                : `${detailBtn}<button class="action-button" type="button" data-action="edit" data-id="${escapeHtml(record.id)}" aria-label="Sửa ${escapeHtml(record.name || record.email || '')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m14 5 5 5M4 20l4.5-1 11-11a2.1 2.1 0 0 0-3-3l-11 11z"/></svg>Sửa</button><button class="action-button delete" type="button" data-action="delete" data-id="${escapeHtml(record.id)}" aria-label="Xóa ${escapeHtml(record.name || record.email || '')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M5 7l1 14h12l1-14M9 7V4h6v3"/></svg>Xóa</button>`);
+                : (collection === 'products'
+                  ? `${detailBtn}${deleteBtn}`
+                  : `${detailBtn}${editBtn}${deleteBtn}`));
             return `<tr>${cells}<td><div class="row-actions">${orderActions}</div></td></tr>`;
           }).join('');
         }
@@ -15706,7 +15724,11 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         document.getElementById('save-button').textContent = record ? 'Lưu thay đổi' : 'Thêm mới';
         const fullWidthKeys = new Set(['name', 'address', 'description', 'email', 'url', 'image']);
         document.getElementById('form-fields').innerHTML = schema.fields.map((field) => {
-          const value = record ? (field.key === 'image' ? record.image || '' : record[field.key] ?? '') : (field.type === 'status' ? schema.statusOptions[0] : '');
+          const value = record
+            ? (field.key === 'image'
+              ? record.image || ''
+              : (field.key === 'phone' && record.phone === 'Chưa cập nhật' ? '' : record[field.key] ?? ''))
+            : (field.type === 'status' ? schema.statusOptions[0] : '');
           const required = field.required ? 'required' : '';
           const spanClass = (fullWidthKeys.has(field.key) || schema.fields.length === 1) ? ' field-span-full' : '';
           const inputType = field.type === 'status' ? 'select' : 'input';
@@ -15732,6 +15754,9 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
                 </div>
               </div>
             </div>`;
+          }
+          if (field.type === 'textarea') {
+            return `<div class="field${spanClass}"><label for="field-${field.key}">${escapeHtml(field.label)}</label><textarea id="field-${field.key}" name="${field.key}" rows="${field.rows || 4}" placeholder="${escapeHtml(field.placeholder || '')}" ${required} style="min-height:110px; padding:10px 12px; line-height:1.5; resize:vertical;">${escapeHtml(value)}</textarea></div>`;
           }
           const type = field.type || 'text';
           const numericAttributes = type === 'number' ? `min="${field.min ?? 0}" step="1"` : '';
@@ -16505,7 +16530,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
 
       function openDetailModal(collection, record, backToCategory = null) {
         if (!detailPageSection || !detailPageBody || !record) return;
-        const canEdit = !(collection === 'users' && !isSuperAdmin);
+        const canEdit = !(collection === 'users' && (!isSuperAdmin || Number(record.id) === Number(serverUser.id)));
         const goBack = () => {
           if (collection === 'products' && backToCategory) {
             openDetailModal('categories', backToCategory);
@@ -16792,29 +16817,6 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
               <div class="dd-section-label"><span>Mô tả sản phẩm</span></div>
               <div class="dd-desc-box">${escapeHtml(record.description || 'Chưa có mô tả chi tiết cho món ăn này.')}</div>
             </div>
-            ${prodReviews.length ? `
-              <div class="dd-section">
-                <div class="dd-section-label"><span>Đánh giá gần đây (${prodReviews.length})</span></div>
-                <div class="dd-review-list">
-                  ${prodReviews.slice(0, 5).map((rv) => {
-                    const author = String(rv.customer_name || 'Khách hàng').trim();
-                    const initial = author ? author.charAt(0).toUpperCase() : 'K';
-                    return `
-                      <div class="dd-review-card">
-                        <span class="dd-review-avatar">${escapeHtml(initial)}</span>
-                        <div style="min-width:0; flex:1;">
-                          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:3px;">
-                            <strong style="color:#0f172a;">${escapeHtml(author)}</strong>
-                            <span style="color:#f59e0b; letter-spacing:1px;">${'★'.repeat(Math.max(0, Math.min(5, Number(rv.rating) || 0)))}</span>
-                          </div>
-                          <div style="color:#475569; line-height:1.45;">${escapeHtml(rv.comment || 'Không có nhận xét.')}</div>
-                        </div>
-                      </div>
-                    `;
-                  }).join('')}
-                </div>
-              </div>
-            ` : ''}
           `;
 
           bodyEl.querySelectorAll('.js-detail-gallery-thumb').forEach((thumb) => {

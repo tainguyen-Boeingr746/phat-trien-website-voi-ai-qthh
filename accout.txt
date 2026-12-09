@@ -172,6 +172,6 @@ V. NHÓM TÀI KHOẢN KHÁCH HÀNG (CUSTOMER) - ROLE ID: 2
 
   7. Email: thin2@gmail.com
      - Mật khẩu: 123456mn
-ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc      - Họ và tên: fff
+      - Họ và tên: fff
      - Trạng thái: Hoạt động (active)
 ========================================================================================
