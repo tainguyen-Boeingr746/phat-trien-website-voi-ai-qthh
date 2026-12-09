@@ -135,6 +135,7 @@ $migrations = [
     'migrate_voucher_shop_system.sql',
     'migrate_customer_vouchers.sql',
     'migrate_password_resets.sql',
+    'migrate_product_reviews.sql',
     'migrate_sepay_transactions.sql',
     'migrate_shipper_earnings.sql',
     'migrate_shipper_reviews.sql',

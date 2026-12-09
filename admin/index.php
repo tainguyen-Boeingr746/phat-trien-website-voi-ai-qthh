@@ -10805,6 +10805,133 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         padding: 16px;
       }
     }
+
+    @media (max-width: 640px) {
+      #stats-section {
+        padding: 16px;
+        border-radius: 18px;
+      }
+
+      #stats-section .st-header {
+        align-items: stretch;
+        gap: 14px;
+        padding-bottom: 16px;
+        margin-bottom: 16px;
+      }
+
+      #stats-section .st-header > div:first-child {
+        min-width: 0;
+        flex: 1 1 100%;
+      }
+
+      #stats-section .st-header .bs-header-title {
+        align-items: flex-start;
+        gap: 9px;
+        font-size: 17px;
+        line-height: 1.35;
+      }
+
+      #stats-section .st-header .bs-header-icon {
+        flex: 0 0 auto;
+      }
+
+      #stats-section .st-header .bs-header-desc {
+        margin-top: 8px;
+        font-size: 12px;
+        line-height: 1.55;
+      }
+
+      #stats-section .st-toolbar {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        width: 100%;
+        gap: 8px;
+        padding: 9px;
+      }
+
+      #stats-section .st-control-input,
+      #stats-section .st-date-group {
+        grid-column: 1 / -1;
+        width: 100%;
+        min-width: 0;
+      }
+
+      #stats-section .st-date-group {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        gap: 6px 10px;
+        height: auto;
+        padding: 9px 10px;
+      }
+
+      #stats-section .st-date-group input[type="date"] {
+        width: 100%;
+        min-width: 0;
+      }
+
+      #stats-section .st-date-sep {
+        display: none;
+      }
+
+      #stats-section .st-btn-reset,
+      #stats-section .st-btn-export {
+        justify-content: center;
+        min-width: 0;
+        padding-right: 8px;
+        padding-left: 8px;
+      }
+
+      #stats-section .st-kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+      }
+
+      #stats-section .st-kpi-card {
+        min-width: 0;
+        padding: 13px;
+      }
+
+      #stats-section .st-kpi-label {
+        font-size: 10px;
+      }
+
+      #stats-section .st-kpi-icon {
+        width: 32px;
+        height: 32px;
+      }
+
+      #stats-section .st-kpi-value {
+        font-size: clamp(1rem, 5vw, 1.35rem);
+        overflow-wrap: anywhere;
+      }
+
+      #stats-section .st-charts-row,
+      #stats-section .st-details-row {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+      }
+
+      #stats-section .st-panel {
+        min-width: 0;
+        padding: 15px 13px;
+      }
+
+      #stats-section .st-panel-head {
+        align-items: flex-start;
+      }
+
+      #stats-section .st-panel-title {
+        min-width: 0;
+        font-size: 13px;
+        line-height: 1.4;
+      }
+    }
+
+    @media (max-width: 360px) {
+      #stats-section .st-kpi-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
   </style>
 </head>
 

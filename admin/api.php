@@ -606,7 +606,7 @@ switch ($action) {
         break;
 
     case 'upload_image':
-        if (empty($_FILES['image'])) {
+        if (ezmpty($_FILES['image'])) {
             jsonError('Không tìm thấy tệp ảnh tải lên.');
         }
         $file = $_FILES['image'];
