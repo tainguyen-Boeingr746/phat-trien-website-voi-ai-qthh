@@ -462,7 +462,7 @@ $criticalFiles = [
     'api/cart.php',
     'js/auth.js',
     'css/auth.css',
-    'database/migrate_welcome_voucher.sql'
+    'database/fastfood_db.sql'
 ];
 
 foreach ($criticalFiles as $file) {

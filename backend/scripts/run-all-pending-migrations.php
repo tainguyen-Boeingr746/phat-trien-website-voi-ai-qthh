@@ -3,42 +3,8 @@ require_once __DIR__ . '/../../config/config.php';
 $db = getDB();
 
 echo "========================================================\n";
-echo "RUNNING ALL PENDING DATABASE MIGRATIONS\n";
+echo "VERIFYING DATABASE SCHEMA (NO MIGRATIONS ARE APPLIED)\n";
 echo "========================================================\n\n";
-
-$migrationFiles = [
-    'migrate_membership_loyalty.sql',
-    'migrate_customer_vouchers.sql',
-    'migrate_voucher_shop_system.sql',
-    'migrate_welcome_voucher.sql',
-    'migrate_password_resets.sql',
-    'migrate_product_status_and_chat.sql',
-    'migrate_unread_chat_badge.sql',
-    'chat_tables.sql',
-];
-
-$mysqlExe = 'C:\\xampp\\mysql\\bin\\mysql.exe';
-$dbDir = ROOT_PATH . '/database';
-
-foreach ($migrationFiles as $file) {
-    $filePath = $dbDir . '/' . $file;
-    if (!file_exists($filePath)) {
-        echo "[SKIP] File not found: $file\n";
-        continue;
-    }
-    echo "[RUNNING] $file ...\n";
-    $cmd = "\"$mysqlExe\" -u root fastfood_db < \"$filePath\" 2>&1";
-    exec($cmd, $output, $returnCode);
-    if ($returnCode === 0) {
-        echo "   -> [OK] Successfully applied $file\n";
-    } else {
-        echo "   -> [WARN/ERROR] Code $returnCode: " . implode("\n   ", $output) . "\n";
-    }
-}
-
-echo "\n--------------------------------------------------------\n";
-echo "VERIFYING CRITICAL COLUMNS AND TABLES:\n";
-echo "--------------------------------------------------------\n";
 
 // Verify users columns
 $userCols = $db->query("DESCRIBE users")->fetchAll(PDO::FETCH_COLUMN);
@@ -76,5 +42,6 @@ foreach ($neededTables as $table) {
 }
 
 echo "\n========================================================\n";
-echo "MIGRATION COMPLETE\n";
+echo "SCHEMA VERIFICATION COMPLETE\n";
+echo "Use database/fastfood_db.sql for a fresh installation.\n";
 echo "========================================================\n";
