@@ -610,4 +610,28 @@ if (!function_exists('ensureShipperReviewsSchema')) {
             error_log('[Reviews::ensureShipperReviewsSchema] ' . $e->getMessage());
         }
     }
+
+    if (!function_exists('ensureOrderReviewModerationSchema')) {
+        function ensureOrderReviewModerationSchema(PDO $db): void
+        {
+            static $checked = false;
+            if ($checked) {
+                return;
+            }
+
+            $column = $db->query("SHOW COLUMNS FROM `reviews` LIKE 'is_approved'")->fetch(PDO::FETCH_ASSOC);
+            if (!$column) {
+                try {
+                    $db->exec("ALTER TABLE `reviews` ADD COLUMN `is_approved` TINYINT(1) NOT NULL DEFAULT 1 AFTER `reply_from_restaurant`");
+                } catch (PDOException $e) {
+                    $column = $db->query("SHOW COLUMNS FROM `reviews` LIKE 'is_approved'")->fetch(PDO::FETCH_ASSOC);
+                    if (!$column) {
+                        throw $e;
+                    }
+                }
+            }
+
+            $checked = true;
+        }
+    }
 }

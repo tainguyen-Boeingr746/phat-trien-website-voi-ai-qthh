@@ -61,6 +61,8 @@ switch ($action) {
         break;
 
     case 'get_all_data':
+        require_once ROOT_PATH . '/helpers/reviews.php';
+        ensureOrderReviewModerationSchema($db);
         $categories = $db->query("SELECT id, name, slug, icon_url, display_order, is_active FROM categories ORDER BY display_order ASC, id ASC")->fetchAll();
         $products = $db->query("SELECT p.id, p.product_code, p.name, p.slug, p.description, p.base_price, p.discount_price, p.is_available, p.is_featured, p.prep_time_minutes, p.image_url, p.category_id, p.restaurant_id, p.options, c.name AS category_name, r.name AS restaurant_name 
                                 FROM products p 
@@ -338,6 +340,18 @@ switch ($action) {
 
             $orderId = (int)$order['id'];
             $previousStatus = strtolower($order['order_status'] ?? '');
+            if (in_array($previousStatus, ['completed', 'delivered'], true)) {
+                $db->rollBack();
+                if ($orderDbStatus === 'completed') {
+                    jsonSuccess('Đơn hàng đã hoàn thành; trạng thái được giữ nguyên.', [
+                        'order_id' => $orderId,
+                        'order_code' => $orderCode,
+                        'previous_status' => $previousStatus,
+                        'order_status' => $previousStatus,
+                    ]);
+                }
+                jsonError('Đơn hàng đã hoàn thành, không thể thay đổi trạng thái.', 409);
+            }
             if ($orderDbStatus === 'completed') {
                 $upStmt = $db->prepare("UPDATE orders SET order_status = ?, payment_status = CASE WHEN LOWER(payment_method) = 'cod' THEN 'completed' ELSE payment_status END, completed_at = IFNULL(completed_at, NOW()), updated_at = NOW() WHERE id = ?");
             } elseif ($orderDbStatus === 'cancelled') {
@@ -1372,8 +1386,99 @@ switch ($action) {
         break;
 
     // =========================================================================
-    // PRODUCT REVIEWS MANAGEMENT ACTIONS (ADMIN & STAFF)
+    // CUSTOMER REVIEW MANAGEMENT ACTIONS (ADMIN & STAFF)
     // =========================================================================
+    case 'get_order_reviews':
+        require_once ROOT_PATH . '/helpers/reviews.php';
+        ensureOrderReviewModerationSchema($db);
+        $orderReviews = $db->query("
+            SELECT r.*, o.order_code, res.name AS restaurant_name, u.full_name AS customer_name
+            FROM reviews r
+            LEFT JOIN orders o ON r.order_id = o.id
+            LEFT JOIN restaurants res ON r.restaurant_id = res.id
+            LEFT JOIN users u ON r.user_id = u.id
+            ORDER BY r.created_at DESC, r.id DESC
+            LIMIT 200
+        ")->fetchAll(PDO::FETCH_ASSOC);
+        jsonSuccess('Lấy danh sách đánh giá quán thành công.', ['order_reviews' => $orderReviews]);
+        break;
+
+    case 'reply_order_review':
+        require_once ROOT_PATH . '/helpers/reviews.php';
+        ensureOrderReviewModerationSchema($db);
+        $reviewId = filter_var($body['review_id'] ?? null, FILTER_VALIDATE_INT);
+        $reply = trim((string)($body['reply_content'] ?? ''));
+        if ($reviewId === false || $reviewId <= 0 || $reply === '') {
+            jsonError('Thiếu ID đánh giá hoặc nội dung phản hồi.');
+        }
+        if (mb_strlen($reply, 'UTF-8') > 3000) {
+            jsonError('Nội dung phản hồi không được vượt quá 3.000 ký tự.');
+        }
+
+        $reviewStmt = $db->prepare("
+            SELECT r.user_id, o.order_code
+            FROM reviews r
+            LEFT JOIN orders o ON r.order_id = o.id
+            WHERE r.id = ?
+            LIMIT 1
+        ");
+        $reviewStmt->execute([$reviewId]);
+        $review = $reviewStmt->fetch(PDO::FETCH_ASSOC);
+        if (!$review) {
+            jsonError('Không tìm thấy đánh giá.', 404);
+        }
+
+        $replyStmt = $db->prepare('UPDATE reviews SET reply_from_restaurant = ?, updated_at = NOW() WHERE id = ?');
+        $replyStmt->execute([$reply, $reviewId]);
+        if (!empty($review['user_id'])) {
+            createUserNotification(
+                $db,
+                (int)$review['user_id'],
+                'Admin đã phản hồi đánh giá của bạn',
+                mb_strimwidth($reply, 0, 140, '...', 'UTF-8'),
+                'admin_update',
+                [
+                    'category' => 'admin_update',
+                    'url' => 'order-tracking.php?id=' . urlencode((string)($review['order_code'] ?? '')),
+                ]
+            );
+        }
+        jsonSuccess('Đã gửi phản hồi tới khách hàng.', ['reply_content' => $reply]);
+        break;
+
+    case 'toggle_order_review':
+        require_once ROOT_PATH . '/helpers/reviews.php';
+        ensureOrderReviewModerationSchema($db);
+        $reviewId = filter_var($body['review_id'] ?? null, FILTER_VALIDATE_INT);
+        if ($reviewId === false || $reviewId <= 0) {
+            jsonError('ID đánh giá không hợp lệ.');
+        }
+        $reviewStmt = $db->prepare('SELECT is_approved FROM reviews WHERE id = ? LIMIT 1');
+        $reviewStmt->execute([$reviewId]);
+        $review = $reviewStmt->fetch(PDO::FETCH_ASSOC);
+        if (!$review) {
+            jsonError('Không tìm thấy đánh giá.', 404);
+        }
+
+        $newValue = (int)$review['is_approved'] === 1 ? 0 : 1;
+        $toggleStmt = $db->prepare('UPDATE reviews SET is_approved = ?, updated_at = NOW() WHERE id = ?');
+        $toggleStmt->execute([$newValue, $reviewId]);
+        jsonSuccess($newValue ? 'Đã hiển thị đánh giá.' : 'Đã ẩn đánh giá.', ['is_approved' => $newValue]);
+        break;
+
+    case 'delete_order_review':
+        $reviewId = filter_var($body['review_id'] ?? null, FILTER_VALIDATE_INT);
+        if ($reviewId === false || $reviewId <= 0) {
+            jsonError('ID đánh giá không hợp lệ.');
+        }
+        $deleteStmt = $db->prepare('DELETE FROM reviews WHERE id = ?');
+        $deleteStmt->execute([$reviewId]);
+        if ($deleteStmt->rowCount() === 0) {
+            jsonError('Không tìm thấy đánh giá.', 404);
+        }
+        jsonSuccess('Đã xóa đánh giá quán.');
+        break;
+
     case 'get_product_reviews':
         require_once ROOT_PATH . '/helpers/reviews.php';
         ensureProductReviewsSchema($db);
