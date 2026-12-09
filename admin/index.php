@@ -11158,6 +11158,14 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
               <p class="panel-subtitle" id="table-subtitle">Danh sách sản phẩm được cập nhật mới nhất</p>
             </div>
             <div class="panel-filters" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <div id="categories-view-toggle" hidden role="group" aria-label="Chế độ hiển thị danh mục" style="display:none;align-items:center;gap:8px;">
+                <button type="button" class="banner-tab-btn primary-button" data-categories-view="table" style="height:38px;padding:0 14px;border-radius:10px;font-size:13px;font-weight:700;display:inline-flex;align-items:center;gap:6px;">
+                  <?= ffIcon('list', 15) ?><span>Danh Sách</span>
+                </button>
+                <button type="button" class="banner-tab-btn secondary-button" data-categories-view="cards" style="height:38px;padding:0 14px;border-radius:10px;font-size:13px;font-weight:700;display:inline-flex;align-items:center;gap:6px;">
+                  <?= ffIcon('image', 15) ?><span>Giao Diện Thẻ</span>
+                </button>
+              </div>
               <button type="button" class="secondary-button" id="toggle-bulk-discount-btn" hidden style="display:none;align-items:center;gap:6px;height:38px;padding:0 14px;border-radius:10px;font-size:12.5px;font-weight:700;">
                 <?= ffIcon('sparkles', 14) ?><span>Giảm giá gốc hàng loạt</span>
               </button>
@@ -11202,10 +11210,14 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
               <tbody id="table-body"></tbody>
             </table>
           </div>
+          <div class="bn-cards-grid" id="categories-cards-grid" hidden style="padding:16px 20px;"></div>
           <div class="table-footer">
             <span class="result-count" id="result-count" aria-live="polite"></span>
             <nav class="pagination" id="pagination" aria-label="Phân trang"></nav>
           </div>
+        </section>
+        <section class="table-panel detail-page-section" id="detail-page-section" aria-label="Chi tiết bản ghi" hidden>
+          <div id="detail-page-body" style="padding:20px 24px;"></div>
         </section>
         <section class="chat-inbox" id="chat-inbox" aria-label="Hộp thư tin nhắn khách hàng" hidden>
           <aside class="chat-inbox-panel" aria-label="Danh sách hội thoại khách hàng">
@@ -13518,6 +13530,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
       };
 
       let activeSection = 'dashboard';
+      let categoriesViewMode = 'table';
       let currentPage = 1;
       let searchTerm = '';
       let statusFilter = '';
@@ -15226,6 +15239,21 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           /^data:image\/(png|jpeg|webp|gif);base64,/i.test(resolved);
       }
 
+      const categoriesViewToggle = document.getElementById('categories-view-toggle');
+      const categoriesCardsGrid = document.getElementById('categories-cards-grid');
+      const tableWrapEl = document.querySelector('.table-panel .table-wrap');
+      categoriesViewToggle?.querySelectorAll('[data-categories-view]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          categoriesViewMode = btn.dataset.categoriesView === 'cards' ? 'cards' : 'table';
+          categoriesViewToggle.querySelectorAll('[data-categories-view]').forEach((b) => {
+            const isActive = b === btn;
+            b.classList.toggle('primary-button', isActive);
+            b.classList.toggle('secondary-button', !isActive);
+          });
+          renderTable();
+        });
+      });
+
       function renderTable() {
         closeOrderStatusMenus();
         const section = sections[activeSection];
@@ -15237,6 +15265,54 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         const first = (currentPage - 1) * pageSize;
         const visibleRecords = records.slice(first, first + pageSize);
         const columns = schema.columns;
+
+        const isCategories = activeSection === 'categories';
+        if (categoriesViewToggle) {
+          categoriesViewToggle.hidden = !isCategories;
+          categoriesViewToggle.style.display = isCategories ? 'inline-flex' : 'none';
+        }
+        const showCards = isCategories && categoriesViewMode === 'cards';
+        if (tableWrapEl) tableWrapEl.hidden = showCards;
+        if (categoriesCardsGrid) categoriesCardsGrid.hidden = !showCards;
+
+        if (showCards && categoriesCardsGrid) {
+          if (!visibleRecords.length) {
+            categoriesCardsGrid.innerHTML = '<p class="empty-state" style="grid-column:1/-1; text-align:center; padding:28px;">Không tìm thấy danh mục phù hợp.</p>';
+          } else {
+            categoriesCardsGrid.innerHTML = visibleRecords.map((record) => {
+              const iconUrl = resolveAdminMediaUrl(record.icon);
+              const hasImg = iconUrl && isSafeAdminMediaUrl(record.icon);
+              const thumbHtml = hasImg
+                ? `<img src="${escapeHtml(iconUrl)}" alt="${escapeHtml(record.name || '')}" style="width:60px; height:60px; border-radius:12px; object-fit:cover; border:1px solid #e2e8f0; flex-shrink:0;">`
+                : `<span class="product-thumb-placeholder" style="width:60px; height:60px; font-size:24px; flex-shrink:0;" aria-hidden="true">${ffIcon('folder', 22)}</span>`;
+              return `
+                <article style="background:#ffffff; border:1px solid #e2e8f0; border-radius:16px; padding:16px; display:flex; flex-direction:column; gap:12px; box-shadow:0 4px 14px rgba(15,23,42,0.03);">
+                  <div style="display:flex; align-items:center; gap:12px;">
+                    ${thumbHtml}
+                    <div style="min-width:0; flex:1;">
+                      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:4px;">
+                        <strong style="font-size:15px; color:#0f172a;">${escapeHtml(record.name || '')}</strong>
+                        <span class="count-chip">${escapeHtml(record.itemCount || 0)} món</span>
+                      </div>
+                      <span class="status-badge ${statusClass(record.status)}">${escapeHtml(record.status || '')}</span>
+                    </div>
+                  </div>
+                  <p style="margin:0; font-size:13px; color:#64748b; line-height:1.45;">${escapeHtml(record.description || 'Chưa có mô tả.')}</p>
+                  <div class="row-actions" style="margin-top:auto; padding-top:10px; border-top:1px solid #f1f5f9; justify-content:flex-end;">
+                    <button class="action-button" type="button" data-action="detail" data-id="${escapeHtml(record.id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>Chi tiết</button>
+                    <button class="action-button" type="button" data-action="edit" data-id="${escapeHtml(record.id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m14 5 5 5M4 20l4.5-1 11-11a2.1 2.1 0 0 0-3-3l-11 11z"/></svg>Sửa</button>
+                    <button class="action-button delete" type="button" data-action="delete" data-id="${escapeHtml(record.id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M5 7l1 14h12l1-14M9 7V4h6v3"/></svg>Xóa</button>
+                  </div>
+                </article>
+              `;
+            }).join('');
+          }
+          const from = records.length ? first + 1 : 0;
+          const to = Math.min(first + pageSize, records.length);
+          document.getElementById('result-count').textContent = `Hiển thị ${from}–${to} trong tổng số ${records.length} ${schema.singular}`;
+          renderPagination(pages);
+          return;
+        }
 
         tableHead.innerHTML = columns.map((column) => `<th scope="col">${escapeHtml(column.label)}</th>`).join('') + '<th scope="col" style="text-align:center">Thao tác</th>';
         if (!visibleRecords.length) {
@@ -15467,6 +15543,8 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
       });
 
       function renderSection() {
+        const detailPageSection = document.getElementById('detail-page-section');
+        if (detailPageSection) detailPageSection.hidden = true;
         const shipperEarningsSettings = document.getElementById('shipper-earnings-settings');
         if (shipperEarningsSettings) shipperEarningsSettings.hidden = activeSection !== 'orders';
         document.querySelectorAll('.nav-item').forEach((btn) => {
@@ -16235,7 +16313,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         }
       });
 
-      tableBody.addEventListener('click', async (event) => {
+      async function handleTableActionClick(event) {
         const button = event.target.closest('[data-action]');
         if (!button) return;
         const collection = sections[activeSection].collection;
@@ -16264,7 +16342,9 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           renderAll();
           showToast(`Đã xóa ${schemas[collection].singular}.`);
         }
-      });
+      }
+      tableBody.addEventListener('click', handleTableActionClick);
+      categoriesCardsGrid?.addEventListener('click', handleTableActionClick);
       document.getElementById('pagination').addEventListener('click', (event) => {
         const button = event.target.closest('[data-page]');
         if (!button || button.disabled) return;
@@ -16410,7 +16490,13 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
       });
 
       const detailDialog = document.getElementById('detail-dialog');
-      const closeDetailDialog = () => detailDialog?.close();
+      const detailPageSection = document.getElementById('detail-page-section');
+      const detailPageBody = document.getElementById('detail-page-body');
+      const closeDetailDialog = () => {
+        detailDialog?.close();
+        if (detailPageSection) detailPageSection.hidden = true;
+        renderSection();
+      };
       document.getElementById('detail-dialog-close')?.addEventListener('click', closeDetailDialog);
       document.getElementById('detail-dialog-ok-btn')?.addEventListener('click', closeDetailDialog);
       detailDialog?.addEventListener('click', (event) => {
@@ -16418,24 +16504,57 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
       });
 
       function openDetailModal(collection, record, backToCategory = null) {
-        if (!detailDialog || !record) return;
-        const titleEl = document.getElementById('detail-dialog-title');
-        const subEl = document.getElementById('detail-dialog-subtitle');
-        const bodyEl = document.getElementById('detail-dialog-body');
-        const editBtn = document.getElementById('detail-dialog-edit-btn');
-
+        if (!detailPageSection || !detailPageBody || !record) return;
         const canEdit = !(collection === 'users' && !isSuperAdmin);
-        if (editBtn) {
-          editBtn.style.display = canEdit ? 'inline-flex' : 'none';
-          editBtn.onclick = () => {
-            closeDetailDialog();
-            if (collection === 'products' && backToCategory) {
-              activeSection = 'products';
-              renderSection();
-            }
-            openForm(record);
-          };
+        const goBack = () => {
+          if (collection === 'products' && backToCategory) {
+            openDetailModal('categories', backToCategory);
+          } else {
+            detailPageSection.hidden = true;
+            renderSection();
+          }
+        };
+        const goEdit = () => {
+          if (collection === 'products' && backToCategory) {
+            activeSection = 'products';
+          }
+          detailPageSection.hidden = true;
+          renderSection();
+          openForm(record);
+        };
+
+        document.getElementById('dashboard-stats').hidden = true;
+        document.getElementById('section-purpose').hidden = true;
+        document.getElementById('sales-analytics').hidden = true;
+        const shipperEarningsSettings = document.getElementById('shipper-earnings-settings');
+        if (shipperEarningsSettings) shipperEarningsSettings.hidden = true;
+        const lifetimeStatsPanel = document.getElementById('web-stats-lifetime-panel');
+        if (lifetimeStatsPanel) lifetimeStatsPanel.hidden = true;
+        const addButton = document.getElementById('add-button');
+        if (addButton) {
+          addButton.hidden = true;
+          addButton.style.display = 'none';
         }
+        tablePanel.hidden = true;
+        chatInbox.hidden = true;
+        reviewsSection.hidden = true;
+        if (aiBotSection) aiBotSection.hidden = true;
+        if (bestsellerSection) bestsellerSection.hidden = true;
+        if (flashSaleSection) flashSaleSection.hidden = true;
+        if (bannersSection) bannersSection.hidden = true;
+        if (adPopupsSection) adPopupsSection.hidden = true;
+        if (statsSection) statsSection.hidden = true;
+        if (footerSettingsSection) footerSettingsSection.hidden = true;
+        if (membershipSection) membershipSection.hidden = true;
+        const vouchersSection = document.getElementById('vouchers-section');
+        if (vouchersSection) vouchersSection.hidden = true;
+        detailPageSection.hidden = false;
+
+        const titleEl = document.getElementById('page-title');
+        const subEl = document.getElementById('page-description');
+        const breadcrumbEl = document.getElementById('breadcrumb');
+        const bodyEl = detailPageBody;
+        if (breadcrumbEl) breadcrumbEl.textContent = (sections[activeSection]?.title || 'Quản lý') + ' / Chi tiết';
 
         if (collection === 'categories') {
           titleEl.textContent = `Chi tiết danh mục: ${record.name || ''}`;
@@ -16785,12 +16904,28 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           bodyEl.innerHTML = `${rows}${extraCreated}${extraDesc}`;
         }
 
-        if (detailDialog.open) detailDialog.close();
-        if (typeof detailDialog.showModal === 'function') {
-          detailDialog.showModal();
-        } else {
-          detailDialog.setAttribute('open', '');
+        const actionBar = document.createElement('div');
+        actionBar.style.cssText = 'display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:18px;padding-bottom:14px;border-bottom:1px solid #e2e8f0;';
+        const backBtn = document.createElement('button');
+        backBtn.type = 'button';
+        backBtn.className = 'secondary-button';
+        backBtn.style.cssText = 'height:38px;padding:0 16px;font-weight:700;';
+        backBtn.textContent = (collection === 'products' && backToCategory)
+          ? `← Quay lại danh mục "${backToCategory.name || ''}"`
+          : '← Quay lại';
+        backBtn.addEventListener('click', goBack);
+        actionBar.appendChild(backBtn);
+        if (canEdit) {
+          const editBtnTop = document.createElement('button');
+          editBtnTop.type = 'button';
+          editBtnTop.className = 'primary-button';
+          editBtnTop.style.cssText = 'height:38px;padding:0 16px;font-weight:700;';
+          editBtnTop.textContent = collection === 'orders' ? '✎ Cập nhật đơn' : '✎ Chỉnh sửa';
+          editBtnTop.addEventListener('click', goEdit);
+          actionBar.appendChild(editBtnTop);
         }
+        bodyEl.prepend(actionBar);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
       }
 
       const sidebar = document.getElementById('sidebar');
