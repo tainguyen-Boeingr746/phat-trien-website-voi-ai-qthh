@@ -96,15 +96,38 @@ class RealtimeController extends BaseController {
         }
 
         $orderId = (int)$order['id'];
+        $currentStatus = strtolower((string)$order['order_status']);
+        if (in_array($currentStatus, ['completed', 'delivered'], true)) {
+            if ($orderDbStatus === 'completed') {
+                $this->sendSuccess('Đơn hàng đã hoàn thành; trạng thái được giữ nguyên.', [
+                    'orderCode' => $cleanCode,
+                    'status' => $currentStatus,
+                ]);
+                return;
+            }
+            $this->sendError('Đơn hàng đã hoàn thành, không thể thay đổi trạng thái.', HttpStatusCodes::CONFLICT);
+            return;
+        }
+        if ($orderDbStatus === $currentStatus) {
+            $this->sendSuccess('Trạng thái đơn hàng không thay đổi.', [
+                'orderCode' => $cleanCode,
+                'status' => $currentStatus,
+            ]);
+            return;
+        }
 
         if ($orderDbStatus === 'completed') {
-            $stmt = $db->prepare("UPDATE orders SET order_status = ?, completed_at = IFNULL(completed_at, NOW()), updated_at = NOW() WHERE id = ?");
+            $stmt = $db->prepare("UPDATE orders SET order_status = ?, completed_at = IFNULL(completed_at, NOW()), updated_at = NOW() WHERE id = ? AND LOWER(order_status) NOT IN ('completed', 'delivered')");
         } elseif ($orderDbStatus === 'cancelled') {
-            $stmt = $db->prepare("UPDATE orders SET order_status = ?, cancelled_at = IFNULL(cancelled_at, NOW()), cancellation_reason = IFNULL(cancellation_reason, 'Admin cập nhật hủy đơn'), updated_at = NOW() WHERE id = ?");
+            $stmt = $db->prepare("UPDATE orders SET order_status = ?, cancelled_at = IFNULL(cancelled_at, NOW()), cancellation_reason = IFNULL(cancellation_reason, 'Admin cập nhật hủy đơn'), updated_at = NOW() WHERE id = ? AND LOWER(order_status) NOT IN ('completed', 'delivered')");
         } else {
-            $stmt = $db->prepare("UPDATE orders SET order_status = ?, updated_at = NOW() WHERE id = ?");
+            $stmt = $db->prepare("UPDATE orders SET order_status = ?, updated_at = NOW() WHERE id = ? AND LOWER(order_status) NOT IN ('completed', 'delivered')");
         }
         $stmt->execute([$orderDbStatus, $orderId]);
+        if ($stmt->rowCount() !== 1) {
+            $this->sendError('Đơn hàng đã hoàn thành hoặc vừa được cập nhật. Vui lòng tải lại.', HttpStatusCodes::CONFLICT);
+            return;
+        }
 
         $rStmt = $db->prepare("UPDATE realtime_orders SET status = ?, updated_at = NOW() WHERE order_code = ?");
         $rStmt->execute([$rtDbStatus, $cleanCode]);

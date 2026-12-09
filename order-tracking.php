@@ -15,8 +15,9 @@ $currentUser = currentUser();
 $isManager = isAdminOrStaff();
 
 function canCustomerModifyOrder(array $ordRow, $currentUser, bool $isManager): bool {
-    if ($isManager) return true;
     $status = strtolower((string)($ordRow['order_status'] ?? ''));
+    if (in_array($status, ['completed', 'delivered'], true)) return false;
+    if ($isManager) return true;
     if (!in_array($status, ['', 'placed', 'confirmed', 'pending', 'awaiting_payment'], true)) {
         return false;
     }
@@ -40,8 +41,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action_cancel'])) {
             : ($reasonPreset !== '' ? $reasonPreset : 'Khách hàng tự hủy trên website');
         $reason = mb_substr($reason, 0, 240);
 
-        $cancelStmt = $db->prepare("UPDATE orders SET order_status = 'cancelled', cancellation_reason = ?, cancelled_at = NOW(), updated_at = NOW() WHERE id = ?");
+        $cancelStmt = $db->prepare("UPDATE orders SET order_status = 'cancelled', cancellation_reason = ?, cancelled_at = NOW(), updated_at = NOW() WHERE id = ? AND LOWER(order_status) NOT IN ('completed', 'delivered')");
         $cancelStmt->execute([$reason, $ordRow['id']]);
+        if ($cancelStmt->rowCount() !== 1) {
+            $_SESSION['tracking_flash'] = ['type' => 'error', 'msg' => 'Đơn hàng đã hoàn thành hoặc trạng thái vừa thay đổi, không thể hủy.'];
+            header('Location: ' . getUrl('order-tracking.php?id=' . urlencode($orderCode)));
+            exit;
+        }
 
         try {
             $cancelRt = $db->prepare("UPDATE realtime_orders SET status = 'cancelled', updated_at = NOW() WHERE order_code = ?");

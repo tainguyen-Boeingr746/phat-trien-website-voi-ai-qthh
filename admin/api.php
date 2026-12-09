@@ -340,6 +340,18 @@ switch ($action) {
 
             $orderId = (int)$order['id'];
             $previousStatus = strtolower($order['order_status'] ?? '');
+            if (in_array($previousStatus, ['completed', 'delivered'], true)) {
+                $db->rollBack();
+                if ($orderDbStatus === 'completed') {
+                    jsonSuccess('Đơn hàng đã hoàn thành; trạng thái được giữ nguyên.', [
+                        'order_id' => $orderId,
+                        'order_code' => $orderCode,
+                        'previous_status' => $previousStatus,
+                        'order_status' => $previousStatus,
+                    ]);
+                }
+                jsonError('Đơn hàng đã hoàn thành, không thể thay đổi trạng thái.', 409);
+            }
             if ($orderDbStatus === 'completed') {
                 $upStmt = $db->prepare("UPDATE orders SET order_status = ?, payment_status = CASE WHEN LOWER(payment_method) = 'cod' THEN 'completed' ELSE payment_status END, completed_at = IFNULL(completed_at, NOW()), updated_at = NOW() WHERE id = ?");
             } elseif ($orderDbStatus === 'cancelled') {

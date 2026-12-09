@@ -14,9 +14,9 @@ $db = getDB();
 
 // Xử lý chuyển sang COD nếu khách yêu cầu
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['switch_to_cod'])) {
-    $upStmt = $db->prepare("UPDATE orders SET payment_method = 'cod', payment_status = 'pending', order_status = 'pending' WHERE order_code = ?");
+    $upStmt = $db->prepare("UPDATE orders SET payment_method = 'cod', payment_status = 'pending', order_status = 'pending' WHERE order_code = ? AND LOWER(order_status) NOT IN ('completed', 'delivered')");
     $upStmt->execute([$orderCode]);
-    $upRt = $db->prepare("UPDATE realtime_orders SET status = 'pending' WHERE order_code = ?");
+    $upRt = $db->prepare("UPDATE realtime_orders SET status = 'pending' WHERE order_code = ? AND LOWER(status) NOT IN ('completed', 'delivered')");
     $upRt->execute([$orderCode]);
     header('Location: ' . getUrl("order-tracking.php?id=" . urlencode($orderCode)));
     exit;
@@ -26,7 +26,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['switch_to_cod'])) {
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_paid'])) {
     $upStmt = $db->prepare("UPDATE orders SET payment_status = 'completed', order_status = CASE WHEN order_status IN ('awaiting_payment', 'pending', 'placed') THEN 'preparing' ELSE order_status END, confirmed_at = COALESCE(confirmed_at, NOW()), updated_at = NOW() WHERE order_code = ?");
     $upStmt->execute([$orderCode]);
-    $upRt = $db->prepare("UPDATE realtime_orders SET status = 'preparing', updated_at = NOW() WHERE order_code = ?");
+    $upRt = $db->prepare("UPDATE realtime_orders SET status = CASE WHEN status IN ('awaiting_payment', 'pending', 'placed') THEN 'preparing' ELSE status END, updated_at = NOW() WHERE order_code = ?");
     $upRt->execute([$orderCode]);
     $upRp = $db->prepare("UPDATE realtime_payments SET status = 'completed', paid_at = NOW(), updated_at = NOW() WHERE order_code = ?");
     $upRp->execute([$orderCode]);

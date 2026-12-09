@@ -9318,6 +9318,16 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
       transform: none;
     }
 
+    .order-status-locked {
+      cursor: not-allowed;
+      opacity: .9;
+    }
+
+    .order-status-locked:hover {
+      transform: none;
+      box-shadow: none;
+    }
+
     .order-status-trigger-chevron {
       width: 14px;
       height: 14px;
@@ -15159,6 +15169,11 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         return status === 'Đã giao' ? 'Hoàn thành' : status;
       }
 
+      function isCompletedOrderStatus(status) {
+        const value = String(status || '').toLocaleLowerCase('vi');
+        return ['completed', 'delivered', 'đã giao', 'hoàn thành'].includes(value);
+      }
+
       function updateOrderStatusPicker(picker, status) {
         if (!picker) return;
         const trigger = picker.querySelector('[data-status-menu-toggle]');
@@ -15625,6 +15640,9 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
               if (column.key === 'status') {
                 const canChangeStatus = collection === 'orders';
                 if (canChangeStatus && Array.isArray(schema.statusOptions) && schema.statusOptions.length) {
+                  if (isCompletedOrderStatus(value)) {
+                    return `<td><span class="order-status-trigger ${orderStatusTone(value)} order-status-locked" aria-disabled="true" aria-label="Đơn hàng đã hoàn thành; trạng thái đã khóa" title="Đơn hàng đã hoàn thành; không thể đổi trạng thái"><span>${escapeHtml(orderStatusLabel(value))}</span>${ffIcon('lock', 14)}</span></td>`;
+                  }
                   const statusOpts = schema.statusOptions.includes(value) ? schema.statusOptions : [value, ...schema.statusOptions].filter(Boolean);
                   const statusOptionsHtml = statusOpts.map((opt) => {
                     const selected = opt === value;
