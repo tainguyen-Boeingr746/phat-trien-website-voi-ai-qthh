@@ -38,6 +38,16 @@ if (preg_match('#^/api/v1(?:/|$)#', $uri)) {
     exit;
 }
 
+// 2b. Chuẩn endpoint VietQR.vn API Service (hỗ trợ có hoặc không có prefix /vqr)
+if (preg_match('#^/(?:vqr/)?api/token_generate/?$#', $uri)) {
+    require_once __DIR__ . '/api/vietqr-token.php';
+    exit;
+}
+if (preg_match('#^/(?:vqr/)?bank/api/(?:test/)?transaction-(?:sync|callback)/?$#', $uri)) {
+    require_once __DIR__ . '/api/vietqr-webhook.php';
+    exit;
+}
+
 // 3. Phục vụ file tĩnh có sẵn (css, js, ảnh, fonts...)
 $filePath = __DIR__ . $uri;
 if ($uri !== '/' && file_exists($filePath) && !is_dir($filePath)) {
