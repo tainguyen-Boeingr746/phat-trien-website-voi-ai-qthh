@@ -44,7 +44,7 @@ phat-trien-website-voi-ai-qthh/
 ├── config/                 # env.php (đọc .env), config.php (BASE_URL, VietQR), database.php (PDO)
 ├── cron/                   # Tác vụ định kỳ (tặng voucher sinh nhật)
 ├── css/                    # Hệ thống CSS module hóa
-├── database/               # File SQL gốc (fastfood_db.sql), migration và tool setup_db.php / import_db.bat
+├── database/               # Dump SQL đầy đủ (fastfood_db.sql) và tool setup_db.php / import_db.bat
 ├── docs/                   # Tài liệu thiết kế DB, kiến trúc và API
 ├── helpers/                # Các hàm tiện ích (auth, vietqr, voucher, loyalty, shipping...)
 ├── includes/               # Header, Footer, Chatbot, Modals dùng chung
@@ -104,12 +104,13 @@ VIETQR_VERIFY_CALLBACK=true
 
 1. Đặt source code vào thư mục web (ví dụ `D:\laragon\www\phat-trien-website-voi-ai-qthh`).
 2. Bật **Apache** và **MySQL** trong Laragon/XAMPP.
-3. Khởi tạo & cập nhật Database:
-   - Cách 1: Chạy file `database/import_db.bat` (chọn `1` để cập nhật migration hoặc `2` để cài mới hoàn toàn).
-   - Cách 2: Chạy bằng dòng lệnh PHP CLI:
+3. Khởi tạo Database:
+   - Chạy file `database/import_db.bat` hoặc dòng lệnh PHP CLI:
      ```bash
      php database/setup_db.php
      ```
+   - Lệnh này import dump đầy đủ nếu database chưa có bảng `products`; với database đã tồn tại, lệnh không import lại dump và chỉ chạy một số bước chuẩn hóa. Lệnh này không áp dụng migration để bổ sung bảng/cột còn thiếu, nên chỉ dùng chế độ này khi database đã có schema hiện hành.
+   - Để cài mới hoàn toàn, chọn `2` trong `import_db.bat` hoặc chạy `php database/setup_db.php --fresh`. **Lệnh này xóa database hiện tại trước khi import.**
 4. Truy cập website:
    - Qua Apache: `http://localhost/phat-trien-website-voi-ai-qthh/`
    - Hoặc chạy `start-server.bat` rồi mở `http://127.0.0.1:5000`.
@@ -120,9 +121,8 @@ VIETQR_VERIFY_CALLBACK=true
 
 1. **Upload mã nguồn** lên thư mục `public_html` (hoặc thư mục gốc của domain/subdomain), **không đẩy file `.env` local** nếu thông số DB khác nhau; hãy tạo lại `.env` mới trên hosting từ `.env.example`.
 2. **Tạo Database MySQL** trên hosting và cấu hình `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS` vào `.env`.
-3. **Import Database** qua **phpMyAdmin** (hoặc SSH):
-   - Import file `database/fastfood_db.sql`.
-   - Import bổ sung các file `database/migrate_*.sql` nếu dữ liệu gốc chưa có bảng mới (nếu có quyền SSH, chỉ cần chạy `php database/setup_db.php`).
+3. **Import Database** qua **phpMyAdmin** (hoặc SSH): import file `database/fastfood_db.sql` vào database trống; file gồm schema và dữ liệu seed, đồng thời có thể ghi đè các bảng cùng tên.
+   - Nếu cần tạo lại database bằng CLI, chạy `php database/setup_db.php --fresh`; lệnh này sẽ xóa database trước khi import, vì vậy hãy sao lưu dữ liệu trước.
 4. **Cấp quyền ghi** (`755` hoặc `775`) cho thư mục `uploads/` và `logs/`.
 5. Đảm bảo Apache trên hosting bật **`mod_rewrite`** để file `.htaccess` hoạt động đúng cho `/api/v1/*`, header `Authorization` và trang `404.php`.
 
@@ -139,7 +139,7 @@ VIETQR_VERIFY_CALLBACK=true
 
 ## 6. Tài Khoản Mẫu (Seed Data)
 
-Mật khẩu mặc định của các tài khoản mẫu trong `database/seeds.sql`: **`Admin@123456`** *(hãy đổi mật khẩu hoặc xóa tài khoản mẫu trước khi đưa vào vận hành thật)*.
+Mật khẩu mặc định của các tài khoản mẫu được lưu trong `database/fastfood_db.sql`: **`Admin@123456`** *(hãy đổi mật khẩu hoặc xóa tài khoản mẫu trước khi đưa vào vận hành thật)*.
 
 | Vai trò | Email |
 |---|---|
