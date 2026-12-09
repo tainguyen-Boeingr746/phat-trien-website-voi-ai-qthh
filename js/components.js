@@ -230,7 +230,7 @@ const UIComponents = {
           `}
 
           <!-- Mobile Hamburger -->
-          <button class="mobile-nav-toggle" id="mobile-menu-btn" onclick="UIComponents.toggleMobileMenu()">☰</button>
+          <button class="mobile-nav-toggle" id="mobile-menu-btn" aria-expanded="false" onclick="UIComponents.toggleMobileMenu()"><span class="hamburger-box" aria-hidden="true"><span class="hamburger-line"></span><span class="hamburger-line"></span><span class="hamburger-line"></span></span></button>
         </div>
       </div>
     `;
@@ -360,7 +360,10 @@ const UIComponents = {
     nav.classList.toggle('is-mobile-open', shouldOpen);
     if (btn) {
       btn.setAttribute('aria-expanded', shouldOpen ? 'true' : 'false');
-      btn.textContent = shouldOpen ? '✕' : '☰';
+      btn.classList.toggle('is-open', shouldOpen);
+      if (!btn.querySelector('.hamburger-box')) {
+        btn.textContent = shouldOpen ? '✕' : '☰';
+      }
     }
 
     if (!this._mobileMenuListenersBound) {
@@ -710,13 +713,17 @@ const UIComponents = {
   initMobileBottomCartSync() {
     const navBadge = document.getElementById('nav-cart-badge');
     const mobBadge = document.getElementById('mobile-bottom-cart-badge');
-    if (!navBadge || !mobBadge || this._mobCartObserved) return;
+    const pillBadge = document.getElementById('user-pill-cart-badge');
+    if (!navBadge || (!mobBadge && !pillBadge) || this._mobCartObserved) return;
     this._mobCartObserved = true;
     const sync = () => {
       const txt = (navBadge.textContent || '0').trim();
       const num = parseInt(txt, 10) || 0;
-      mobBadge.textContent = String(num);
-      mobBadge.style.display = num > 0 ? 'flex' : 'none';
+      [mobBadge, pillBadge].forEach((badge) => {
+        if (!badge) return;
+        badge.textContent = String(num);
+        badge.style.display = num > 0 ? 'flex' : 'none';
+      });
     };
     sync();
     if (typeof MutationObserver !== 'undefined') {

@@ -214,6 +214,96 @@ switch ($action) {
         ]);
         break;
 
+    case 'update_order_recipient':
+        $orderCode = preg_replace('/^#/', '', trim((string)($body['orderCode'] ?? '')));
+        $recipientName = trim((string)($body['name'] ?? ''));
+        $recipientPhone = trim((string)($body['phone'] ?? ''));
+        $deliveryAddress = trim((string)($body['address'] ?? ''));
+        $customerNotes = trim((string)($body['notes'] ?? ''));
+        $compactPhone = preg_replace('/[\s().-]+/', '', $recipientPhone);
+
+        if ($orderCode === '' || $recipientName === '' || $recipientPhone === '' || $deliveryAddress === '') {
+            jsonError('Vui lòng nhập mã đơn hàng, tên, số điện thoại và địa chỉ giao.', 400);
+        }
+        if (strlen($recipientName) > 450 || strlen($recipientPhone) > 60 || strlen($deliveryAddress) > 1500 || strlen($customerNotes) > 3000) {
+            jsonError('Thông tin người nhận, địa chỉ hoặc ghi chú vượt quá độ dài cho phép.', 400);
+        }
+        if (!is_string($compactPhone) || !preg_match('/^\+?[0-9]{9,15}$/', $compactPhone)) {
+            jsonError('Số điện thoại người nhận không hợp lệ.', 400);
+        }
+
+        $db->beginTransaction();
+        try {
+            $orderStmt = $db->prepare('SELECT id FROM orders WHERE order_code = ? LIMIT 1 FOR UPDATE');
+            $orderStmt->execute([$orderCode]);
+            $order = $orderStmt->fetch(PDO::FETCH_ASSOC);
+            if (!$order) {
+                throw new DomainException('Không tìm thấy đơn hàng.', 404);
+            }
+
+            $realtimeStmt = $db->prepare('SELECT order_data FROM realtime_orders WHERE order_code = ? LIMIT 1 FOR UPDATE');
+            $realtimeStmt->execute([$orderCode]);
+            $realtimeOrder = $realtimeStmt->fetch(PDO::FETCH_ASSOC);
+            if (!$realtimeOrder && $customerNotes !== '') {
+                throw new DomainException('Không thể lưu ghi chú vì đơn hàng thiếu dữ liệu đồng bộ.', 409);
+            }
+
+            $updateOrderStmt = $db->prepare(
+                'UPDATE orders
+                 SET recipient_name = ?, recipient_phone = ?, delivery_address = ?, updated_at = NOW()
+                 WHERE id = ?'
+            );
+            $updateOrderStmt->execute([$recipientName, $recipientPhone, $deliveryAddress, (int)$order['id']]);
+
+            if ($realtimeOrder) {
+                $orderData = json_decode((string)$realtimeOrder['order_data'], true);
+                if (!is_array($orderData)) {
+                    throw new RuntimeException('Không thể đọc dữ liệu realtime của đơn hàng.');
+                }
+                $recipient = isset($orderData['recipient']) && is_array($orderData['recipient'])
+                    ? $orderData['recipient']
+                    : [];
+                $recipient['name'] = $recipientName;
+                $recipient['phone'] = $recipientPhone;
+                $recipient['address'] = $deliveryAddress;
+                $orderData['customerName'] = $recipientName;
+                $orderData['recipient'] = $recipient;
+                $orderData['phone'] = $recipientPhone;
+                $orderData['address'] = $deliveryAddress;
+                $orderData['deliveryAddress'] = $deliveryAddress;
+                $orderData['notes'] = $customerNotes;
+
+                $encodedOrderData = json_encode($orderData, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                if ($encodedOrderData === false) {
+                    throw new RuntimeException('Không thể mã hóa dữ liệu đơn hàng.');
+                }
+                $updateRealtimeStmt = $db->prepare(
+                    'UPDATE realtime_orders SET order_data = ?, updated_at = NOW() WHERE order_code = ?'
+                );
+                $updateRealtimeStmt->execute([$encodedOrderData, $orderCode]);
+            }
+
+            $db->commit();
+        } catch (Throwable $e) {
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
+            if ($e instanceof DomainException) {
+                jsonError($e->getMessage(), $e->getCode() ?: 409);
+            }
+            error_log('[Admin API update_order_recipient] ' . $e->getMessage());
+            jsonError('Không thể cập nhật thông tin người nhận lúc này.', 500);
+        }
+
+        jsonSuccess('Đã cập nhật thông tin người nhận.', [
+            'orderCode' => $orderCode,
+            'name' => $recipientName,
+            'phone' => $recipientPhone,
+            'address' => $deliveryAddress,
+            'notes' => $customerNotes,
+        ]);
+        break;
+
     case 'update_order_status':
         $rawOrderCode = trim($body['orderCode'] ?? $body['order_code'] ?? $_POST['orderCode'] ?? $_POST['order_code'] ?? $_GET['orderCode'] ?? '');
         $rawStatus = trim($body['status'] ?? $body['order_status'] ?? $_POST['status'] ?? $_POST['order_status'] ?? $_GET['status'] ?? '');
@@ -327,6 +417,7 @@ switch ($action) {
     case 'save_product':
         $id          = (int)($body['id'] ?? 0);
         $name        = trim($body['name'] ?? '');
+        $description = trim((string)($body['description'] ?? ''));
         $basePrice   = (float)($body['basePrice'] ?? $body['price'] ?? 0);
         $discountPrice = (float)($body['discountPrice'] ?? 0);
         $categoryId  = (int)($body['categoryId'] ?? 1);
@@ -409,11 +500,11 @@ switch ($action) {
 
         if ($id > 0) {
             if ($optionsJson !== null) {
-                $stmt = $db->prepare("UPDATE products SET name = ?, base_price = ?, discount_price = ?, category_id = ?, image_url = ?, is_available = ?, options = ?, updated_at = NOW() WHERE id = ?");
-                $stmt->execute([$name, $basePrice, $discountPrice, $categoryId, $imageUrl, $isAvailable, $optionsJson, $id]);
+                $stmt = $db->prepare("UPDATE products SET name = ?, description = ?, base_price = ?, discount_price = ?, category_id = ?, image_url = ?, is_available = ?, options = ?, updated_at = NOW() WHERE id = ?");
+                $stmt->execute([$name, $description, $basePrice, $discountPrice, $categoryId, $imageUrl, $isAvailable, $optionsJson, $id]);
             } else {
-                $stmt = $db->prepare("UPDATE products SET name = ?, base_price = ?, discount_price = ?, category_id = ?, image_url = ?, is_available = ?, updated_at = NOW() WHERE id = ?");
-                $stmt->execute([$name, $basePrice, $discountPrice, $categoryId, $imageUrl, $isAvailable, $id]);
+                $stmt = $db->prepare("UPDATE products SET name = ?, description = ?, base_price = ?, discount_price = ?, category_id = ?, image_url = ?, is_available = ?, updated_at = NOW() WHERE id = ?");
+                $stmt->execute([$name, $description, $basePrice, $discountPrice, $categoryId, $imageUrl, $isAvailable, $id]);
             }
             $syncGallery($db, $id, $galleryList, $hasGalleryPayload);
             if ($isAvailable === 1) {
@@ -427,8 +518,8 @@ switch ($action) {
             }
             jsonSuccess('Cập nhật món ăn và biến thể tùy chọn thành công!', ['id' => $id, 'gallery' => $galleryList]);
         } else {
-            $stmt = $db->prepare("INSERT INTO products (name, slug, restaurant_id, category_id, base_price, discount_price, image_url, is_available, options, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())");
-            $stmt->execute([$name, $slug, $restaurantId, $categoryId, $basePrice, $discountPrice, $imageUrl, $isAvailable, $optionsJson]);
+            $stmt = $db->prepare("INSERT INTO products (name, slug, description, restaurant_id, category_id, base_price, discount_price, image_url, is_available, options, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())");
+            $stmt->execute([$name, $slug, $description, $restaurantId, $categoryId, $basePrice, $discountPrice, $imageUrl, $isAvailable, $optionsJson]);
             $newId = (int)$db->lastInsertId();
             $syncGallery($db, $newId, $galleryList, true);
             if ($isAvailable === 1 && $newId > 0) {
@@ -594,19 +685,47 @@ switch ($action) {
     case 'save_user':
         requireAdmin(); // Chỉ Admin mới có quyền sửa người dùng
         $id     = (int)($body['id'] ?? 0);
+        $name   = trim((string)($body['name'] ?? ''));
+        $email  = strtolower(trim((string)($body['email'] ?? '')));
+        $phone  = trim((string)($body['phone'] ?? ''));
         $roleId = (int)($body['roleId'] ?? 2);
         $status = trim($body['status'] ?? 'active');
 
         if ($id <= 0) jsonError('Thiếu ID người dùng.');
-        if ($id === $currentUser['id']) jsonError('Không thể tự hạ quyền của chính bạn.');
+        if ($id === (int)($currentUser['id'] ?? 0)) jsonError('Không thể tự hạ quyền của chính bạn.');
+        if ($name === '' || mb_strlen($name, 'UTF-8') > 150) {
+            jsonError('Họ tên không được để trống và tối đa 150 ký tự.');
+        }
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 191) {
+            jsonError('Email không hợp lệ.');
+        }
+        if (strlen($phone) > 20) {
+            jsonError('Số điện thoại không được vượt quá 20 ký tự.');
+        }
+        if (!in_array($status, ['active', 'inactive', 'banned'], true)) {
+            jsonError('Trạng thái người dùng không hợp lệ.');
+        }
 
-        $stmt = $db->prepare("UPDATE users SET role_id = ?, status = ?, updated_at = NOW() WHERE id = ?");
-        $stmt->execute([$roleId, $status, $id]);
-        jsonSuccess('Cập nhật phân quyền người dùng thành công!');
+        $emailStmt = $db->prepare("SELECT id FROM users WHERE email = ? AND id <> ? LIMIT 1");
+        $emailStmt->execute([$email, $id]);
+        if ($emailStmt->fetchColumn()) {
+            jsonError('Email này đã được sử dụng bởi tài khoản khác.');
+        }
+        if ($phone !== '') {
+            $phoneStmt = $db->prepare("SELECT id FROM users WHERE phone = ? AND id <> ? LIMIT 1");
+            $phoneStmt->execute([$phone, $id]);
+            if ($phoneStmt->fetchColumn()) {
+                jsonError('Số điện thoại này đã được sử dụng bởi tài khoản khác.');
+            }
+        }
+
+        $stmt = $db->prepare("UPDATE users SET full_name = ?, email = ?, phone = ?, role_id = ?, status = ?, updated_at = NOW() WHERE id = ?");
+        $stmt->execute([$name, $email, $phone !== '' ? $phone : null, $roleId, $status, $id]);
+        jsonSuccess('Cập nhật thông tin người dùng thành công!');
         break;
 
     case 'upload_image':
-        if (empty($_FILES['image'])) {
+        if (ezmpty($_FILES['image'])) {
             jsonError('Không tìm thấy tệp ảnh tải lên.');
         }
         $file = $_FILES['image'];

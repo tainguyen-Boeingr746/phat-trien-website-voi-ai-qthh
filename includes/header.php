@@ -185,7 +185,10 @@ if (!empty($_SESSION['user_favorites']) && is_array($_SESSION['user_favorites'])
           <div class="user-dropdown-wrap" id="user-dropdown-wrap">
             <button type="button" class="user-menu-pill" id="user-menu-trigger" aria-expanded="false" aria-haspopup="true" onclick="toggleUserDropdown(event)" title="Tài khoản: <?= escapeHtml($currentUser['full_name']) ?>">
               <img src="<?= escapeHtml(getAvatarUrl($currentUser['avatar_url'] ?? $currentUser['avatar'] ?? '', 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&auto=format&fit=crop&q=80')) ?>" alt="Avatar" class="user-avatar-mini" style="object-fit:cover;">
-              <span><?= escapeHtml(explode(' ', $currentUser['full_name'])[count(explode(' ', $currentUser['full_name'])) - 1] ?? 'Tài Khoản') ?></span>
+              <span class="user-pill-name"><?= escapeHtml(explode(' ', $currentUser['full_name'])[count(explode(' ', $currentUser['full_name'])) - 1] ?? 'Tài Khoản') ?></span>
+              <?php if (!$isManager): ?>
+                <span id="user-pill-cart-badge" class="user-pill-cart-badge" style="<?= $cartCount > 0 ? 'display:inline-flex;' : 'display:none;' ?>"><?= $cartCount ?></span>
+              <?php endif; ?>
               <svg class="dropdown-arrow-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
             </button>
 
@@ -304,7 +307,13 @@ if (!empty($_SESSION['user_favorites']) && is_array($_SESSION['user_favorites'])
         <?php endif; ?>
 
         <!-- Mobile Hamburger Toggle -->
-        <button type="button" class="mobile-nav-toggle" id="mobile-menu-btn" aria-expanded="false" aria-controls="main-nav-menu" aria-label="Mở menu điều hướng" onclick="UIComponents.toggleMobileMenu()">☰</button>
+        <button type="button" class="mobile-nav-toggle" id="mobile-menu-btn" aria-expanded="false" aria-controls="main-nav-menu" aria-label="Mở menu điều hướng" onclick="UIComponents.toggleMobileMenu()">
+          <span class="hamburger-box" aria-hidden="true">
+            <span class="hamburger-line"></span>
+            <span class="hamburger-line"></span>
+            <span class="hamburger-line"></span>
+          </span>
+        </button>
       </div>
     </div>
   </header>

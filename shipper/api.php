@@ -6,6 +6,7 @@ require_once dirname(__DIR__) . '/config/config.php';
 require_once ROOT_PATH . '/helpers/response.php';
 require_once ROOT_PATH . '/helpers/notifications.php';
 require_once ROOT_PATH . '/helpers/shipper_earnings.php';
+require_once ROOT_PATH . '/helpers/reviews.php';
 header('Cache-Control: no-store');
 
 if (!isShipper()) {
@@ -23,6 +24,7 @@ if (!$activeShipperStmt->fetchColumn()) {
 $action = trim((string)($_GET['action'] ?? 'orders'));
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'orders') {
+    ensureShipperReviewsSchema($db);
     $ordersStmt = $db->prepare(
         "SELECT o.id, o.order_code, o.order_status, o.recipient_name, o.recipient_phone,
                 o.delivery_address, o.note_for_shipper, o.total_amount, o.payment_method,
@@ -47,6 +49,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'orders') {
         'count' => (int)$shipperRating['rating_count'],
         'average' => (float)$shipperRating['rating_average'],
     ];
+    $reviewsStmt = $db->prepare(
+        'SELECT sr.id, sr.order_id, sr.rating, sr.comment, sr.created_at,
+                o.order_code, u.full_name AS customer_name
+         FROM shipper_reviews sr
+         LEFT JOIN orders o ON o.id = sr.order_id
+         LEFT JOIN users u ON u.id = sr.user_id
+         WHERE sr.shipper_id = ?
+         ORDER BY sr.created_at DESC, sr.id DESC'
+    );
+    $reviewsStmt->execute([$shipperId]);
+    $shipperReviews = array_map(static function (array $review): array {
+        return [
+            'id' => (int)$review['id'],
+            'orderCode' => $review['order_code'] ?: '',
+            'customerName' => $review['customer_name'] ?: 'Khách hàng',
+            'rating' => (int)$review['rating'],
+            'comment' => $review['comment'] ?: '',
+            'createdAt' => $review['created_at'],
+        ];
+    }, $reviewsStmt->fetchAll(PDO::FETCH_ASSOC));
 
     $itemsByOrder = [];
     if ($orders) {
@@ -86,6 +108,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'orders') {
         'orders' => $orders,
         'rate_per_km' => getShipperRatePerKm($db),
         'shipper_rating' => $shipperRating,
+        'shipper_reviews' => $shipperReviews,
     ]);
 }
 

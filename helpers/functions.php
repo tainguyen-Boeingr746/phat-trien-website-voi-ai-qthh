@@ -283,6 +283,37 @@ function getMonthlyBestSellers(PDO $db, int $limit = 5): array {
     }
     unset($prod);
 
+    // Nếu trong 30 ngày gần nhất chưa đủ $limit món khác nhau, bổ sung từ các món nổi bật / bán chạy trước đó
+    if (count($products) < $limit) {
+        $remain = $limit - count($products);
+        $excludeIds = array_map(fn($p) => (int)$p['id'], $products);
+        $notInSql = !empty($excludeIds) ? ' AND p.id NOT IN (' . implode(',', $excludeIds) . ')' : '';
+
+        $fallbackStmt = $db->query("
+            SELECT p.*, r.name AS restaurant_name, c.name AS category_name,
+                   0 AS monthly_sold_qty,
+                   0 AS monthly_order_count,
+                   COALESCE(SUM(CASE WHEN o.order_status <> 'cancelled' THEN oi.quantity ELSE 0 END), 0) AS all_time_sold
+            FROM products p
+            LEFT JOIN restaurants r ON p.restaurant_id = r.id
+            LEFT JOIN categories c ON p.category_id = c.id
+            LEFT JOIN order_items oi ON oi.product_id = p.id
+            LEFT JOIN orders o ON o.id = oi.order_id
+            WHERE p.is_available = 1
+              $notInSql
+            GROUP BY p.id
+            ORDER BY all_time_sold DESC, p.is_featured DESC, p.rating_avg DESC, p.id ASC
+            LIMIT $remain
+        ");
+        $fallbackProducts = $fallbackStmt->fetchAll();
+        foreach ($fallbackProducts as $fbProd) {
+            $fbProd['monthly_sold_qty'] = 0;
+            $fbProd['monthly_order_count'] = 0;
+            $fbProd['monthly_rank'] = 0;
+            $products[] = $fbProd;
+        }
+    }
+
     return [
         'products'     => $products,
         'period_start' => date('Y-m-d', strtotime('-30 days')),
@@ -306,7 +337,6 @@ function renderProductCard($p) {
     $rawImg = !empty($p['image_url']) ? $p['image_url'] : (!empty($p['image']) ? $p['image'] : '');
     $imgUrl = escapeHtml(getFoodImageUrl($rawImg));
     
-    $restaurant = !empty($p['restaurant_name']) ? $p['restaurant_name'] : (!empty($p['restaurant']) ? $p['restaurant'] : 'FASTFOOD Partner');
     $category = !empty($p['category_name']) ? $p['category_name'] : (!empty($p['category']) ? $p['category'] : 'FASTFOOD');
     $ratingCount = (int)($p['rating_count'] ?? 0);
     $ratingAvgVal = (float)($p['rating_avg'] ?? 0);
@@ -347,9 +377,6 @@ function renderProductCard($p) {
         <a href="<?= $detailUrl ?>" class="product-title" title="<?= escapeHtml($name) ?>">
           <?= escapeHtml($name) ?>
         </a>
-        <div class="product-restaurant-name" style="color:var(--text-muted); font-size:0.8rem; display:inline-flex; align-items:center; gap:5px;">
-          <?= ffIcon('truck', 14) ?> <span>FASTFOOD • Giao nhanh 15-20p</span>
-        </div>
         <div class="product-bottom-row">
           <div class="product-price-box">
             <span class="product-price"><?= formatVND($currentPrice) ?></span>
@@ -359,7 +386,7 @@ function renderProductCard($p) {
           </div>
           <div class="product-actions-group">
             <button type="button" class="favorite-btn" data-id="<?= $id ?>" onclick="toggleFavorite(<?= $id ?>, this)" title="Yêu thích món này" aria-label="Yêu thích món này"><?= ffIcon('heart', 15, 'fav-heart-svg') ?></button>
-            <button type="button" class="btn-add-cart" onclick="openFoodModal(<?= $id ?>)" title="Tùy chọn món & Topping" aria-label="Thêm vào giỏ"><?= ffIcon('plus', 16) ?></button>
+            <a href="<?= $detailUrl ?>" class="btn-add-cart" title="Xem chi tiết món ăn" aria-label="Xem chi tiết món ăn"><?= ffIcon('eye', 16) ?></a>
           </div>
         </div>
       </div>

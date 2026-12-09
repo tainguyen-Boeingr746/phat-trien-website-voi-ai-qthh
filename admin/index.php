@@ -183,6 +183,7 @@ $footerConfig = $footerRaw ? json_decode($footerRaw, true) : [
 
 // 3. Orders
 $ordersRaw = $db->query("SELECT o.order_code, o.total_amount, o.order_status, o.shipper_id,
+                                o.subtotal, o.shipping_fee, o.discount_amount, o.points_discount,
                                 o.delivery_distance_km, o.shipper_rate_per_km, o.shipper_earning,
                                 shipper.full_name AS shipper_name, shipper.phone AS shipper_phone,
                                 o.created_at, o.recipient_name, o.recipient_phone, o.delivery_address AS recipient_address,
@@ -221,6 +222,11 @@ foreach ($ordersRaw as $row) {
         'phone' => $row['recipient_phone'] ?: ($data['phone'] ?? ''),
         'address' => $row['recipient_address'] ?: ($data['address'] ?? ''),
         'restaurant' => $data['restaurant'] ?? 'FASTFOOD Buôn Ma Thuột',
+        'subtotal' => (int)($row['subtotal'] ?? $data['subtotal'] ?? 0),
+        'shippingFee' => (int)($row['shipping_fee'] ?? $data['shippingFee'] ?? 0),
+        'discount' => (int)($row['discount_amount'] ?? $data['discount'] ?? 0),
+        'pointsDiscount' => (int)($row['points_discount'] ?? $data['pointsDiscount'] ?? 0),
+        'notes' => $data['notes'] ?? '',
         'total' => (int)$row['total_amount'],
         'paymentLabel' => $paymentLabel,
         'paymentMethod' => $paymentMethod,
@@ -251,7 +257,9 @@ foreach ($rawUsers as $u) {
         'phone' => $u['phone'] ?: 'Chưa cập nhật',
         'role' => $roleMap[$u['role_id']] ?? 'Khách hàng',
         'roleId' => (int)$u['role_id'],
-        'status' => ($u['status'] === 'active' || $u['status'] === 'Đang hoạt động') ? 'Đang hoạt động' : 'Đã khóa',
+        'status' => ($u['status'] === 'active' || $u['status'] === 'Đang hoạt động')
+            ? 'Đang hoạt động'
+            : (($u['status'] === 'inactive' || $u['status'] === 'Không hoạt động') ? 'Không hoạt động' : 'Đã khóa'),
         'createdAt' => $createdAt,
         'createdAtFormatted' => $createdAt ? date('d/m/Y H:i', strtotime($createdAt)) : '—'
     ];
@@ -10805,6 +10813,133 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         padding: 16px;
       }
     }
+
+    @media (max-width: 640px) {
+      #stats-section {
+        padding: 16px;
+        border-radius: 18px;
+      }
+
+      #stats-section .st-header {
+        align-items: stretch;
+        gap: 14px;
+        padding-bottom: 16px;
+        margin-bottom: 16px;
+      }
+
+      #stats-section .st-header > div:first-child {
+        min-width: 0;
+        flex: 1 1 100%;
+      }
+
+      #stats-section .st-header .bs-header-title {
+        align-items: flex-start;
+        gap: 9px;
+        font-size: 17px;
+        line-height: 1.35;
+      }
+
+      #stats-section .st-header .bs-header-icon {
+        flex: 0 0 auto;
+      }
+
+      #stats-section .st-header .bs-header-desc {
+        margin-top: 8px;
+        font-size: 12px;
+        line-height: 1.55;
+      }
+
+      #stats-section .st-toolbar {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        width: 100%;
+        gap: 8px;
+        padding: 9px;
+      }
+
+      #stats-section .st-control-input,
+      #stats-section .st-date-group {
+        grid-column: 1 / -1;
+        width: 100%;
+        min-width: 0;
+      }
+
+      #stats-section .st-date-group {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        gap: 6px 10px;
+        height: auto;
+        padding: 9px 10px;
+      }
+
+      #stats-section .st-date-group input[type="date"] {
+        width: 100%;
+        min-width: 0;
+      }
+
+      #stats-section .st-date-sep {
+        display: none;
+      }
+
+      #stats-section .st-btn-reset,
+      #stats-section .st-btn-export {
+        justify-content: center;
+        min-width: 0;
+        padding-right: 8px;
+        padding-left: 8px;
+      }
+
+      #stats-section .st-kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+      }
+
+      #stats-section .st-kpi-card {
+        min-width: 0;
+        padding: 13px;
+      }
+
+      #stats-section .st-kpi-label {
+        font-size: 10px;
+      }
+
+      #stats-section .st-kpi-icon {
+        width: 32px;
+        height: 32px;
+      }
+
+      #stats-section .st-kpi-value {
+        font-size: clamp(1rem, 5vw, 1.35rem);
+        overflow-wrap: anywhere;
+      }
+
+      #stats-section .st-charts-row,
+      #stats-section .st-details-row {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+      }
+
+      #stats-section .st-panel {
+        min-width: 0;
+        padding: 15px 13px;
+      }
+
+      #stats-section .st-panel-head {
+        align-items: flex-start;
+      }
+
+      #stats-section .st-panel-title {
+        min-width: 0;
+        font-size: 13px;
+        line-height: 1.4;
+      }
+    }
+
+    @media (max-width: 360px) {
+      #stats-section .st-kpi-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
   </style>
 </head>
 
@@ -11158,6 +11293,14 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
               <p class="panel-subtitle" id="table-subtitle">Danh sách sản phẩm được cập nhật mới nhất</p>
             </div>
             <div class="panel-filters" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <div id="categories-view-toggle" hidden role="group" aria-label="Chế độ hiển thị danh mục" style="display:none;align-items:center;gap:8px;">
+                <button type="button" class="banner-tab-btn primary-button" data-categories-view="table" style="height:38px;padding:0 14px;border-radius:10px;font-size:13px;font-weight:700;display:inline-flex;align-items:center;gap:6px;">
+                  <?= ffIcon('list', 15) ?><span>Danh Sách</span>
+                </button>
+                <button type="button" class="banner-tab-btn secondary-button" data-categories-view="cards" style="height:38px;padding:0 14px;border-radius:10px;font-size:13px;font-weight:700;display:inline-flex;align-items:center;gap:6px;">
+                  <?= ffIcon('image', 15) ?><span>Giao Diện Thẻ</span>
+                </button>
+              </div>
               <button type="button" class="secondary-button" id="toggle-bulk-discount-btn" hidden style="display:none;align-items:center;gap:6px;height:38px;padding:0 14px;border-radius:10px;font-size:12.5px;font-weight:700;">
                 <?= ffIcon('sparkles', 14) ?><span>Giảm giá gốc hàng loạt</span>
               </button>
@@ -11202,10 +11345,14 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
               <tbody id="table-body"></tbody>
             </table>
           </div>
+          <div class="bn-cards-grid" id="categories-cards-grid" hidden style="padding:16px 20px;"></div>
           <div class="table-footer">
             <span class="result-count" id="result-count" aria-live="polite"></span>
             <nav class="pagination" id="pagination" aria-label="Phân trang"></nav>
           </div>
+        </section>
+        <section class="table-panel detail-page-section" id="detail-page-section" aria-label="Chi tiết bản ghi" hidden>
+          <div id="detail-page-body" style="padding:20px 24px;"></div>
         </section>
         <section class="chat-inbox" id="chat-inbox" aria-label="Hộp thư tin nhắn khách hàng" hidden>
           <aside class="chat-inbox-panel" aria-label="Danh sách hội thoại khách hàng">
@@ -13472,8 +13619,8 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         },
         products: {
           singular: 'sản phẩm', statusOptions: ['Đang bán', 'Tạm hết'],
-          columns: [{ key: 'name', label: 'Sản phẩm' }, { key: 'category', label: 'Danh mục' }, { key: 'restaurant', label: 'Cửa hàng' }, { key: 'price', label: 'Giá bán' }, { key: 'toppings', label: 'Tùy chọn' }, { key: 'status', label: 'Trạng thái' }],
-          fields: [{ key: 'name', label: 'Tên sản phẩm', required: true }, { key: 'category', label: 'Danh mục', required: true }, { key: 'restaurant', label: 'Nhà hàng', required: true }, { key: 'address', label: 'Địa chỉ món ăn', required: true }, { key: 'image', label: 'URL ảnh món ăn', type: 'image' }, { key: 'price', label: 'Giá gốc (đ)', type: 'number', min: 0, required: true }, { key: 'discountPrice', label: 'Giá ưu đãi (đ, 0 = không giảm)', type: 'number', min: 0 }, { key: 'status', label: 'Trạng thái', type: 'status' }],
+          columns: [{ key: 'name', label: 'Sản phẩm' }, { key: 'category', label: 'Danh mục' }, { key: 'price', label: 'Giá bán' }, { key: 'status', label: 'Trạng thái' }],
+          fields: [{ key: 'name', label: 'Tên sản phẩm', required: true }, { key: 'description', label: 'Mô tả sản phẩm', type: 'textarea', rows: 4, placeholder: 'Nhập mô tả chi tiết cho sản phẩm...' }, { key: 'category', label: 'Danh mục', required: true }, { key: 'restaurant', label: 'Nhà hàng', required: true }, { key: 'address', label: 'Địa chỉ món ăn', required: true }, { key: 'image', label: 'URL ảnh món ăn', type: 'image' }, { key: 'price', label: 'Giá gốc (đ)', type: 'number', min: 0, required: true }, { key: 'discountPrice', label: 'Giá ưu đãi (đ, 0 = không giảm)', type: 'number', min: 0 }, { key: 'status', label: 'Trạng thái', type: 'status' }],
         },
         restaurants: {
           singular: 'quán ăn', statusOptions: ['Đang hoạt động', 'Đã ẩn'],
@@ -13488,7 +13635,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         users: {
           singular: 'người dùng', statusOptions: ['Đang hoạt động', 'Không hoạt động', 'Đã khóa'],
           columns: [{ key: 'name', label: 'Họ và tên' }, { key: 'email', label: 'Email' }, { key: 'phone', label: 'Số điện thoại' }, { key: 'role', label: 'Vai trò' }, { key: 'status', label: 'Trạng thái' }],
-          fields: [{ key: 'name', label: 'Họ và tên', required: true }, { key: 'email', label: 'Email', type: 'email', required: true }, { key: 'phone', label: 'Số điện thoại', type: 'tel', required: true }, { key: 'role', label: 'Vai trò', required: true }, { key: 'status', label: 'Trạng thái', type: 'status' }],
+          fields: [{ key: 'name', label: 'Họ và tên', required: true }, { key: 'email', label: 'Email', type: 'email', required: true }, { key: 'phone', label: 'Số điện thoại', type: 'tel' }, { key: 'role', label: 'Vai trò', required: true }, { key: 'status', label: 'Trạng thái', type: 'status' }],
         },
       };
       const seedData = {
@@ -13518,6 +13665,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
       };
 
       let activeSection = 'dashboard';
+      let categoriesViewMode = 'table';
       let currentPage = 1;
       let searchTerm = '';
       let statusFilter = '';
@@ -14596,7 +14744,11 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         const hasEarningsUpdate = Object.prototype.hasOwnProperty.call(update, 'deliveryDistanceKm')
           || Object.prototype.hasOwnProperty.call(update, 'shipperRatePerKm')
           || Object.prototype.hasOwnProperty.call(update, 'shipperEarning');
-        if (!displayStatus && !hasShipperUpdate && !hasEarningsUpdate) return;
+        const recipientUpdates = update.recipient && typeof update.recipient === 'object' ? update.recipient : {};
+        const hasRecipientUpdate = ['customerName', 'customer', 'phone', 'address', 'deliveryAddress', 'notes']
+          .some((key) => Object.prototype.hasOwnProperty.call(update, key))
+          || Object.keys(recipientUpdates).length > 0;
+        if (!displayStatus && !hasShipperUpdate && !hasEarningsUpdate && !hasRecipientUpdate) return;
 
         const record = data.orders.find((item) => String(item.id).replace(/^#/, '') === code);
         if (!record) {
@@ -14613,9 +14765,17 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           && ((update.deliveryDistanceKm !== undefined && Number(record.deliveryDistanceKm || 0) !== Number(update.deliveryDistanceKm || 0))
             || (update.shipperRatePerKm !== undefined && Number(record.shipperRatePerKm || 0) !== Number(update.shipperRatePerKm || 0))
             || (update.shipperEarning !== undefined && Number(record.shipperEarning || 0) !== Number(update.shipperEarning || 0)));
+        const nextCustomer = update.customerName ?? update.customer ?? recipientUpdates.name;
+        const nextPhone = update.phone ?? recipientUpdates.phone;
+        const nextAddress = update.address ?? update.deliveryAddress ?? recipientUpdates.address;
+        const recipientChanged = hasRecipientUpdate
+          && ((nextCustomer !== undefined && record.customer !== nextCustomer)
+            || (nextPhone !== undefined && record.phone !== nextPhone)
+            || (nextAddress !== undefined && record.address !== nextAddress)
+            || (update.notes !== undefined && record.notes !== update.notes));
         if ((!displayStatus || record.status === displayStatus)
           && (!update.paymentStatus || record.paymentStatus === update.paymentStatus)
-          && !shipperChanged && !earningsChanged) return;
+          && !shipperChanged && !earningsChanged && !recipientChanged) return;
         if (displayStatus) {
           record.status = displayStatus;
           record.statusText = displayStatus;
@@ -14629,6 +14789,18 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           if (update.deliveryDistanceKm !== undefined) record.deliveryDistanceKm = update.deliveryDistanceKm === null ? null : Number(update.deliveryDistanceKm);
           if (update.shipperRatePerKm !== undefined) record.shipperRatePerKm = update.shipperRatePerKm === null ? null : Number(update.shipperRatePerKm);
           if (update.shipperEarning !== undefined) record.shipperEarning = update.shipperEarning === null ? null : Number(update.shipperEarning);
+        }
+        if (hasRecipientUpdate) {
+          if (nextCustomer !== undefined) record.customer = String(nextCustomer);
+          if (nextPhone !== undefined) record.phone = String(nextPhone);
+          if (nextAddress !== undefined) record.address = String(nextAddress);
+          if (update.notes !== undefined) record.notes = String(update.notes);
+          record.recipient = {
+            ...(record.recipient && typeof record.recipient === 'object' ? record.recipient : {}),
+            name: record.customer,
+            phone: record.phone,
+            address: record.address
+          };
         }
         if (update.paymentStatus === 'completed') {
           record.paymentStatus = 'completed';
@@ -14689,6 +14861,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
                   action: 'save_product',
                   id: numId,
                   name: currentRecord.name,
+                  description: currentRecord.description || '',
                   price: currentRecord.price,
                   discountPrice: Number(currentRecord.discountPrice) || 0,
                   categoryId: currentRecord.categoryId || 1,
@@ -14735,6 +14908,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
               const statusMapReverse = {
                 'Chờ xác nhận': 'pending',
                 'Chờ thanh toán': 'awaiting_payment',
+                'Đã xác nhận': 'confirmed',
                 'Đang chuẩn bị': 'preparing',
                 'Đang giao': 'delivering',
                 'Đã giao': 'delivered',
@@ -14789,17 +14963,28 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
                 'Nhân viên hỗ trợ': 5
               };
               const roleId = roleMapReverse[currentRecord.role] || currentRecord.roleId || 2;
-              const statusVal = currentRecord.status === 'Đang hoạt động' ? 'active' : 'inactive';
-              await fetch('api.php', {
+              const statusVal = {
+                'Đang hoạt động': 'active',
+                'Không hoạt động': 'inactive',
+                'Đã khóa': 'banned'
+              }[currentRecord.status] || 'inactive';
+              const response = await fetch('api.php', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                   action: 'save_user',
                   id: numId,
+                  name: currentRecord.name,
+                  email: currentRecord.email,
+                  phone: currentRecord.phone === 'Chưa cập nhật' ? '' : (currentRecord.phone || ''),
                   roleId: roleId,
                   status: statusVal
                 })
               });
+              const result = await response.json();
+              if (!response.ok || !result.success) {
+                throw new Error(result.message || 'Không thể cập nhật thông tin người dùng.');
+              }
             }
           }
 
@@ -14811,8 +14996,13 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           return true;
         } catch (error) {
           console.warn('[Persist] Error:', error);
-          if (collection === 'orders') {
-            showToast(error.message || 'Không thể cập nhật trạng thái đơn hàng.', true);
+          if (collection === 'orders' || collection === 'users' || collection === 'products') {
+            const fallbackMessage = collection === 'users'
+              ? 'Không thể cập nhật thông tin người dùng.'
+              : collection === 'products'
+                ? 'Không thể lưu món ăn vào cơ sở dữ liệu.'
+                : 'Không thể cập nhật trạng thái đơn hàng.';
+            showToast(error.message || fallbackMessage, true);
             return false;
           }
           return true;
@@ -15226,6 +15416,21 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           /^data:image\/(png|jpeg|webp|gif);base64,/i.test(resolved);
       }
 
+      const categoriesViewToggle = document.getElementById('categories-view-toggle');
+      const categoriesCardsGrid = document.getElementById('categories-cards-grid');
+      const tableWrapEl = document.querySelector('.table-panel .table-wrap');
+      categoriesViewToggle?.querySelectorAll('[data-categories-view]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          categoriesViewMode = btn.dataset.categoriesView === 'cards' ? 'cards' : 'table';
+          categoriesViewToggle.querySelectorAll('[data-categories-view]').forEach((b) => {
+            const isActive = b === btn;
+            b.classList.toggle('primary-button', isActive);
+            b.classList.toggle('secondary-button', !isActive);
+          });
+          renderTable();
+        });
+      });
+
       function renderTable() {
         closeOrderStatusMenus();
         const section = sections[activeSection];
@@ -15237,6 +15442,54 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         const first = (currentPage - 1) * pageSize;
         const visibleRecords = records.slice(first, first + pageSize);
         const columns = schema.columns;
+
+        const isCategories = activeSection === 'categories';
+        if (categoriesViewToggle) {
+          categoriesViewToggle.hidden = !isCategories;
+          categoriesViewToggle.style.display = isCategories ? 'inline-flex' : 'none';
+        }
+        const showCards = isCategories && categoriesViewMode === 'cards';
+        if (tableWrapEl) tableWrapEl.hidden = showCards;
+        if (categoriesCardsGrid) categoriesCardsGrid.hidden = !showCards;
+
+        if (showCards && categoriesCardsGrid) {
+          if (!visibleRecords.length) {
+            categoriesCardsGrid.innerHTML = '<p class="empty-state" style="grid-column:1/-1; text-align:center; padding:28px;">Không tìm thấy danh mục phù hợp.</p>';
+          } else {
+            categoriesCardsGrid.innerHTML = visibleRecords.map((record) => {
+              const iconUrl = resolveAdminMediaUrl(record.icon);
+              const hasImg = iconUrl && isSafeAdminMediaUrl(record.icon);
+              const thumbHtml = hasImg
+                ? `<img src="${escapeHtml(iconUrl)}" alt="${escapeHtml(record.name || '')}" style="width:60px; height:60px; border-radius:12px; object-fit:cover; border:1px solid #e2e8f0; flex-shrink:0;">`
+                : `<span class="product-thumb-placeholder" style="width:60px; height:60px; font-size:24px; flex-shrink:0;" aria-hidden="true">${ffIcon('folder', 22)}</span>`;
+              return `
+                <article style="background:#ffffff; border:1px solid #e2e8f0; border-radius:16px; padding:16px; display:flex; flex-direction:column; gap:12px; box-shadow:0 4px 14px rgba(15,23,42,0.03);">
+                  <div style="display:flex; align-items:center; gap:12px;">
+                    ${thumbHtml}
+                    <div style="min-width:0; flex:1;">
+                      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:4px;">
+                        <strong style="font-size:15px; color:#0f172a;">${escapeHtml(record.name || '')}</strong>
+                        <span class="count-chip">${escapeHtml(record.itemCount || 0)} món</span>
+                      </div>
+                      <span class="status-badge ${statusClass(record.status)}">${escapeHtml(record.status || '')}</span>
+                    </div>
+                  </div>
+                  <p style="margin:0; font-size:13px; color:#64748b; line-height:1.45;">${escapeHtml(record.description || 'Chưa có mô tả.')}</p>
+                  <div class="row-actions" style="margin-top:auto; padding-top:10px; border-top:1px solid #f1f5f9; justify-content:flex-end;">
+                    <button class="action-button" type="button" data-action="detail" data-id="${escapeHtml(record.id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>Chi tiết</button>
+                    <button class="action-button" type="button" data-action="edit" data-id="${escapeHtml(record.id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m14 5 5 5M4 20l4.5-1 11-11a2.1 2.1 0 0 0-3-3l-11 11z"/></svg>Sửa</button>
+                    <button class="action-button delete" type="button" data-action="delete" data-id="${escapeHtml(record.id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M5 7l1 14h12l1-14M9 7V4h6v3"/></svg>Xóa</button>
+                  </div>
+                </article>
+              `;
+            }).join('');
+          }
+          const from = records.length ? first + 1 : 0;
+          const to = Math.min(first + pageSize, records.length);
+          document.getElementById('result-count').textContent = `Hiển thị ${from}–${to} trong tổng số ${records.length} ${schema.singular}`;
+          renderPagination(pages);
+          return;
+        }
 
         tableHead.innerHTML = columns.map((column) => `<th scope="col">${escapeHtml(column.label)}</th>`).join('') + '<th scope="col" style="text-align:center">Thao tác</th>';
         if (!visibleRecords.length) {
@@ -15359,11 +15612,13 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
                    <option value="" ${!record.shipperId ? 'selected' : ''}>${activeShippers.length ? 'Chọn tài xế' : 'Chưa có tài xế'}</option>${shipperOptions}
                  </select>`
               : '';
+            const editBtn = `<button class="action-button" type="button" data-action="edit" data-id="${escapeHtml(record.id)}" aria-label="Sửa ${escapeHtml(record.name || record.email || '')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m14 5 5 5M4 20l4.5-1 11-11a2.1 2.1 0 0 0-3-3l-11 11z"/></svg>Sửa</button>`;
+            const deleteBtn = `<button class="action-button delete" type="button" data-action="delete" data-id="${escapeHtml(record.id)}" aria-label="Xóa ${escapeHtml(record.name || record.email || '')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M5 7l1 14h12l1-14M9 7V4h6v3"/></svg>Xóa</button>`;
             const orderActions = collection === 'orders'
               ? `${shipperSelect}${detailBtn}`
-              : (collection === 'users' && !isSuperAdmin
+              : (collection === 'users' && (!isSuperAdmin || Number(record.id) === Number(serverUser.id))
                 ? `${detailBtn}<span class="status-pill status-active" style="font-size:11px; padding:4px 8px; color:var(--muted); background:#f1f5f9;">Chỉ xem</span>`
-                : `${detailBtn}<button class="action-button" type="button" data-action="edit" data-id="${escapeHtml(record.id)}" aria-label="Sửa ${escapeHtml(record.name || record.email || '')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m14 5 5 5M4 20l4.5-1 11-11a2.1 2.1 0 0 0-3-3l-11 11z"/></svg>Sửa</button><button class="action-button delete" type="button" data-action="delete" data-id="${escapeHtml(record.id)}" aria-label="Xóa ${escapeHtml(record.name || record.email || '')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M5 7l1 14h12l1-14M9 7V4h6v3"/></svg>Xóa</button>`);
+                : `${detailBtn}${editBtn}${deleteBtn}`);
             return `<tr>${cells}<td><div class="row-actions">${orderActions}</div></td></tr>`;
           }).join('');
         }
@@ -15467,6 +15722,8 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
       });
 
       function renderSection() {
+        const detailPageSection = document.getElementById('detail-page-section');
+        if (detailPageSection) detailPageSection.hidden = true;
         const shipperEarningsSettings = document.getElementById('shipper-earnings-settings');
         if (shipperEarningsSettings) shipperEarningsSettings.hidden = activeSection !== 'orders';
         document.querySelectorAll('.nav-item').forEach((btn) => {
@@ -15628,7 +15885,11 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         document.getElementById('save-button').textContent = record ? 'Lưu thay đổi' : 'Thêm mới';
         const fullWidthKeys = new Set(['name', 'address', 'description', 'email', 'url', 'image']);
         document.getElementById('form-fields').innerHTML = schema.fields.map((field) => {
-          const value = record ? (field.key === 'image' ? record.image || '' : record[field.key] ?? '') : (field.type === 'status' ? schema.statusOptions[0] : '');
+          const value = record
+            ? (field.key === 'image'
+              ? record.image || ''
+              : (field.key === 'phone' && record.phone === 'Chưa cập nhật' ? '' : record[field.key] ?? ''))
+            : (field.type === 'status' ? schema.statusOptions[0] : '');
           const required = field.required ? 'required' : '';
           const spanClass = (fullWidthKeys.has(field.key) || schema.fields.length === 1) ? ' field-span-full' : '';
           const inputType = field.type === 'status' ? 'select' : 'input';
@@ -15654,6 +15915,9 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
                 </div>
               </div>
             </div>`;
+          }
+          if (field.type === 'textarea') {
+            return `<div class="field${spanClass}"><label for="field-${field.key}">${escapeHtml(field.label)}</label><textarea id="field-${field.key}" name="${field.key}" rows="${field.rows || 4}" placeholder="${escapeHtml(field.placeholder || '')}" ${required} style="min-height:110px; padding:10px 12px; line-height:1.5; resize:vertical;">${escapeHtml(value)}</textarea></div>`;
           }
           const type = field.type || 'text';
           const numericAttributes = type === 'number' ? `min="${field.min ?? 0}" step="1"` : '';
@@ -16235,7 +16499,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         }
       });
 
-      tableBody.addEventListener('click', async (event) => {
+      async function handleTableActionClick(event) {
         const button = event.target.closest('[data-action]');
         if (!button) return;
         const collection = sections[activeSection].collection;
@@ -16264,7 +16528,9 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           renderAll();
           showToast(`Đã xóa ${schemas[collection].singular}.`);
         }
-      });
+      }
+      tableBody.addEventListener('click', handleTableActionClick);
+      categoriesCardsGrid?.addEventListener('click', handleTableActionClick);
       document.getElementById('pagination').addEventListener('click', (event) => {
         const button = event.target.closest('[data-page]');
         if (!button || button.disabled) return;
@@ -16307,6 +16573,13 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
 
           const values = Object.fromEntries(new FormData(form).entries());
           if (collection === 'products') {
+            const selectedCategory = (data.categories || []).find((category) => category.name === values.category);
+            const existingProduct = editingId
+              ? (data.products || []).find((product) => String(product.id) === String(editingId))
+              : null;
+            const selectedCategoryId = String(selectedCategory?.id || existingProduct?.categoryId || '1').replace(/^cat-/, '');
+            values.categoryId = Number(selectedCategoryId) || 1;
+
             // 1. Thu thập Sizes
             const sizeRows = dialog.querySelectorAll('.size-form-row');
             const sizes = [];
@@ -16381,6 +16654,11 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           }
           if (!await persist(collection)) {
             data[collection] = previous;
+            try {
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+            } catch (storageError) {
+              console.warn('[Form] Could not restore local data:', storageError);
+            }
             saveButton.disabled = false;
             saveButton.textContent = originalButtonText;
             document.getElementById('dialog-close').disabled = false;
@@ -16410,7 +16688,13 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
       });
 
       const detailDialog = document.getElementById('detail-dialog');
-      const closeDetailDialog = () => detailDialog?.close();
+      const detailPageSection = document.getElementById('detail-page-section');
+      const detailPageBody = document.getElementById('detail-page-body');
+      const closeDetailDialog = () => {
+        detailDialog?.close();
+        if (detailPageSection) detailPageSection.hidden = true;
+        renderSection();
+      };
       document.getElementById('detail-dialog-close')?.addEventListener('click', closeDetailDialog);
       document.getElementById('detail-dialog-ok-btn')?.addEventListener('click', closeDetailDialog);
       detailDialog?.addEventListener('click', (event) => {
@@ -16418,28 +16702,62 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
       });
 
       function openDetailModal(collection, record, backToCategory = null) {
-        if (!detailDialog || !record) return;
-        const titleEl = document.getElementById('detail-dialog-title');
-        const subEl = document.getElementById('detail-dialog-subtitle');
-        const bodyEl = document.getElementById('detail-dialog-body');
-        const editBtn = document.getElementById('detail-dialog-edit-btn');
+        if (!detailPageSection || !detailPageBody || !record) return;
+        const canEdit = !(collection === 'users' && (!isSuperAdmin || Number(record.id) === Number(serverUser.id)));
+        const goBack = () => {
+          if (collection === 'products' && backToCategory) {
+            openDetailModal('categories', backToCategory);
+          } else {
+            detailPageSection.hidden = true;
+            renderSection();
+          }
+        };
+        const goEdit = () => {
+          if (collection === 'products' && backToCategory) {
+            activeSection = 'products';
+          }
+          detailPageSection.hidden = true;
+          renderSection();
+          openForm(record);
+        };
 
-        const canEdit = !(collection === 'users' && !isSuperAdmin);
-        if (editBtn) {
-          editBtn.style.display = canEdit ? 'inline-flex' : 'none';
-          editBtn.onclick = () => {
-            closeDetailDialog();
-            if (collection === 'products' && backToCategory) {
-              activeSection = 'products';
-              renderSection();
-            }
-            openForm(record);
-          };
+        document.getElementById('dashboard-stats').hidden = true;
+        document.getElementById('section-purpose').hidden = true;
+        document.getElementById('sales-analytics').hidden = true;
+        const shipperEarningsSettings = document.getElementById('shipper-earnings-settings');
+        if (shipperEarningsSettings) shipperEarningsSettings.hidden = true;
+        const lifetimeStatsPanel = document.getElementById('web-stats-lifetime-panel');
+        if (lifetimeStatsPanel) lifetimeStatsPanel.hidden = true;
+        const addButton = document.getElementById('add-button');
+        if (addButton) {
+          addButton.hidden = true;
+          addButton.style.display = 'none';
         }
+        tablePanel.hidden = true;
+        chatInbox.hidden = true;
+        reviewsSection.hidden = true;
+        if (aiBotSection) aiBotSection.hidden = true;
+        if (bestsellerSection) bestsellerSection.hidden = true;
+        if (flashSaleSection) flashSaleSection.hidden = true;
+        if (bannersSection) bannersSection.hidden = true;
+        if (adPopupsSection) adPopupsSection.hidden = true;
+        if (statsSection) statsSection.hidden = true;
+        if (footerSettingsSection) footerSettingsSection.hidden = true;
+        if (membershipSection) membershipSection.hidden = true;
+        const vouchersSection = document.getElementById('vouchers-section');
+        if (vouchersSection) vouchersSection.hidden = true;
+        detailPageSection.hidden = false;
+
+        const titleEl = document.getElementById('page-title');
+        const subEl = document.getElementById('page-description');
+        const breadcrumbEl = document.getElementById('breadcrumb');
+        const bodyEl = detailPageBody;
+        if (breadcrumbEl) breadcrumbEl.textContent = (sections[activeSection]?.title || 'Quản lý') + ' / Chi tiết';
 
         if (collection === 'categories') {
-          titleEl.textContent = `Chi tiết danh mục: ${record.name || ''}`;
-          subEl.textContent = 'Thông tin danh mục và danh sách món ăn thuộc danh mục này.';
+          titleEl.textContent = 'Chi tiết danh mục';
+          subEl.textContent = '';
+          if (breadcrumbEl) breadcrumbEl.textContent = `Danh mục / ${record.name || ''}`;
           const catId = String(record.id || '').replace(/^cat-/, '');
           const productsInCat = (data.products || []).filter((p) => {
             const pCatId = String(p.categoryId || p.category_id || '').replace(/^cat-/, '');
@@ -16565,6 +16883,190 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
               }
             });
           });
+
+          const categoryInfoSection = bodyEl.children[0];
+          const categoryImage = imgUrl && isSafeAdminMediaUrl(rawCatMedia) ? imgUrl : '';
+          const categoryCount = productsInCat.length || record.itemCount || record.count || 0;
+          categoryInfoSection.innerHTML = `
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:20px; flex-wrap:wrap; padding:16px; background:#fff; border:1px solid #e2e8f0; border-radius:14px; margin-bottom:14px;">
+              <div style="display:flex; align-items:center; gap:14px; flex:1; min-width:260px;">
+                ${categoryImage
+                  ? `<img src="${escapeHtml(categoryImage)}" alt="${escapeHtml(record.name || '')}" style="width:56px; height:56px; border-radius:10px; object-fit:cover; flex-shrink:0;">`
+                  : `<div style="width:56px; height:56px; border-radius:10px; background:#fff7e6; color:#b7791f; display:flex; align-items:center; justify-content:center; font-size:11px; text-align:center; flex-shrink:0;">Ảnh danh mục</div>`}
+                <div style="min-width:0;">
+                  <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:3px;">
+                    <strong style="font-size:0.98rem; color:#0f172a;">${escapeHtml(record.name || '')}</strong>
+                    <span class="status-pill ${statusClass}">${escapeHtml(record.status || 'Đang hoạt động')}</span>
+                  </div>
+                  <p style="margin:0; color:#64748b; font-size:0.8rem;">${escapeHtml(record.description || 'Chưa có mô tả cho danh mục này.')}</p>
+                </div>
+              </div>
+              <div style="display:flex; gap:24px; flex-wrap:wrap;">
+                <div style="min-width:58px;"><span style="display:block; color:#64748b; font-size:0.72rem;">Mã danh mục</span><strong style="color:#334155; font-size:0.82rem;">${escapeHtml(catId || '—')}</strong></div>
+                <div style="min-width:44px;"><span style="display:block; color:#64748b; font-size:0.72rem;">Số món</span><strong style="color:#334155; font-size:0.82rem;">${escapeHtml(categoryCount)}</strong></div>
+                <div><span style="display:block; color:#64748b; font-size:0.72rem;">Ngày tạo</span><strong style="color:#334155; font-size:0.82rem;">${escapeHtml(record.createdAt ? formatVietnamDateTime(record.createdAt) : (record.createdAtFormatted || '—'))}</strong></div>
+              </div>
+            </div>
+          `;
+
+          const productsSection = bodyEl.children[1];
+          let productSearch = '';
+          let productStatusFilter = '';
+          let productPage = 1;
+          const productPageSize = 5;
+
+          productsSection.innerHTML = `
+            <section style="border:1px solid #e2e8f0; border-radius:14px; overflow:hidden; background:#fff;">
+              <div style="padding:16px 18px; border-bottom:1px solid #e2e8f0;">
+                <div style="display:flex; align-items:flex-end; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+                  <h2 style="margin:0 0 5px; color:#0f172a; font-size:0.96rem;">Món ăn trong danh mục (${productsInCat.length})</h2>
+                  <div style="display:flex; align-items:flex-end; gap:8px; flex-wrap:wrap;">
+                    <label style="display:grid; gap:4px; color:#64748b; font-size:0.72rem; font-weight:600;">Tìm kiếm
+                      <input type="search" id="detail-category-search" class="bs-input" placeholder="Nhập tên món..." style="height:34px; min-width:150px; padding:0 10px; border:1px solid #cbd5e1; border-radius:7px;">
+                    </label>
+                    <label style="display:grid; gap:4px; color:#64748b; font-size:0.72rem; font-weight:600;">Trạng thái
+                      <select id="detail-category-status" class="bs-input" style="height:34px; min-width:112px; padding:0 9px; border:1px solid #cbd5e1; border-radius:7px;">
+                        <option value="">Tất cả</option>
+                        <option value="Đang bán">Đang bán</option>
+                        <option value="Tạm hết">Tạm hết</option>
+                      </select>
+                    </label>
+                  <button type="button" class="primary-button" id="detail-category-add-product" style="height:38px; padding:0 14px;">+ Thêm món</button>
+                  </div>
+                </div>
+              </div>
+              <div style="overflow-x:auto;">
+                <table style="width:100%; min-width:760px; border-collapse:collapse; text-align:left;">
+                  <thead>
+                    <tr style="background:#f8fafc; color:#64748b; font-size:0.78rem;">
+                      <th style="padding:11px 12px; width:42px;">STT</th>
+                      <th style="padding:11px 12px; width:68px;">Ảnh</th>
+                      <th style="padding:11px 12px;">Tên món</th>
+                      <th style="padding:11px 12px;">Giá</th>
+                      <th style="padding:11px 12px;">Trạng thái</th>
+                      <th style="padding:11px 12px; text-align:right;">Thao tác</th>
+                    </tr>
+                  </thead>
+                  <tbody id="detail-category-products"></tbody>
+                </table>
+              </div>
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; padding:12px 18px; border-top:1px solid #e2e8f0;">
+                <span id="detail-category-results" style="font-size:0.8rem; color:#64748b;"></span>
+                <div id="detail-category-pagination" style="display:flex; gap:5px;"></div>
+              </div>
+            </section>
+          `;
+
+          const renderCategoryProducts = () => {
+            const filtered = productsInCat.filter((product) => {
+              const matchesSearch = !productSearch || String(product.name || '').toLocaleLowerCase('vi').includes(productSearch);
+              const matchesStatus = !productStatusFilter || (product.status || 'Đang bán') === productStatusFilter;
+              return matchesSearch && matchesStatus;
+            });
+            const pageCount = Math.max(1, Math.ceil(filtered.length / productPageSize));
+            productPage = Math.min(productPage, pageCount);
+            const startIndex = (productPage - 1) * productPageSize;
+            const pageProducts = filtered.slice(startIndex, startIndex + productPageSize);
+            const productRows = pageProducts.length
+              ? pageProducts.map((product, index) => {
+                const rawImage = product.image || product.image_url || '';
+                const imageUrl = rawImage && isSafeAdminMediaUrl(rawImage) ? resolveAdminMediaUrl(rawImage) : '';
+                const status = product.status || 'Đang bán';
+                const basePrice = Number(product.price || product.base_price || 0);
+                const discountPrice = Number(product.discountPrice || product.discount_price || 0);
+                const price = discountPrice > 0 && discountPrice < basePrice ? discountPrice : basePrice;
+                return `
+                  <tr style="border-top:1px solid #f1f5f9;">
+                    <td style="padding:10px 12px; color:#64748b;">${startIndex + index + 1}</td>
+                    <td style="padding:10px 12px;">
+                      ${imageUrl
+                        ? `<img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(product.name || '')}" style="width:36px; height:36px; object-fit:cover; border-radius:8px;">`
+                        : '<span style="width:36px;height:36px;display:grid;place-items:center;border-radius:8px;background:#fff7e6;color:#b7791f;font-size:10px;">Ảnh</span>'}
+                    </td>
+                    <td style="padding:10px 12px;">
+                      <strong style="display:block; color:#0f172a; font-size:0.82rem;">${escapeHtml(product.name || 'Chưa đặt tên')}</strong>
+                      <span style="color:#94a3b8; font-size:0.72rem;">Mã: ${escapeHtml(product.productCode || `SP-${product.id || ''}`)}</span>
+                    </td>
+                    <td style="padding:10px 12px; color:#334155; font-weight:700; font-size:0.8rem; white-space:nowrap;">${money(price)}</td>
+                    <td style="padding:10px 12px;"><span class="status-pill ${status === 'Đang bán' ? 'status-active' : 'status-hidden'}">${escapeHtml(status)}</span></td>
+                    <td style="padding:10px 12px; text-align:right; white-space:nowrap;">
+                      <button type="button" class="action-button" data-category-product-action="view" data-product-id="${escapeHtml(product.id)}" style="padding:4px 8px; font-size:0.74rem;">Xem</button>
+                      <button type="button" class="action-button" data-category-product-action="edit" data-product-id="${escapeHtml(product.id)}" style="padding:4px 8px; font-size:0.74rem;">Sửa</button>
+                      <button type="button" class="action-button" data-category-product-action="toggle" data-product-id="${escapeHtml(product.id)}" style="padding:4px 8px; font-size:0.74rem;">${status === 'Đang bán' ? 'Ẩn' : 'Hiện'}</button>
+                    </td>
+                  </tr>
+                `;
+              }).join('')
+              : '<tr><td colspan="6" style="padding:24px; text-align:center; color:#64748b;">Không tìm thấy món ăn phù hợp.</td></tr>';
+            bodyEl.querySelector('#detail-category-products').innerHTML = productRows;
+            const rangeStart = filtered.length ? startIndex + 1 : 0;
+            const rangeEnd = Math.min(startIndex + productPageSize, filtered.length);
+            bodyEl.querySelector('#detail-category-results').textContent = `Hiển thị ${rangeStart}–${rangeEnd} trên tổng số ${filtered.length} món`;
+
+            const pagination = bodyEl.querySelector('#detail-category-pagination');
+            const firstVisiblePage = Math.max(1, Math.min(productPage - 2, pageCount - 4));
+            const visiblePages = Array.from({ length: Math.min(pageCount, 5) }, (_, index) => firstVisiblePage + index);
+            pagination.innerHTML = pageCount > 1
+              ? `<button type="button" class="action-button" data-category-page="${productPage - 1}" ${productPage === 1 ? 'disabled' : ''}>‹</button>
+                ${visiblePages.map((page) => `<button type="button" class="action-button" data-category-page="${page}" style="${page === productPage ? 'background:#ea580c;color:#fff;' : ''}">${page}</button>`).join('')}
+                <button type="button" class="action-button" data-category-page="${productPage + 1}" ${productPage === pageCount ? 'disabled' : ''}>›</button>`
+              : '';
+          };
+
+          const categorySearch = bodyEl.querySelector('#detail-category-search');
+          categorySearch.addEventListener('input', () => {
+            productSearch = categorySearch.value.trim().toLocaleLowerCase('vi');
+            productPage = 1;
+            renderCategoryProducts();
+          });
+          bodyEl.querySelector('#detail-category-status').addEventListener('change', (event) => {
+            productStatusFilter = event.target.value;
+            productPage = 1;
+            renderCategoryProducts();
+          });
+          bodyEl.querySelector('#detail-category-pagination').addEventListener('click', (event) => {
+            const button = event.target.closest('[data-category-page]');
+            if (!button || button.disabled) return;
+            productPage = Number(button.dataset.categoryPage);
+            renderCategoryProducts();
+          });
+          bodyEl.querySelector('#detail-category-add-product').addEventListener('click', () => {
+            closeDetailDialog();
+            activeSection = 'products';
+            renderSection();
+            openForm({ category: record.name || '', categoryId: Number(catId) || 1 });
+          });
+          bodyEl.querySelector('#detail-category-products').addEventListener('click', async (event) => {
+            const button = event.target.closest('[data-category-product-action]');
+            if (!button) return;
+            const product = (data.products || []).find((item) => String(item.id) === String(button.dataset.productId));
+            if (!product) return;
+            const action = button.dataset.categoryProductAction;
+            if (action === 'view') {
+              openDetailModal('products', product, record);
+            } else if (action === 'edit') {
+              closeDetailDialog();
+              activeSection = 'products';
+              renderSection();
+              openForm(product);
+            } else if (action === 'toggle') {
+              const previousStatus = product.status;
+              product.status = previousStatus === 'Đang bán' ? 'Tạm hết' : 'Đang bán';
+              if (!await persist('products', 'save', product)) {
+                product.status = previousStatus;
+                try {
+                  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+                } catch (error) {
+                  console.warn('[Category products] Could not restore local data:', error);
+                }
+                renderCategoryProducts();
+                return;
+              }
+              renderCategoryProducts();
+              showToast(`Đã ${product.status === 'Đang bán' ? 'hiện' : 'ẩn'} món ${product.name || ''}.`);
+            }
+          });
+          renderCategoryProducts();
         } else if (collection === 'products') {
           titleEl.textContent = 'Chi Tiết Sản Phẩm';
           subEl.textContent = record.name || '';
@@ -16673,29 +17175,6 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
               <div class="dd-section-label"><span>Mô tả sản phẩm</span></div>
               <div class="dd-desc-box">${escapeHtml(record.description || 'Chưa có mô tả chi tiết cho món ăn này.')}</div>
             </div>
-            ${prodReviews.length ? `
-              <div class="dd-section">
-                <div class="dd-section-label"><span>Đánh giá gần đây (${prodReviews.length})</span></div>
-                <div class="dd-review-list">
-                  ${prodReviews.slice(0, 5).map((rv) => {
-                    const author = String(rv.customer_name || 'Khách hàng').trim();
-                    const initial = author ? author.charAt(0).toUpperCase() : 'K';
-                    return `
-                      <div class="dd-review-card">
-                        <span class="dd-review-avatar">${escapeHtml(initial)}</span>
-                        <div style="min-width:0; flex:1;">
-                          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:3px;">
-                            <strong style="color:#0f172a;">${escapeHtml(author)}</strong>
-                            <span style="color:#f59e0b; letter-spacing:1px;">${'★'.repeat(Math.max(0, Math.min(5, Number(rv.rating) || 0)))}</span>
-                          </div>
-                          <div style="color:#475569; line-height:1.45;">${escapeHtml(rv.comment || 'Không có nhận xét.')}</div>
-                        </div>
-                      </div>
-                    `;
-                  }).join('')}
-                </div>
-              </div>
-            ` : ''}
           `;
 
           bodyEl.querySelectorAll('.js-detail-gallery-thumb').forEach((thumb) => {
@@ -16713,53 +17192,317 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
             });
           }
         } else if (collection === 'orders') {
-          titleEl.textContent = `Chi Tiết Đơn Hàng #${record.orderNo || record.id || ''}`;
-          subEl.textContent = `${record.customer || 'Khách hàng'} · ${record.createdAt ? formatVietnamDateTime(record.createdAt) : (record.date || '')}`;
+          const cleanOrderCode = String(record.orderNo || record.id || '').replace(/^#/, '');
+          const orderCreatedAt = record.createdAt ? formatVietnamDateTime(record.createdAt) : (record.date || '—');
+          titleEl.textContent = 'Chi tiết đơn hàng';
+          subEl.textContent = `Đặt lúc ${orderCreatedAt}`;
+          if (breadcrumbEl) breadcrumbEl.textContent = `Đơn hàng / #${cleanOrderCode}`;
           const fmt = (n) => new Intl.NumberFormat('vi-VN').format(Number(n) || 0) + 'đ';
           const items = Array.isArray(record.items) ? record.items : [];
+          const itemSubtotal = items.reduce((sum, item) => {
+            const quantity = Number(item.quantity || item.qty || 1);
+            const unitPrice = Number(item.price || item.unitPrice || item.unit_price || 0);
+            return sum + (unitPrice * quantity);
+          }, 0);
+          const subtotal = Number(record.subtotal) || itemSubtotal;
+          const shippingFee = Number(record.shippingFee) || 0;
+          const discount = Number(record.discount) || 0;
+          const pointsDiscount = Number(record.pointsDiscount) || 0;
+          const total = Number(record.total) || Math.max(0, subtotal + shippingFee - discount - pointsDiscount);
+          const customerNote = String(record.notes || record.customerNote || '').trim();
+          const paymentStatus = String(record.paymentStatus || '').toLowerCase();
+          const paymentStatusLabel = ['completed', 'paid', 'success'].includes(paymentStatus)
+            ? 'Đã thu tiền'
+            : ['failed', 'cancelled'].includes(paymentStatus) ? 'Thanh toán thất bại' : 'Chưa thu tiền';
+          const isPendingOrder = record.status === 'Chờ xác nhận';
+          const canCancelOrder = !['Đã hủy', 'Đã giao'].includes(record.status);
+          const activeShippers = (data.users || []).filter((user) => Number(user.roleId) === 4 && user.status === 'Đang hoạt động');
+          if (record.shipperId && !activeShippers.some((user) => Number(user.id) === Number(record.shipperId))) {
+            activeShippers.unshift({ id: record.shipperId, name: record.shipperName || 'Tài xế không hoạt động' });
+          }
+          const driverOptions = activeShippers.map((user) => `
+            <option value="${escapeHtml(user.id)}" ${Number(user.id) === Number(record.shipperId) ? 'selected' : ''}>
+              ${escapeHtml(user.name || 'Tài xế')}
+            </option>
+          `).join('');
           const distanceKm = Number(record.deliveryDistanceKm);
           const distanceText = Number.isFinite(distanceKm) && distanceKm > 0 ? `${distanceKm.toFixed(1)} km` : 'Chưa có dữ liệu';
           const rateText = Number(record.shipperRatePerKm) > 0 ? `${fmt(record.shipperRatePerKm)}/km` : 'Chưa chốt';
           const earningText = record.shipperEarning !== null && record.shipperEarning !== undefined
             ? fmt(record.shipperEarning)
             : 'Chưa ghi nhận (chốt khi giao thành công)';
-          bodyEl.innerHTML = `
-            <div style="display:grid; gap:10px; padding:14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:14px; margin-bottom:16px; font-size:0.86rem;">
-              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-                <strong style="font-size:1rem; color:#0f172a;">Đơn #${escapeHtml(record.orderNo || record.id || '')}</strong>
-                <span class="status-badge ${statusClass(record.status)}">${escapeHtml(record.status || '')}</span>
-              </div>
-              <div><strong>Khách hàng:</strong> ${escapeHtml(record.customer || '—')} · <strong>SĐT:</strong> ${escapeHtml(record.phone || '—')}</div>
-              <div><strong>Địa chỉ giao:</strong> ${escapeHtml(record.address || '—')}</div>
-              <div><strong>Nhà hàng:</strong> ${escapeHtml(record.restaurant || 'FASTFOOD Buôn Ma Thuột')}</div>
-              <div><strong>Tài xế:</strong> ${escapeHtml(record.shipperName || 'Chưa phân công')}</div>
-              <div><strong>Quãng đường ước tính:</strong> ${escapeHtml(distanceText)} · <strong>Đơn giá áp dụng:</strong> ${escapeHtml(rateText)}</div>
-              <div><strong>Thu nhập tài xế:</strong> <strong style="color:#c2410c;">${escapeHtml(earningText)}</strong></div>
-              <div><strong>Thanh toán:</strong> ${escapeHtml(record.paymentLabel || 'Tiền mặt (COD)')} · <strong>Ngày giờ tạo:</strong> ${escapeHtml(record.createdAt ? formatVietnamDateTime(record.createdAt) : (record.date || '—'))}</div>
-              <div style="font-size:0.95rem;"><strong>Tổng tiền:</strong> <strong style="color:#ea580c;">${fmt(record.total)}</strong></div>
-            </div>
-            <div>
-              <h4 style="margin:0 0 10px; font-size:0.92rem; font-weight:800; color:#0f172a;">Danh sách món trong đơn (${items.length})</h4>
-              ${items.length === 0
-                ? '<p style="margin:0; padding:12px; background:#f8fafc; border-radius:10px; color:#64748b; font-size:0.85rem;">Không có dữ liệu chi tiết món ăn cho đơn này.</p>'
-                : `<div style="display:flex; flex-direction:column; gap:8px;">
-                    ${items.map((it) => {
-                      const qty = Number(it.quantity || it.qty || 1);
-                      const price = Number(it.price || it.unitPrice || 0);
-                      return `
-                        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:9px 12px; border:1px solid #e2e8f0; border-radius:10px; background:#ffffff; font-size:0.86rem;">
-                          <div>
-                            <div style="font-weight:700; color:#0f172a;">${escapeHtml(it.name || it.productName || 'Món ăn')} <span style="color:#64748b; font-weight:600;">× ${qty}</span></div>
-                            ${it.note || it.optionsText ? `<div style="font-size:0.78rem; color:#64748b;">${escapeHtml(it.note || it.optionsText)}</div>` : ''}
-                          </div>
-                          <strong style="color:#ea580c; flex-shrink:0;">${fmt(price * qty)}</strong>
-                        </div>
-                      `;
-                    }).join('')}
-                  </div>`
-              }
+          const orderCardStyle = 'padding:14px; background:#fff; border:1px solid #e2e8f0; border-radius:12px;';
+          const orderInfoRow = (label, value) => `
+            <div style="padding:5px 0;">
+              <span style="display:block; color:#94a3b8; font-size:0.72rem;">${label}</span>
+              <strong style="display:block; color:#334155; font-size:0.8rem; font-weight:600; overflow-wrap:anywhere;">${escapeHtml(value || '—')}</strong>
             </div>
           `;
+          bodyEl.innerHTML = `
+            <style>
+              .order-detail-grid { display:grid; grid-template-columns:minmax(0, 1.7fr) minmax(260px, 0.8fr); gap:12px; align-items:start; }
+              .order-items-table { width:100%; min-width:470px; border-collapse:collapse; text-align:left; }
+              @media (max-width: 760px) { .order-detail-grid { grid-template-columns:minmax(0, 1fr); } }
+            </style>
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
+              <strong style="font-size:1.04rem; color:#0f172a;">Đơn hàng #${escapeHtml(cleanOrderCode)}</strong>
+              <span class="status-badge ${statusClass(record.status)}">${escapeHtml(record.status || 'Chờ xác nhận')}</span>
+            </div>
+            <div class="order-detail-grid">
+              <div style="display:grid; gap:12px; min-width:0;">
+                <section style="${orderCardStyle} padding:0; overflow:hidden;">
+                  <h3 style="margin:0; padding:12px 14px; font-size:0.9rem; color:#334155; border-bottom:1px solid #f1f5f9;">Món trong đơn (${items.length})</h3>
+                  <div style="overflow-x:auto;">
+                    <table class="order-items-table">
+                      <thead><tr style="background:#f8fafc; color:#64748b; font-size:0.72rem;">
+                        <th style="padding:9px 10px;">STT</th><th style="padding:9px 10px;">MÓN</th>
+                        <th style="padding:9px 10px; text-align:right;">ĐƠN GIÁ</th><th style="padding:9px 10px; text-align:center;">SL</th>
+                        <th style="padding:9px 10px; text-align:right;">THÀNH TIỀN</th>
+                      </tr></thead>
+                      <tbody>
+                        ${items.length
+                          ? items.map((item, index) => {
+                            const quantity = Number(item.quantity || item.qty || 1);
+                            const unitPrice = Number(item.price || item.unitPrice || item.unit_price || 0);
+                            const lineTotal = Number(item.subtotal || item.total || item.lineTotal) || unitPrice * quantity;
+                            return `<tr style="border-top:1px solid #f1f5f9;">
+                              <td style="padding:9px 10px; color:#64748b; font-size:0.78rem;">${index + 1}</td>
+                              <td style="padding:9px 10px; color:#334155; font-size:0.78rem;">
+                                <strong>${escapeHtml(item.name || item.productName || 'Món ăn')}</strong>
+                                ${item.note || item.optionsText ? `<small style="display:block; color:#94a3b8;">${escapeHtml(item.note || item.optionsText)}</small>` : ''}
+                              </td>
+                              <td style="padding:9px 10px; text-align:right; white-space:nowrap; font-size:0.78rem;">${fmt(unitPrice)}</td>
+                              <td style="padding:9px 10px; text-align:center; font-size:0.78rem;">${quantity}</td>
+                              <td style="padding:9px 10px; text-align:right; white-space:nowrap; font-size:0.78rem;">${fmt(lineTotal)}</td>
+                            </tr>`;
+                          }).join('')
+                          : '<tr><td colspan="5" style="padding:18px; text-align:center; color:#64748b;">Không có dữ liệu món ăn cho đơn hàng này.</td></tr>'}
+                      </tbody>
+                    </table>
+                  </div>
+                  <div style="display:grid; gap:6px; padding:10px 14px; border-top:1px solid #e2e8f0; font-size:0.78rem;">
+                    <div style="display:flex; justify-content:space-between; gap:12px;"><span style="color:#64748b;">Tạm tính</span><strong>${fmt(subtotal)}</strong></div>
+                    <div style="display:flex; justify-content:space-between; gap:12px;"><span style="color:#64748b;">Phí giao hàng</span><strong>${fmt(shippingFee)}</strong></div>
+                    <div style="display:flex; justify-content:space-between; gap:12px;"><span style="color:#64748b;">Giảm giá (voucher)</span><strong>${discount > 0 ? '-' : ''}${fmt(discount)}</strong></div>
+                    ${pointsDiscount > 0 ? `<div style="display:flex; justify-content:space-between; gap:12px;"><span style="color:#64748b;">Giảm giá điểm</span><strong>-${fmt(pointsDiscount)}</strong></div>` : ''}
+                    <div style="display:flex; justify-content:space-between; gap:12px; padding-top:7px; border-top:1px solid #f1f5f9; font-size:0.92rem;"><strong>Tổng cộng</strong><strong style="color:#c2410c;">${fmt(total)}</strong></div>
+                  </div>
+                </section>
+                <section style="${orderCardStyle}">
+                  <h3 style="margin:0 0 5px; font-size:0.86rem; color:#334155;">Ghi chú của khách</h3>
+                  <p style="margin:0; color:#64748b; font-size:0.78rem;">${escapeHtml(customerNote || 'Không có ghi chú.')}</p>
+                </section>
+                <section style="${orderCardStyle}">
+                  <h3 style="margin:0 0 8px; font-size:0.86rem; color:#334155;">Lịch sử trạng thái</h3>
+                  <div style="display:flex; gap:10px; align-items:flex-start; font-size:0.76rem; color:#64748b;">
+                    <span style="width:7px; height:7px; margin-top:4px; background:#ea580c; border-radius:50%; flex-shrink:0;"></span>
+                    <span>${escapeHtml(record.date || orderCreatedAt)} &nbsp; Đặt hàng - khách tạo đơn</span>
+                  </div>
+                </section>
+              </div>
+              <aside style="display:grid; gap:12px; min-width:0;">
+                <section style="${orderCardStyle}">
+                  <h3 style="margin:0 0 5px; font-size:0.88rem; color:#334155;">Xử lý đơn</h3>
+                  <p style="margin:0 0 10px; color:#64748b; font-size:0.74rem;">
+                    ${isPendingOrder ? 'Đơn đang chờ xác nhận. Xác nhận xong mới phát lệnh gửi tới nhà bếp.' : `Trạng thái hiện tại: ${escapeHtml(record.status || 'Chưa xác định')}.`}
+                  </p>
+                  <div style="display:flex; gap:7px; flex-wrap:wrap; margin-bottom:12px;">
+                    ${isPendingOrder ? '<button type="button" class="primary-button" id="order-detail-confirm" style="height:34px; padding:0 12px; font-size:0.76rem;">Xác nhận đơn</button>' : ''}
+                    ${canCancelOrder ? '<button type="button" class="secondary-button" id="order-detail-cancel" style="height:34px; padding:0 12px; font-size:0.76rem; color:#b91c1c;">Hủy đơn</button>' : ''}
+                  </div>
+                  <label for="order-detail-shipper" style="display:block; margin-bottom:5px; color:#64748b; font-size:0.72rem;">Phân công tài xế</label>
+                  <select id="order-detail-shipper" style="width:100%; height:34px; padding:0 9px; border:1px solid #e2e8f0; border-radius:7px; background:#fff; font-size:0.76rem;" ${['Đã giao', 'Đã hủy'].includes(record.status) ? 'disabled' : ''}>
+                    <option value="">Chưa phân công</option>
+                    ${driverOptions}
+                  </select>
+                </section>
+                <section style="${orderCardStyle}">
+                  <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
+                    <h3 style="margin:0; font-size:0.88rem; color:#334155;">Giao hàng</h3>
+                    <button type="button" class="secondary-button" id="order-detail-edit-recipient" style="height:30px; padding:0 10px; font-size:0.72rem;">Chỉnh sửa</button>
+                  </div>
+                  <div id="order-detail-recipient-summary">
+                    ${orderInfoRow('Người nhận', record.customer)}
+                    ${orderInfoRow('Số điện thoại', record.phone)}
+                    ${orderInfoRow('Địa chỉ giao', record.address)}
+                    ${orderInfoRow('Nhà hàng', record.restaurant || 'FASTFOOD Buôn Ma Thuột')}
+                    ${orderInfoRow('Tài xế', record.shipperName || 'Chưa phân công')}
+                    ${record.shipperPhone ? orderInfoRow('SĐT tài xế', record.shipperPhone) : ''}
+                    ${orderInfoRow('Quãng đường', distanceText)}
+                    ${orderInfoRow('Đơn giá tài xế', rateText)}
+                    ${orderInfoRow('Thu nhập tài xế', earningText)}
+                  </div>
+                  <form id="order-detail-recipient-form" hidden style="display:grid; gap:9px; margin-top:8px;">
+                    <label style="display:grid; gap:4px; color:#64748b; font-size:0.72rem;">Tên người nhận
+                      <input name="name" type="text" required maxlength="150" value="${escapeHtml(record.customer || '')}" style="width:100%; height:34px; padding:0 9px; border:1px solid #cbd5e1; border-radius:7px; font-size:0.78rem;">
+                    </label>
+                    <label style="display:grid; gap:4px; color:#64748b; font-size:0.72rem;">Số điện thoại
+                      <input name="phone" type="tel" required maxlength="20" value="${escapeHtml(record.phone || '')}" style="width:100%; height:34px; padding:0 9px; border:1px solid #cbd5e1; border-radius:7px; font-size:0.78rem;">
+                    </label>
+                    <label style="display:grid; gap:4px; color:#64748b; font-size:0.72rem;">Địa chỉ giao
+                      <textarea name="address" required maxlength="500" rows="2" style="width:100%; padding:8px 9px; border:1px solid #cbd5e1; border-radius:7px; font-size:0.78rem; resize:vertical;">${escapeHtml(record.address || '')}</textarea>
+                    </label>
+                    <label style="display:grid; gap:4px; color:#64748b; font-size:0.72rem;">Ghi chú của khách
+                      <textarea name="notes" maxlength="1000" rows="2" style="width:100%; padding:8px 9px; border:1px solid #cbd5e1; border-radius:7px; font-size:0.78rem; resize:vertical;">${escapeHtml(customerNote)}</textarea>
+                    </label>
+                    <div style="display:flex; justify-content:flex-end; gap:7px;">
+                      <button type="button" class="secondary-button" id="order-detail-recipient-cancel" style="height:32px; padding:0 10px; font-size:0.72rem;">Hủy</button>
+                      <button type="submit" class="primary-button" id="order-detail-recipient-save" style="height:32px; padding:0 10px; font-size:0.72rem;">Lưu thay đổi</button>
+                    </div>
+                  </form>
+                </section>
+                <section style="${orderCardStyle}">
+                  <h3 style="margin:0 0 6px; font-size:0.88rem; color:#334155;">Thanh toán</h3>
+                  ${orderInfoRow('Phương thức', record.paymentLabel || 'Tiền mặt (COD)')}
+                  <div style="padding-top:4px;">
+                    <span style="display:block; color:#94a3b8; font-size:0.72rem;">Trạng thái</span>
+                    <span class="status-pill ${paymentStatusLabel === 'Đã thu tiền' ? 'status-active' : 'status-hidden'}">${paymentStatusLabel}</span>
+                  </div>
+                </section>
+              </aside>
+            </div>
+          `;
+
+          const saveOrderStatus = async (nextStatus) => {
+            const previousStatus = record.status;
+            record.status = nextStatus;
+            if (!await persist('orders', 'save', record)) {
+              record.status = previousStatus;
+              try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+              } catch (error) {
+                console.warn('[Order detail] Could not restore local data:', error);
+              }
+              renderAll();
+              openDetailModal('orders', record);
+              return;
+            }
+            renderAll();
+            openDetailModal('orders', record);
+            showToast(`Đơn hàng #${cleanOrderCode} đã chuyển sang "${nextStatus}".`);
+          };
+
+          bodyEl.querySelector('#order-detail-confirm')?.addEventListener('click', () => saveOrderStatus('Đã xác nhận'));
+          bodyEl.querySelector('#order-detail-cancel')?.addEventListener('click', () => {
+            if (window.confirm(`Bạn có chắc muốn hủy đơn hàng #${cleanOrderCode} không?`)) {
+              saveOrderStatus('Đã hủy');
+            }
+          });
+          const recipientSummary = bodyEl.querySelector('#order-detail-recipient-summary');
+          const recipientForm = bodyEl.querySelector('#order-detail-recipient-form');
+          bodyEl.querySelector('#order-detail-edit-recipient')?.addEventListener('click', () => {
+            recipientSummary.hidden = true;
+            recipientForm.hidden = false;
+          });
+          bodyEl.querySelector('#order-detail-recipient-cancel')?.addEventListener('click', () => {
+            recipientForm.reset();
+            recipientSummary.hidden = false;
+            recipientForm.hidden = true;
+          });
+          recipientForm?.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const saveButton = bodyEl.querySelector('#order-detail-recipient-save');
+            const formValues = Object.fromEntries(new FormData(recipientForm).entries());
+            saveButton.disabled = true;
+            saveButton.textContent = 'Đang lưu...';
+            try {
+              const response = await fetch('api.php', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                body: JSON.stringify({
+                  action: 'update_order_recipient',
+                  orderCode: cleanOrderCode,
+                  name: formValues.name,
+                  phone: formValues.phone,
+                  address: formValues.address,
+                  notes: formValues.notes
+                })
+              });
+              const contentType = response.headers.get('content-type') || '';
+              if (!contentType.includes('application/json')) {
+                throw new Error(response.status === 401
+                  ? 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'
+                  : 'Máy chủ không trả về phản hồi JSON. Vui lòng tải lại trang hoặc kiểm tra nhật ký máy chủ.');
+              }
+              const result = await response.json();
+              if (!response.ok || !result.success) throw new Error(result.message || 'Không thể cập nhật thông tin người nhận.');
+              record.customer = result.data.name;
+              record.phone = result.data.phone;
+              record.address = result.data.address;
+              record.notes = result.data.notes;
+              record.recipient = {
+                ...(record.recipient && typeof record.recipient === 'object' ? record.recipient : {}),
+                name: record.customer,
+                phone: record.phone,
+                address: record.address
+              };
+              saveRealtimeSnapshot();
+              try {
+                const channel = new BroadcastChannel('fastfood_realtime');
+                channel.postMessage({
+                  type: 'order:updated',
+                  data: {
+                    id: cleanOrderCode,
+                    orderCode: cleanOrderCode,
+                    customerName: record.customer,
+                    phone: record.phone,
+                    address: record.address,
+                    notes: record.notes,
+                    recipient: record.recipient
+                  }
+                });
+                channel.close();
+              } catch (error) {
+                console.warn('[Order recipient update broadcast]', error);
+              }
+              renderAll();
+              openDetailModal('orders', record);
+              showToast('Đã cập nhật thông tin người nhận.');
+            } catch (error) {
+              showToast(error.message || 'Không thể cập nhật thông tin người nhận.', true);
+              saveButton.disabled = false;
+              saveButton.textContent = 'Lưu thay đổi';
+            }
+          });
+          bodyEl.querySelector('#order-detail-shipper')?.addEventListener('change', async (event) => {
+            const select = event.currentTarget;
+            const previousShipperId = record.shipperId ? String(record.shipperId) : '';
+            const nextShipperId = select.value;
+            if (nextShipperId === previousShipperId) return;
+            select.disabled = true;
+            try {
+              const response = await fetch('api.php', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                body: JSON.stringify({
+                  action: 'assign_shipper',
+                  orderCode: cleanOrderCode,
+                  shipperId: nextShipperId ? Number(nextShipperId) : 0
+                })
+              });
+              const contentType = response.headers.get('content-type') || '';
+              if (!contentType.includes('application/json')) {
+                throw new Error(response.status === 401
+                  ? 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'
+                  : 'Máy chủ không trả về phản hồi JSON. Vui lòng tải lại trang hoặc kiểm tra nhật ký máy chủ.');
+              }
+              const result = await response.json();
+              if (!response.ok || !result.success) throw new Error(result.message || 'Không thể phân công tài xế.');
+              record.shipperId = result.data.shipperId;
+              record.shipperName = result.data.shipperName;
+              record.shipperPhone = result.data.shipperPhone;
+              renderAll();
+              openDetailModal('orders', record);
+              showToast(result.message || 'Đã cập nhật tài xế giao hàng.');
+            } catch (error) {
+              select.value = previousShipperId;
+              showToast(error.message || 'Không thể phân công tài xế.', true);
+            } finally {
+              select.disabled = false;
+            }
+          });
         } else {
           const schema = schemas[collection];
           titleEl.textContent = `Chi tiết ${schema ? schema.singular : 'bản ghi'}`;
@@ -16785,12 +17528,32 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
           bodyEl.innerHTML = `${rows}${extraCreated}${extraDesc}`;
         }
 
-        if (detailDialog.open) detailDialog.close();
-        if (typeof detailDialog.showModal === 'function') {
-          detailDialog.showModal();
-        } else {
-          detailDialog.setAttribute('open', '');
+        const actionBar = document.createElement('div');
+        actionBar.style.cssText = 'display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:18px;padding-bottom:14px;border-bottom:1px solid #e2e8f0;';
+        const detailActionButtonStyle = 'height:38px;width:120px;min-width:120px;display:inline-flex;align-items:center;justify-content:center;padding:0 12px;font-weight:700;box-sizing:border-box;';
+        const backBtn = document.createElement('button');
+        backBtn.type = 'button';
+        backBtn.className = 'secondary-button';
+        backBtn.style.cssText = detailActionButtonStyle;
+        backBtn.textContent = '← Quay lại';
+        backBtn.title = (collection === 'products' && backToCategory)
+          ? `Quay lại danh mục "${backToCategory.name || ''}"`
+          : 'Quay lại danh sách';
+        backBtn.addEventListener('click', goBack);
+        actionBar.appendChild(backBtn);
+        if (canEdit && collection !== 'orders') {
+          const editBtnTop = document.createElement('button');
+          editBtnTop.type = 'button';
+          editBtnTop.className = 'primary-button';
+          editBtnTop.style.cssText = detailActionButtonStyle;
+          editBtnTop.textContent = collection === 'orders'
+            ? '✎ Cập nhật đơn'
+            : collection === 'categories' ? '✎ Sửa danh mục' : '✎ Chỉnh sửa';
+          editBtnTop.addEventListener('click', goEdit);
+          actionBar.appendChild(editBtnTop);
         }
+        bodyEl.prepend(actionBar);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
       }
 
       const sidebar = document.getElementById('sidebar');
@@ -17506,9 +18269,18 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         clearBtnId: 'flash-bulk-clear-btn'
       });
 
+      async function parseJsonSafe(res) {
+        const rawText = await res.text();
+        try {
+          return JSON.parse(rawText);
+        } catch (err) {
+          throw new Error(`Máy chủ trả về phản hồi không hợp lệ (HTTP ${res.status}).`);
+        }
+      }
+
       async function saveBestsellerConfig() {
         const rawEnd = bsEndTimeInput?.value || '';
-        const res = await fetch('/api/v1/realtime/content/bestseller', {
+        const res = await fetch('<?= BASE_URL ?>/api/v1/realtime/content/bestseller', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -17525,7 +18297,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
             }
           })
         });
-        const result = await res.json();
+        const result = await parseJsonSafe(res);
         if (!res.ok || !result.success) {
           throw new Error(result.message || 'Không thể tự lưu cấu hình Best Seller.');
         }
@@ -17538,7 +18310,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         const productIds = Array.from(document.querySelectorAll('.fs-prod-checkbox:checked'))
           .map((checkbox) => Number(checkbox.value))
           .filter((id) => id > 0);
-        const res = await fetch('/api/v1/realtime/content/flash_sale', {
+        const res = await fetch('<?= BASE_URL ?>/api/v1/realtime/content/flash_sale', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -17553,7 +18325,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
             }
           })
         });
-        const result = await res.json();
+        const result = await parseJsonSafe(res);
         if (!res.ok || !result.success) {
           throw new Error(result.message || 'Không thể tự lưu cấu hình Flash Sale.');
         }
@@ -17633,7 +18405,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         saveBtn.innerHTML = `${ffIcon('clock', 15)}<span>Đang lưu...</span>`;
 
         try {
-          const res = await fetch('/api/v1/realtime/content/footer_settings', {
+          const res = await fetch('<?= BASE_URL ?>/api/v1/realtime/content/footer_settings', {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
@@ -17642,7 +18414,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
             body: JSON.stringify(payload)
           });
 
-          const result = await res.json();
+          const result = await parseJsonSafe(res);
           if (!res.ok || result.success === false) {
             throw new Error(result.message || 'Không thể lưu cài đặt chân trang.');
           }

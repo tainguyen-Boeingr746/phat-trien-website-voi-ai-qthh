@@ -123,7 +123,8 @@
       }
 
       if (!response.ok && response.status === 404) {
-        response = await fetch('/api/realtime.php?action=upload_chat_image', {
+        const siteBase = (typeof window.BASE_URL === 'string' && window.BASE_URL.trim()) ? window.BASE_URL.replace(/\/+$/, '') : '';
+        response = await fetch(`${siteBase}/api/realtime.php?action=upload_chat_image`, {
           method: 'POST',
           headers: uploadHeaders,
           body: formData,
