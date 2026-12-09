@@ -214,6 +214,96 @@ switch ($action) {
         ]);
         break;
 
+    case 'update_order_recipient':
+        $orderCode = preg_replace('/^#/', '', trim((string)($body['orderCode'] ?? '')));
+        $recipientName = trim((string)($body['name'] ?? ''));
+        $recipientPhone = trim((string)($body['phone'] ?? ''));
+        $deliveryAddress = trim((string)($body['address'] ?? ''));
+        $customerNotes = trim((string)($body['notes'] ?? ''));
+        $compactPhone = preg_replace('/[\s().-]+/', '', $recipientPhone);
+
+        if ($orderCode === '' || $recipientName === '' || $recipientPhone === '' || $deliveryAddress === '') {
+            jsonError('Vui lòng nhập mã đơn hàng, tên, số điện thoại và địa chỉ giao.', 400);
+        }
+        if (strlen($recipientName) > 450 || strlen($recipientPhone) > 60 || strlen($deliveryAddress) > 1500 || strlen($customerNotes) > 3000) {
+            jsonError('Thông tin người nhận, địa chỉ hoặc ghi chú vượt quá độ dài cho phép.', 400);
+        }
+        if (!is_string($compactPhone) || !preg_match('/^\+?[0-9]{9,15}$/', $compactPhone)) {
+            jsonError('Số điện thoại người nhận không hợp lệ.', 400);
+        }
+
+        $db->beginTransaction();
+        try {
+            $orderStmt = $db->prepare('SELECT id FROM orders WHERE order_code = ? LIMIT 1 FOR UPDATE');
+            $orderStmt->execute([$orderCode]);
+            $order = $orderStmt->fetch(PDO::FETCH_ASSOC);
+            if (!$order) {
+                throw new DomainException('Không tìm thấy đơn hàng.', 404);
+            }
+
+            $realtimeStmt = $db->prepare('SELECT order_data FROM realtime_orders WHERE order_code = ? LIMIT 1 FOR UPDATE');
+            $realtimeStmt->execute([$orderCode]);
+            $realtimeOrder = $realtimeStmt->fetch(PDO::FETCH_ASSOC);
+            if (!$realtimeOrder && $customerNotes !== '') {
+                throw new DomainException('Không thể lưu ghi chú vì đơn hàng thiếu dữ liệu đồng bộ.', 409);
+            }
+
+            $updateOrderStmt = $db->prepare(
+                'UPDATE orders
+                 SET recipient_name = ?, recipient_phone = ?, delivery_address = ?, updated_at = NOW()
+                 WHERE id = ?'
+            );
+            $updateOrderStmt->execute([$recipientName, $recipientPhone, $deliveryAddress, (int)$order['id']]);
+
+            if ($realtimeOrder) {
+                $orderData = json_decode((string)$realtimeOrder['order_data'], true);
+                if (!is_array($orderData)) {
+                    throw new RuntimeException('Không thể đọc dữ liệu realtime của đơn hàng.');
+                }
+                $recipient = isset($orderData['recipient']) && is_array($orderData['recipient'])
+                    ? $orderData['recipient']
+                    : [];
+                $recipient['name'] = $recipientName;
+                $recipient['phone'] = $recipientPhone;
+                $recipient['address'] = $deliveryAddress;
+                $orderData['customerName'] = $recipientName;
+                $orderData['recipient'] = $recipient;
+                $orderData['phone'] = $recipientPhone;
+                $orderData['address'] = $deliveryAddress;
+                $orderData['deliveryAddress'] = $deliveryAddress;
+                $orderData['notes'] = $customerNotes;
+
+                $encodedOrderData = json_encode($orderData, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                if ($encodedOrderData === false) {
+                    throw new RuntimeException('Không thể mã hóa dữ liệu đơn hàng.');
+                }
+                $updateRealtimeStmt = $db->prepare(
+                    'UPDATE realtime_orders SET order_data = ?, updated_at = NOW() WHERE order_code = ?'
+                );
+                $updateRealtimeStmt->execute([$encodedOrderData, $orderCode]);
+            }
+
+            $db->commit();
+        } catch (Throwable $e) {
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
+            if ($e instanceof DomainException) {
+                jsonError($e->getMessage(), $e->getCode() ?: 409);
+            }
+            error_log('[Admin API update_order_recipient] ' . $e->getMessage());
+            jsonError('Không thể cập nhật thông tin người nhận lúc này.', 500);
+        }
+
+        jsonSuccess('Đã cập nhật thông tin người nhận.', [
+            'orderCode' => $orderCode,
+            'name' => $recipientName,
+            'phone' => $recipientPhone,
+            'address' => $deliveryAddress,
+            'notes' => $customerNotes,
+        ]);
+        break;
+
     case 'update_order_status':
         $rawOrderCode = trim($body['orderCode'] ?? $body['order_code'] ?? $_POST['orderCode'] ?? $_POST['order_code'] ?? $_GET['orderCode'] ?? '');
         $rawStatus = trim($body['status'] ?? $body['order_status'] ?? $_POST['status'] ?? $_POST['order_status'] ?? $_GET['status'] ?? '');
