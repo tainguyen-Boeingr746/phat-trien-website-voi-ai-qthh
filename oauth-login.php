@@ -60,6 +60,32 @@ function oauthHttpRequest(string $url, array $postFields = [], array $headers = 
 }
 
 /**
+ * Đảm bảo bảng users có đủ 2 cột oauth_provider và oauth_id (tự động migrate nếu DB cũ chưa có).
+ */
+function ensureOAuthUserColumns(PDO $db): bool
+{
+    static $checked = null;
+    if ($checked !== null) {
+        return $checked;
+    }
+    try {
+        $cols = $db->query("SHOW COLUMNS FROM users")->fetchAll(PDO::FETCH_COLUMN);
+        $hasProvider = in_array('oauth_provider', $cols, true);
+        $hasOAuthId  = in_array('oauth_id', $cols, true);
+        if (!$hasProvider) {
+            $db->exec("ALTER TABLE users ADD COLUMN oauth_provider VARCHAR(30) NULL DEFAULT NULL AFTER status");
+        }
+        if (!$hasOAuthId) {
+            $db->exec("ALTER TABLE users ADD COLUMN oauth_id VARCHAR(191) NULL DEFAULT NULL AFTER oauth_provider");
+        }
+        $checked = true;
+    } catch (Throwable $e) {
+        $checked = false;
+    }
+    return $checked;
+}
+
+/**
  * Tìm hoặc tạo tài khoản khách hàng (role_id = 2) từ thông tin Google/Facebook và thiết lập session.
  */
 function completeSocialCustomerLogin(
@@ -77,9 +103,13 @@ function completeSocialCustomerLogin(
         return ['ok' => false, 'error' => 'Email từ ' . ucfirst($provider) . ' không hợp lệ.'];
     }
 
-    $stmt = $db->prepare("SELECT * FROM users WHERE oauth_provider = ? AND oauth_id = ? LIMIT 1");
-    $stmt->execute([$provider, $oauthId]);
-    $user = $stmt->fetch();
+    $hasOAuthCols = ensureOAuthUserColumns($db);
+    $user = false;
+    if ($hasOAuthCols) {
+        $stmt = $db->prepare("SELECT * FROM users WHERE oauth_provider = ? AND oauth_id = ? LIMIT 1");
+        $stmt->execute([$provider, $oauthId]);
+        $user = $stmt->fetch();
+    }
 
     if (!$user) {
         $stmt = $db->prepare("SELECT * FROM users WHERE LOWER(email) = ? LIMIT 1");
@@ -96,17 +126,28 @@ function completeSocialCustomerLogin(
             return ['ok' => false, 'error' => 'Tài khoản của bạn đã bị khóa hoặc tạm ngưng hoạt động.'];
         }
         $nextAvatar = !empty($user['avatar_url']) ? $user['avatar_url'] : $avatarUrl;
-        $upd = $db->prepare("UPDATE users SET oauth_provider = ?, oauth_id = ?, avatar_url = ? WHERE id = ?");
-        $upd->execute([$provider, $oauthId, $nextAvatar, (int)$user['id']]);
-        $user['oauth_provider'] = $provider;
-        $user['oauth_id']       = $oauthId;
-        $user['avatar_url']     = $nextAvatar;
+        if ($hasOAuthCols) {
+            $upd = $db->prepare("UPDATE users SET oauth_provider = ?, oauth_id = ?, avatar_url = ? WHERE id = ?");
+            $upd->execute([$provider, $oauthId, $nextAvatar, (int)$user['id']]);
+            $user['oauth_provider'] = $provider;
+            $user['oauth_id']       = $oauthId;
+        } else {
+            $upd = $db->prepare("UPDATE users SET avatar_url = ? WHERE id = ?");
+            $upd->execute([$nextAvatar, (int)$user['id']]);
+        }
+        $user['avatar_url'] = $nextAvatar;
     } else {
         $isNewUser = true;
         $hash = password_hash(bin2hex(random_bytes(16)), PASSWORD_BCRYPT);
-        $ins  = $db->prepare("INSERT INTO users (role_id, full_name, email, password_hash, avatar_url, status, oauth_provider, oauth_id, created_at)
-                              VALUES (2, ?, ?, ?, ?, 'active', ?, ?, NOW())");
-        $ins->execute([$fullName, $email, $hash, $avatarUrl ?: null, $provider, $oauthId]);
+        if ($hasOAuthCols) {
+            $ins = $db->prepare("INSERT INTO users (role_id, full_name, email, password_hash, avatar_url, status, oauth_provider, oauth_id, created_at)
+                                 VALUES (2, ?, ?, ?, ?, 'active', ?, ?, NOW())");
+            $ins->execute([$fullName, $email, $hash, $avatarUrl ?: null, $provider, $oauthId]);
+        } else {
+            $ins = $db->prepare("INSERT INTO users (role_id, full_name, email, password_hash, avatar_url, status, created_at)
+                                 VALUES (2, ?, ?, ?, ?, 'active', NOW())");
+            $ins->execute([$fullName, $email, $hash, $avatarUrl ?: null]);
+        }
         $newId = (int)$db->lastInsertId();
         $user = $db->query("SELECT * FROM users WHERE id = " . $newId . " LIMIT 1")->fetch();
     }
