@@ -651,55 +651,48 @@ require_once ROOT_PATH . '/includes/header.php';
     </div>
   <?php endif; ?>
 
-  <?php if (empty($orders)): ?>
-    <div class="state-box" style="text-align:center; padding:4rem 1.25rem;">
-      <div style="width:74px; height:74px; border-radius:20px; background:#fff7ed; border:1px solid #fed7aa; color:#ea580c; display:inline-flex; align-items:center; justify-content:center; margin-bottom:1.1rem;"><?= ffIcon('bag', 34) ?></div>
-      <h3 class="state-title">Bạn chưa có đơn hàng nào</h3>
-      <p class="state-desc" style="color:var(--text-muted); margin:0.5rem auto 1.5rem;">Hãy khám phá các món ăn thơm ngon và đặt bữa ăn đầu tiên cùng FASTFOOD nhé!</p>
-      <a href="<?= getUrl('foods.php') ?>" class="btn btn-primary btn-lg">Khám Phá Món Ngon Ngay</a>
-    </div>
-  <?php else: ?>
-    <!-- Thống kê nhanh đơn hàng -->
-    <div class="oh-summary-grid">
-      <div class="oh-summary-card">
-        <div class="oh-summary-icon is-orange" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
-        </div>
-        <div>
-          <span class="oh-summary-label">Tổng số đơn hàng</span>
-          <strong class="oh-summary-val"><?= number_format($totalOrdersCount) ?> đơn</strong>
-        </div>
+  <!-- Thống kê nhanh đơn hàng -->
+  <div class="oh-summary-grid">
+    <div class="oh-summary-card">
+      <div class="oh-summary-icon is-orange" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
       </div>
-
-      <div class="oh-summary-card">
-        <div class="oh-summary-icon is-green" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-        </div>
-        <div>
-          <span class="oh-summary-label">Giao thành công</span>
-          <strong class="oh-summary-val" style="color:#059669;"><?= number_format($completedOrdersCount) ?> đơn</strong>
-        </div>
-      </div>
-
-      <div class="oh-summary-card">
-        <div class="oh-summary-icon is-amber" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
-        </div>
-        <div>
-          <span class="oh-summary-label">Tổng chi tiêu</span>
-          <strong class="oh-summary-val" style="color:#ea580c;"><?= formatVND($totalSpentAll) ?></strong>
-        </div>
+      <div>
+        <span class="oh-summary-label">Tổng số đơn hàng</span>
+        <strong class="oh-summary-val"><?= number_format($totalOrdersCount) ?> đơn</strong>
       </div>
     </div>
 
-    <!-- Bộ lọc trạng thái nhanh -->
-    <div class="oh-filter-bar" role="group" aria-label="Lọc đơn hàng theo trạng thái">
-      <button type="button" class="oh-filter-pill active" data-filter="all">Tất cả (<?= $totalOrdersCount ?>)</button>
-      <button type="button" class="oh-filter-pill" data-filter="active">Đang xử lý / Giao</button>
-      <button type="button" class="oh-filter-pill" data-filter="completed">Đã giao thành công</button>
-      <button type="button" class="oh-filter-pill" data-filter="cancelled">Đã hủy</button>
+    <div class="oh-summary-card">
+      <div class="oh-summary-icon is-green" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      </div>
+      <div>
+        <span class="oh-summary-label">Giao thành công</span>
+        <strong class="oh-summary-val" style="color:#059669;"><?= number_format($completedOrdersCount) ?> đơn</strong>
+      </div>
     </div>
 
+    <div class="oh-summary-card">
+      <div class="oh-summary-icon is-amber" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+      </div>
+      <div>
+        <span class="oh-summary-label">Tổng chi tiêu</span>
+        <strong class="oh-summary-val" style="color:#ea580c;"><?= formatVND($totalSpentAll) ?></strong>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bộ lọc trạng thái nhanh -->
+  <div class="oh-filter-bar" role="group" aria-label="Lọc đơn hàng theo trạng thái">
+    <button type="button" class="oh-filter-pill active" data-filter="all">Tất cả (<?= $totalOrdersCount ?>)</button>
+    <button type="button" class="oh-filter-pill" data-filter="active">Đang xử lý / Giao</button>
+    <button type="button" class="oh-filter-pill" data-filter="completed">Đã giao thành công</button>
+    <button type="button" class="oh-filter-pill" data-filter="cancelled">Đã hủy</button>
+  </div>
+
+  <?php if (!empty($orders)): ?>
     <div class="oh-list" id="oh-orders-list">
       <?php foreach ($orders as $ord): 
         $status = strtolower($ord['order_status'] ?? '');
@@ -812,10 +805,42 @@ require_once ROOT_PATH . '/includes/header.php';
       <?php endforeach; ?>
     </div>
   <?php endif; ?>
+
+  <div class="state-box" id="oh-empty-state" style="text-align:center; padding:4rem 1.25rem;<?= !empty($orders) ? ' display:none;' : '' ?>">
+    <div style="width:74px; height:74px; border-radius:20px; background:#fff7ed; border:1px solid #fed7aa; color:#ea580c; display:inline-flex; align-items:center; justify-content:center; margin-bottom:1.1rem;"><?= ffIcon('bag', 34) ?></div>
+    <h3 class="state-title" id="oh-empty-title">Bạn chưa có đơn hàng nào</h3>
+    <p class="state-desc" id="oh-empty-desc" style="color:var(--text-muted); margin:0.5rem auto 1.5rem;">Hãy khám phá các món ăn thơm ngon và đặt bữa ăn đầu tiên cùng FASTFOOD nhé!</p>
+    <a href="<?= getUrl('foods.php') ?>" class="btn btn-primary btn-lg">Khám Phá Món Ngon Ngay</a>
+  </div>
 </main>
 
 <script>
   (function() {
+    const emptyState = document.getElementById('oh-empty-state');
+    const emptyTitle = document.getElementById('oh-empty-title');
+    const emptyDesc  = document.getElementById('oh-empty-desc');
+    const emptyCopyMap = {
+      all:       ['Bạn chưa có đơn hàng nào', 'Hãy khám phá các món ăn thơm ngon và đặt bữa ăn đầu tiên cùng FASTFOOD nhé!'],
+      active:    ['Không có đơn hàng đang xử lý / giao', 'Hiện bạn không có đơn hàng nào đang được chuẩn bị hoặc trên đường giao.'],
+      completed: ['Chưa có đơn hàng giao thành công', 'Các đơn hàng đã hoàn tất giao sẽ hiển thị đầy đủ tại đây.'],
+      cancelled: ['Không có đơn hàng đã hủy', 'Bạn chưa có đơn hàng nào bị hủy.']
+    };
+
+    function syncEmptyState(filterKey) {
+      if (!emptyState) return;
+      const cards = Array.from(document.querySelectorAll('.order-history-card'));
+      const visibleCount = cards.filter((c) => c.style.display !== 'none').length;
+      if (visibleCount === 0) {
+        const hasAnyOrders = cards.length > 0;
+        const copy = hasAnyOrders ? (emptyCopyMap[filterKey] || emptyCopyMap.all) : emptyCopyMap.all;
+        if (emptyTitle) emptyTitle.textContent = copy[0];
+        if (emptyDesc) emptyDesc.textContent = copy[1];
+        emptyState.style.display = '';
+      } else {
+        emptyState.style.display = 'none';
+      }
+    }
+
     // Filter pills interaction
     document.querySelectorAll('.oh-filter-pill').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -825,6 +850,7 @@ require_once ROOT_PATH . '/includes/header.php';
         document.querySelectorAll('.order-history-card').forEach((card) => {
           card.style.display = (f === 'all' || card.dataset.filterGroup === f) ? '' : 'none';
         });
+        syncEmptyState(f);
       });
     });
 
