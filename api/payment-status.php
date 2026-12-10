@@ -11,7 +11,7 @@ if (!$orderCode) {
 }
 
 $db = getDB();
-$stmt = $db->prepare("SELECT o.order_code, o.payment_status, o.order_status, o.total_amount, 
+$stmt = $db->prepare("SELECT o.order_code, o.customer_id, o.shipper_id, o.payment_status, o.order_status, o.total_amount, 
                              p.status AS realtime_payment_status, p.paid_at
                       FROM orders o
                       LEFT JOIN realtime_payments p ON o.order_code = p.order_code
@@ -21,6 +21,10 @@ $order = $stmt->fetch();
 
 if (!$order) {
     jsonError('Không tìm thấy đơn hàng.', 404);
+}
+
+if (!canAccessOrder($order, currentUser())) {
+    jsonError('Bạn không có quyền xem trạng thái thanh toán của đơn hàng này.', 403);
 }
 
 $isPaid = (in_array(strtolower((string)$order['payment_status']), ['completed', 'paid'], true) || $order['realtime_payment_status'] === 'completed');

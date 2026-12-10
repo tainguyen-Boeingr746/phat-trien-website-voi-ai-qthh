@@ -3,6 +3,7 @@
  * FASTFOOD - Theo dõi tiến độ đơn hàng (Order Tracking)
  */
 require_once __DIR__ . '/config/config.php';
+requireLogin();
 
 $orderCode = strtoupper(trim($_GET['id'] ?? $_GET['orderCode'] ?? ''));
 if (!$orderCode) {
@@ -93,7 +94,15 @@ $stmt->execute([$orderCode]);
 $order = $stmt->fetch();
 
 if (!$order) {
-    die("Không tìm thấy đơn hàng $orderCode.");
+    $_SESSION['history_flash'] = ['type' => 'error', 'msg' => "Không tìm thấy đơn hàng #$orderCode."];
+    header('Location: ' . getUrl('order-history.php'));
+    exit;
+}
+
+if (!canAccessOrder($order, $currentUser)) {
+    $_SESSION['history_flash'] = ['type' => 'error', 'msg' => "Bạn không có quyền xem đơn hàng #$orderCode."];
+    header('Location: ' . getUrl('order-history.php'));
+    exit;
 }
 
 $canViewShipper = $isManager
@@ -1864,6 +1873,11 @@ require_once ROOT_PATH . '/includes/header.php';
           headers: { 'Accept': 'application/json' }
         });
         const json = await res.json();
+        if (json.success && json.data && json.data.trackedOrderUnauthorized) {
+          if (trackingTimerId) clearInterval(trackingTimerId);
+          window.location.replace(<?= json_encode(getUrl('order-history.php')) ?>);
+          return;
+        }
         if (json.success && json.data && json.data.trackedOrder) {
           const ord = json.data.trackedOrder;
           applyTrackingUpdate(ord.order_status, ord.payment_status, ord.shipper_name, ord.shipper_phone, ord.shipper_id);

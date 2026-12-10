@@ -3,6 +3,7 @@
  * FASTFOOD - Quét mã thanh toán VietQR (Payment)
  */
 require_once __DIR__ . '/config/config.php';
+requireLogin();
 
 $orderCode = strtoupper(trim($_GET['orderCode'] ?? ''));
 if (!$orderCode) {
@@ -11,6 +12,26 @@ if (!$orderCode) {
 }
 
 $db = getDB();
+$currentUser = currentUser();
+
+$stmt = $db->prepare("SELECT o.*, p.qr_url, p.status AS realtime_payment_status, p.expires_at 
+                      FROM orders o
+                      LEFT JOIN realtime_payments p ON o.order_code = p.order_code
+                      WHERE o.order_code = ? LIMIT 1");
+$stmt->execute([$orderCode]);
+$order = $stmt->fetch();
+
+if (!$order) {
+    $_SESSION['history_flash'] = ['type' => 'error', 'msg' => "Không tìm thấy thông tin đơn hàng #$orderCode."];
+    header('Location: ' . getUrl('order-history.php'));
+    exit;
+}
+
+if (!canAccessOrder($order, $currentUser, false)) {
+    $_SESSION['history_flash'] = ['type' => 'error', 'msg' => "Bạn không có quyền truy cập thanh toán của đơn hàng #$orderCode."];
+    header('Location: ' . getUrl('order-history.php'));
+    exit;
+}
 
 // Xử lý chuyển sang COD nếu khách yêu cầu
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['switch_to_cod'])) {
@@ -32,17 +53,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_paid'])) {
     $upRp->execute([$orderCode]);
     header('Location: ' . getUrl("order-tracking.php?id=" . urlencode($orderCode)));
     exit;
-}
-
-$stmt = $db->prepare("SELECT o.*, p.qr_url, p.status AS realtime_payment_status, p.expires_at 
-                      FROM orders o
-                      LEFT JOIN realtime_payments p ON o.order_code = p.order_code
-                      WHERE o.order_code = ? LIMIT 1");
-$stmt->execute([$orderCode]);
-$order = $stmt->fetch();
-
-if (!$order) {
-    die("Không tìm thấy thông tin đơn hàng $orderCode.");
 }
 
 $isPaid = (in_array(strtolower((string)$order['payment_status']), ['completed', 'paid'], true) || ($order['realtime_payment_status'] ?? '') === 'completed');
@@ -240,7 +250,14 @@ async function checkPaymentStatus(isManual = false) {
   }
 
   try {
-    const res = await fetch(`<?= getUrl('api/payment-status.php') ?>?orderCode=${encodeURIComponent(orderCode)}`);
+    const res = await fetch(`<?= getUrl('api/payment-status.php') ?>?orderCode=${encodeURIComponent(orderCode)}`, {
+      credentials: 'same-origin'
+    });
+    if (res.status === 401 || res.status === 403) {
+      clearInterval(timerInterval);
+      window.location.replace(<?= json_encode(getUrl('order-history.php')) ?>);
+      return;
+    }
     const result = await res.json();
     if (result.success && result.data?.paymentStatus === 'completed') {
       clearInterval(timerInterval);
