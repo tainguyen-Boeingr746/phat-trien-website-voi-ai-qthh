@@ -16315,8 +16315,9 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         menu.querySelector('[aria-selected="true"]')?.focus({ preventScroll: true });
       }
 
-      tableBody.addEventListener('click', (event) => {
-        const trigger = event.target.closest('[data-status-menu-toggle]');
+      document.addEventListener('click', (event) => {
+        const target = event.target instanceof Element ? event.target : null;
+        const trigger = target?.closest('[data-status-menu-toggle]');
         if (!trigger) return;
         event.preventDefault();
         event.stopPropagation();
@@ -16324,7 +16325,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         const wasOpen = picker?.classList.contains('is-open');
         closeOrderStatusMenus();
         if (picker && !wasOpen) openOrderStatusMenu(picker, trigger);
-      });
+      }, true);
 
       document.addEventListener('click', (event) => {
         const option = event.target.closest('.order-status-menu [data-status-choice]');
