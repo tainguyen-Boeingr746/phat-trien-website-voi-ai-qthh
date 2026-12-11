@@ -389,7 +389,7 @@ function renderProductCard($p) {
             <?php endif; ?>
           </div>
           <div class="product-actions-group">
-            <button type="button" class="btn-buy-now-icon" onclick="buyNowProduct(<?= $id ?>)" title="Mua ngay" aria-label="Mua ngay"><?= ffIcon('bolt', 15) ?></button>
+            <button type="button" class="btn-buy-now-icon" onclick="buyNowProduct(<?= $id ?>)" title="Mua ngay" aria-label="Mua ngay"><?= ffIcon('plus', 16) ?></button>
             <button type="button" class="btn-add-cart" onclick="addToCart(<?= $id ?>)" title="Thêm vào giỏ hàng" aria-label="Thêm vào giỏ hàng"><?= ffIcon('cart', 15) ?></button>
           </div>
         </div>
