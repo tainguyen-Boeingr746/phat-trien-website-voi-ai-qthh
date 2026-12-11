@@ -1,9 +1,9 @@
 <?php
 /**
- * FASTFOOD - Script tự động khởi tạo & cập nhật Database
+ * FASTFOOD - Script khởi tạo & chuẩn hóa Database
  * Cách dùng:
- *   php database/setup_db.php          -> Tạo DB nếu chưa có & chạy tất cả migration còn thiếu (an toàn, giữ dữ liệu)
- *   php database/setup_db.php --fresh  -> Xóa DB cũ, import lại fastfood_db.sql và toàn bộ migration
+ *   php database/setup_db.php          -> Import dump nếu chưa có bảng products, sau đó chuẩn hóa một số cấu trúc
+ *   php database/setup_db.php --fresh  -> Xóa DB hiện tại và import lại toàn bộ fastfood_db.sql
  */
 
 if (php_sapi_name() !== 'cli') {
@@ -16,7 +16,7 @@ $isFresh = in_array('--fresh', $argv, true);
 $dbDir   = __DIR__;
 
 echo "====================================================\n";
-echo "   FASTFOOD - DATABASE SETUP & MIGRATION TOOL\n";
+echo "   FASTFOOD - DATABASE SETUP TOOL\n";
 echo "====================================================\n\n";
 
 // 1. Tìm mysql.exe (ưu tiên Laragon, sau đó PATH)
@@ -114,43 +114,18 @@ echo "[OK] Database `" . DB_NAME . "` đã sẵn sàng.\n";
 $hasProducts = (bool)$serverPdo->query("SHOW TABLES LIKE 'products'")->fetchColumn();
 
 if (!$hasProducts) {
-    echo "\n[1/3] Đang import dữ liệu gốc (fastfood_db.sql)... Vui lòng chờ...\n";
+    echo "\n[1/2] Đang import dữ liệu gốc (fastfood_db.sql)... Vui lòng chờ...\n";
     $mainSql = $dbDir . DIRECTORY_SEPARATOR . 'fastfood_db.sql';
     if (!runSqlFile($mysqlExe, $activePort, DB_NAME, $mainSql, false)) {
         exit(1);
     }
     echo "  [OK] Import fastfood_db.sql thành công!\n";
 } else {
-    echo "\n[1/3] Bỏ qua fastfood_db.sql (database đã có dữ liệu sẵn).\n";
+    echo "\n[1/2] Bỏ qua fastfood_db.sql (database đã có bảng products; không chạy migrations).\n";
 }
 
-// Chạy các file migration theo thứ tự
-echo "\n[2/3] Đang chạy các file migration bổ sung...\n";
-$migrations = [
-    'chat_tables.sql',
-    'migrate_membership_loyalty.sql',
-    'migrate_product_status_and_chat.sql',
-    'migrate_unread_chat_badge.sql',
-    'migrate_welcome_voucher.sql',
-    'migrate_voucher_shop_system.sql',
-    'migrate_customer_vouchers.sql',
-    'migrate_password_resets.sql',
-    'migrate_product_reviews.sql',
-    'migrate_sepay_transactions.sql',
-    'migrate_shipper_earnings.sql',
-    'migrate_shipper_reviews.sql',
-];
-
-foreach ($migrations as $file) {
-    $path = $dbDir . DIRECTORY_SEPARATOR . $file;
-    echo "  -> $file ... ";
-    // Dùng --force để các ALTER TABLE đã chạy trước đó không làm dừng script
-    runSqlFile($mysqlExe, $activePort, DB_NAME, $path, true);
-    echo "Xong\n";
-}
-
-// Chuẩn hóa cấu trúc bổ sung (Idempotent)
-echo "\n[3/3] Đang kiểm tra & chuẩn hóa cấu trúc bảng...\n";
+// Chỉ chuẩn hóa các cấu trúc được hỗ trợ; schema còn thiếu cần được bổ sung riêng.
+echo "\n[2/2] Đang kiểm tra & chuẩn hóa cấu trúc bảng...\n";
 
 // 3.1 Cột products.options
 $hasOptions = (bool)$serverPdo->query("SHOW COLUMNS FROM `products` LIKE 'options'")->fetchColumn();

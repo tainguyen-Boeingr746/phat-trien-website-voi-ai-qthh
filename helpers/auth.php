@@ -113,6 +113,31 @@ function isAdminOrStaff() {
     return isAdmin() || isStaff();
 }
 
+/**
+ * Kiểm tra người dùng hiện tại có quyền xem/truy cập một đơn hàng cụ thể không.
+ * Chỉ cho phép: Admin/Staff, chủ đơn hàng (customer_id), hoặc Shipper được gán đơn đó.
+ */
+function canAccessOrder(array $order, $user = null, bool $allowAssignedShipper = true): bool {
+    if ($user === null) {
+        $user = currentUser();
+    }
+    if (empty($user['id'])) {
+        return false;
+    }
+    $roleId = (int)($user['role_id'] ?? 0);
+    if ($roleId === 1 || $roleId === 5) {
+        return true;
+    }
+    $uid = (int)$user['id'];
+    if (!empty($order['customer_id']) && $uid === (int)$order['customer_id']) {
+        return true;
+    }
+    if ($allowAssignedShipper && $roleId === 4 && !empty($order['shipper_id']) && $uid === (int)$order['shipper_id']) {
+        return true;
+    }
+    return false;
+}
+
 function requireLogin() {
     if (!isLoggedIn()) {
         header('Location: ' . getUrl('login.php?redirect=' . urlencode($_SERVER['REQUEST_URI'])));

@@ -326,6 +326,7 @@ CREATE TABLE `reviews` (
   `rating` TINYINT UNSIGNED NOT NULL DEFAULT 5 COMMENT 'Điểm từ 1 đến 5 sao',
   `comment` TEXT NULL COMMENT 'Nội dung nhận xét',
   `reply_from_restaurant` TEXT NULL COMMENT 'Quán phản hồi lại đánh giá của khách',
+  `is_approved` TINYINT(1) NOT NULL DEFAULT 1 COMMENT '1 = Hiển thị, 0 = Ẩn',
   `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   KEY `fk_reviews_order` (`order_id`),

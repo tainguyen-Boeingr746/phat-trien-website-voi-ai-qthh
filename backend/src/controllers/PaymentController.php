@@ -64,7 +64,7 @@ class PaymentController extends BaseController {
             $pStmt = $db->prepare("UPDATE realtime_payments SET status = 'completed', provider_transaction_id = ?, paid_at = NOW(), updated_at = NOW() WHERE order_code = ?");
             $pStmt->execute([$transactionId, $orderCode]);
 
-            $rStmt = $db->prepare("UPDATE realtime_orders SET status = 'preparing', updated_at = NOW() WHERE order_code = ?");
+            $rStmt = $db->prepare("UPDATE realtime_orders SET status = CASE WHEN status IN ('awaiting_payment', 'pending', 'placed') THEN 'preparing' ELSE status END, updated_at = NOW() WHERE order_code = ?");
             $rStmt->execute([$orderCode]);
 
             $this->sendSuccess('Xử lý webhook VietQR thành công!', ['orderCode' => $orderCode]);

@@ -36,7 +36,7 @@ echo ====================================================
 echo   FASTFOOD - CONG CU KHOI TAO VA CAP NHAT DATABASE
 echo ====================================================
 echo.
-echo   [1] Cap nhat / Chay bo sung migration (Giu nguyen du lieu)
+echo   [1] Chuan hoa database hien tai (Khong bo sung migration)
 echo   [2] Cai dat lai tu dau - Xoa DB cu va import moi hoan toan
 echo   [0] Thoat
 echo.

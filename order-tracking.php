@@ -3,6 +3,7 @@
  * FASTFOOD - Theo dõi tiến độ đơn hàng (Order Tracking)
  */
 require_once __DIR__ . '/config/config.php';
+requireLogin();
 
 $orderCode = strtoupper(trim($_GET['id'] ?? $_GET['orderCode'] ?? ''));
 if (!$orderCode) {
@@ -15,8 +16,9 @@ $currentUser = currentUser();
 $isManager = isAdminOrStaff();
 
 function canCustomerModifyOrder(array $ordRow, $currentUser, bool $isManager): bool {
-    if ($isManager) return true;
     $status = strtolower((string)($ordRow['order_status'] ?? ''));
+    if (in_array($status, ['completed', 'delivered'], true)) return false;
+    if ($isManager) return true;
     if (!in_array($status, ['', 'placed', 'confirmed', 'pending', 'awaiting_payment'], true)) {
         return false;
     }
@@ -40,8 +42,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action_cancel'])) {
             : ($reasonPreset !== '' ? $reasonPreset : 'Khách hàng tự hủy trên website');
         $reason = mb_substr($reason, 0, 240);
 
-        $cancelStmt = $db->prepare("UPDATE orders SET order_status = 'cancelled', cancellation_reason = ?, cancelled_at = NOW(), updated_at = NOW() WHERE id = ?");
+        $cancelStmt = $db->prepare("UPDATE orders SET order_status = 'cancelled', cancellation_reason = ?, cancelled_at = NOW(), updated_at = NOW() WHERE id = ? AND LOWER(order_status) NOT IN ('completed', 'delivered')");
         $cancelStmt->execute([$reason, $ordRow['id']]);
+        if ($cancelStmt->rowCount() !== 1) {
+            $_SESSION['tracking_flash'] = ['type' => 'error', 'msg' => 'Đơn hàng đã hoàn thành hoặc trạng thái vừa thay đổi, không thể hủy.'];
+            header('Location: ' . getUrl('order-tracking.php?id=' . urlencode($orderCode)));
+            exit;
+        }
 
         try {
             $cancelRt = $db->prepare("UPDATE realtime_orders SET status = 'cancelled', updated_at = NOW() WHERE order_code = ?");
@@ -87,7 +94,15 @@ $stmt->execute([$orderCode]);
 $order = $stmt->fetch();
 
 if (!$order) {
-    die("Không tìm thấy đơn hàng $orderCode.");
+    $_SESSION['history_flash'] = ['type' => 'error', 'msg' => "Không tìm thấy đơn hàng #$orderCode."];
+    header('Location: ' . getUrl('order-history.php'));
+    exit;
+}
+
+if (!canAccessOrder($order, $currentUser)) {
+    $_SESSION['history_flash'] = ['type' => 'error', 'msg' => "Bạn không có quyền xem đơn hàng #$orderCode."];
+    header('Location: ' . getUrl('order-history.php'));
+    exit;
 }
 
 $canViewShipper = $isManager
@@ -1858,6 +1873,11 @@ require_once ROOT_PATH . '/includes/header.php';
           headers: { 'Accept': 'application/json' }
         });
         const json = await res.json();
+        if (json.success && json.data && json.data.trackedOrderUnauthorized) {
+          if (trackingTimerId) clearInterval(trackingTimerId);
+          window.location.replace(<?= json_encode(getUrl('order-history.php')) ?>);
+          return;
+        }
         if (json.success && json.data && json.data.trackedOrder) {
           const ord = json.data.trackedOrder;
           applyTrackingUpdate(ord.order_status, ord.payment_status, ord.shipper_name, ord.shipper_phone, ord.shipper_id);

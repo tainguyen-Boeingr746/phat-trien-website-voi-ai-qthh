@@ -145,6 +145,7 @@ switch ($action) {
         }
 
         // B. Nếu đang theo dõi 1 đơn cụ thể (Khách hàng ở order-tracking.php)
+        $trackedOrderUnauthorized = false;
         if ($orderCode) {
             $stmt = $db->prepare("SELECT o.order_code, o.customer_id,
                                          COALESCE(NULLIF(o.order_status, ''), 'pending') AS order_status,
@@ -158,17 +159,14 @@ switch ($action) {
             $stmt->execute([$orderCode]);
             $trackedOrder = $stmt->fetch();
             if ($trackedOrder) {
-                $trackedOrder['order_status'] = $normalizeOrderStatus($trackedOrder['order_status']);
-                $canViewShipper = $isAdminUser
-                    || ($currentUser && (int)$currentUser['id'] === (int)$trackedOrder['customer_id']);
-                if (!$canViewShipper) {
-                    $trackedOrder['shipper_id'] = null;
-                    $trackedOrder['shipper_name'] = '';
-                    $trackedOrder['shipper_phone'] = '';
+                if (!canAccessOrder($trackedOrder, $currentUser)) {
+                    $trackedOrder = null;
+                    $trackedOrderUnauthorized = true;
                 } else {
+                    $trackedOrder['order_status'] = $normalizeOrderStatus($trackedOrder['order_status']);
                     $trackedOrder['shipper_id'] = $trackedOrder['shipper_id'] ? (int)$trackedOrder['shipper_id'] : null;
+                    unset($trackedOrder['customer_id']);
                 }
-                unset($trackedOrder['customer_id']);
             } else {
                 $trackedOrder = null;
             }
@@ -237,16 +235,17 @@ switch ($action) {
         }
 
         $pollData = [
-            'newOrders'        => $newOrders,
-            'updatedOrders'    => $updatedOrders,
-            'newUsers'         => $newUsers,
-            'newMessages'      => $newMessages,
-            'trackedOrder'     => $trackedOrder,
-            'maxOrderId'       => $maxOrderId,
-            'maxChatId'        => $maxChatId,
-            'maxUserId'        => $maxUserId,
-            'bannersUpdatedAt' => $bannersUpdatedAt,
-            'serverTime'       => date('Y-m-d H:i:s')
+            'newOrders'                => $newOrders,
+            'updatedOrders'            => $updatedOrders,
+            'newUsers'                 => $newUsers,
+            'newMessages'              => $newMessages,
+            'trackedOrder'             => $trackedOrder,
+            'trackedOrderUnauthorized' => $trackedOrderUnauthorized,
+            'maxOrderId'               => $maxOrderId,
+            'maxChatId'                => $maxChatId,
+            'maxUserId'                => $maxUserId,
+            'bannersUpdatedAt'         => $bannersUpdatedAt,
+            'serverTime'               => date('Y-m-d H:i:s')
         ];
 
         if ($isAdminUser) {

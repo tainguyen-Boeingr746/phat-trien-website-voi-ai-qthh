@@ -61,6 +61,8 @@ switch ($action) {
         break;
 
     case 'get_all_data':
+        require_once ROOT_PATH . '/helpers/reviews.php';
+        ensureOrderReviewModerationSchema($db);
         $categories = $db->query("SELECT id, name, slug, icon_url, display_order, is_active FROM categories ORDER BY display_order ASC, id ASC")->fetchAll();
         $products = $db->query("SELECT p.id, p.product_code, p.name, p.slug, p.description, p.base_price, p.discount_price, p.is_available, p.is_featured, p.prep_time_minutes, p.image_url, p.category_id, p.restaurant_id, p.options, c.name AS category_name, r.name AS restaurant_name 
                                 FROM products p 
@@ -214,6 +216,96 @@ switch ($action) {
         ]);
         break;
 
+    case 'update_order_recipient':
+        $orderCode = preg_replace('/^#/', '', trim((string)($body['orderCode'] ?? '')));
+        $recipientName = trim((string)($body['name'] ?? ''));
+        $recipientPhone = trim((string)($body['phone'] ?? ''));
+        $deliveryAddress = trim((string)($body['address'] ?? ''));
+        $customerNotes = trim((string)($body['notes'] ?? ''));
+        $compactPhone = preg_replace('/[\s().-]+/', '', $recipientPhone);
+
+        if ($orderCode === '' || $recipientName === '' || $recipientPhone === '' || $deliveryAddress === '') {
+            jsonError('Vui lòng nhập mã đơn hàng, tên, số điện thoại và địa chỉ giao.', 400);
+        }
+        if (strlen($recipientName) > 450 || strlen($recipientPhone) > 60 || strlen($deliveryAddress) > 1500 || strlen($customerNotes) > 3000) {
+            jsonError('Thông tin người nhận, địa chỉ hoặc ghi chú vượt quá độ dài cho phép.', 400);
+        }
+        if (!is_string($compactPhone) || !preg_match('/^\+?[0-9]{9,15}$/', $compactPhone)) {
+            jsonError('Số điện thoại người nhận không hợp lệ.', 400);
+        }
+
+        $db->beginTransaction();
+        try {
+            $orderStmt = $db->prepare('SELECT id FROM orders WHERE order_code = ? LIMIT 1 FOR UPDATE');
+            $orderStmt->execute([$orderCode]);
+            $order = $orderStmt->fetch(PDO::FETCH_ASSOC);
+            if (!$order) {
+                throw new DomainException('Không tìm thấy đơn hàng.', 404);
+            }
+
+            $realtimeStmt = $db->prepare('SELECT order_data FROM realtime_orders WHERE order_code = ? LIMIT 1 FOR UPDATE');
+            $realtimeStmt->execute([$orderCode]);
+            $realtimeOrder = $realtimeStmt->fetch(PDO::FETCH_ASSOC);
+            if (!$realtimeOrder && $customerNotes !== '') {
+                throw new DomainException('Không thể lưu ghi chú vì đơn hàng thiếu dữ liệu đồng bộ.', 409);
+            }
+
+            $updateOrderStmt = $db->prepare(
+                'UPDATE orders
+                 SET recipient_name = ?, recipient_phone = ?, delivery_address = ?, updated_at = NOW()
+                 WHERE id = ?'
+            );
+            $updateOrderStmt->execute([$recipientName, $recipientPhone, $deliveryAddress, (int)$order['id']]);
+
+            if ($realtimeOrder) {
+                $orderData = json_decode((string)$realtimeOrder['order_data'], true);
+                if (!is_array($orderData)) {
+                    throw new RuntimeException('Không thể đọc dữ liệu realtime của đơn hàng.');
+                }
+                $recipient = isset($orderData['recipient']) && is_array($orderData['recipient'])
+                    ? $orderData['recipient']
+                    : [];
+                $recipient['name'] = $recipientName;
+                $recipient['phone'] = $recipientPhone;
+                $recipient['address'] = $deliveryAddress;
+                $orderData['customerName'] = $recipientName;
+                $orderData['recipient'] = $recipient;
+                $orderData['phone'] = $recipientPhone;
+                $orderData['address'] = $deliveryAddress;
+                $orderData['deliveryAddress'] = $deliveryAddress;
+                $orderData['notes'] = $customerNotes;
+
+                $encodedOrderData = json_encode($orderData, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                if ($encodedOrderData === false) {
+                    throw new RuntimeException('Không thể mã hóa dữ liệu đơn hàng.');
+                }
+                $updateRealtimeStmt = $db->prepare(
+                    'UPDATE realtime_orders SET order_data = ?, updated_at = NOW() WHERE order_code = ?'
+                );
+                $updateRealtimeStmt->execute([$encodedOrderData, $orderCode]);
+            }
+
+            $db->commit();
+        } catch (Throwable $e) {
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
+            if ($e instanceof DomainException) {
+                jsonError($e->getMessage(), $e->getCode() ?: 409);
+            }
+            error_log('[Admin API update_order_recipient] ' . $e->getMessage());
+            jsonError('Không thể cập nhật thông tin người nhận lúc này.', 500);
+        }
+
+        jsonSuccess('Đã cập nhật thông tin người nhận.', [
+            'orderCode' => $orderCode,
+            'name' => $recipientName,
+            'phone' => $recipientPhone,
+            'address' => $deliveryAddress,
+            'notes' => $customerNotes,
+        ]);
+        break;
+
     case 'update_order_status':
         $rawOrderCode = trim($body['orderCode'] ?? $body['order_code'] ?? $_POST['orderCode'] ?? $_POST['order_code'] ?? $_GET['orderCode'] ?? '');
         $rawStatus = trim($body['status'] ?? $body['order_status'] ?? $_POST['status'] ?? $_POST['order_status'] ?? $_GET['status'] ?? '');
@@ -248,6 +340,18 @@ switch ($action) {
 
             $orderId = (int)$order['id'];
             $previousStatus = strtolower($order['order_status'] ?? '');
+            if (in_array($previousStatus, ['completed', 'delivered'], true)) {
+                $db->rollBack();
+                if ($orderDbStatus === 'completed') {
+                    jsonSuccess('Đơn hàng đã hoàn thành; trạng thái được giữ nguyên.', [
+                        'order_id' => $orderId,
+                        'order_code' => $orderCode,
+                        'previous_status' => $previousStatus,
+                        'order_status' => $previousStatus,
+                    ]);
+                }
+                jsonError('Đơn hàng đã hoàn thành, không thể thay đổi trạng thái.', 409);
+            }
             if ($orderDbStatus === 'completed') {
                 $upStmt = $db->prepare("UPDATE orders SET order_status = ?, payment_status = CASE WHEN LOWER(payment_method) = 'cod' THEN 'completed' ELSE payment_status END, completed_at = IFNULL(completed_at, NOW()), updated_at = NOW() WHERE id = ?");
             } elseif ($orderDbStatus === 'cancelled') {
@@ -1282,8 +1386,99 @@ switch ($action) {
         break;
 
     // =========================================================================
-    // PRODUCT REVIEWS MANAGEMENT ACTIONS (ADMIN & STAFF)
+    // CUSTOMER REVIEW MANAGEMENT ACTIONS (ADMIN & STAFF)
     // =========================================================================
+    case 'get_order_reviews':
+        require_once ROOT_PATH . '/helpers/reviews.php';
+        ensureOrderReviewModerationSchema($db);
+        $orderReviews = $db->query("
+            SELECT r.*, o.order_code, res.name AS restaurant_name, u.full_name AS customer_name
+            FROM reviews r
+            LEFT JOIN orders o ON r.order_id = o.id
+            LEFT JOIN restaurants res ON r.restaurant_id = res.id
+            LEFT JOIN users u ON r.user_id = u.id
+            ORDER BY r.created_at DESC, r.id DESC
+            LIMIT 200
+        ")->fetchAll(PDO::FETCH_ASSOC);
+        jsonSuccess('Lấy danh sách đánh giá quán thành công.', ['order_reviews' => $orderReviews]);
+        break;
+
+    case 'reply_order_review':
+        require_once ROOT_PATH . '/helpers/reviews.php';
+        ensureOrderReviewModerationSchema($db);
+        $reviewId = filter_var($body['review_id'] ?? null, FILTER_VALIDATE_INT);
+        $reply = trim((string)($body['reply_content'] ?? ''));
+        if ($reviewId === false || $reviewId <= 0 || $reply === '') {
+            jsonError('Thiếu ID đánh giá hoặc nội dung phản hồi.');
+        }
+        if (mb_strlen($reply, 'UTF-8') > 3000) {
+            jsonError('Nội dung phản hồi không được vượt quá 3.000 ký tự.');
+        }
+
+        $reviewStmt = $db->prepare("
+            SELECT r.user_id, o.order_code
+            FROM reviews r
+            LEFT JOIN orders o ON r.order_id = o.id
+            WHERE r.id = ?
+            LIMIT 1
+        ");
+        $reviewStmt->execute([$reviewId]);
+        $review = $reviewStmt->fetch(PDO::FETCH_ASSOC);
+        if (!$review) {
+            jsonError('Không tìm thấy đánh giá.', 404);
+        }
+
+        $replyStmt = $db->prepare('UPDATE reviews SET reply_from_restaurant = ?, updated_at = NOW() WHERE id = ?');
+        $replyStmt->execute([$reply, $reviewId]);
+        if (!empty($review['user_id'])) {
+            createUserNotification(
+                $db,
+                (int)$review['user_id'],
+                'Admin đã phản hồi đánh giá của bạn',
+                mb_strimwidth($reply, 0, 140, '...', 'UTF-8'),
+                'admin_update',
+                [
+                    'category' => 'admin_update',
+                    'url' => 'order-tracking.php?id=' . urlencode((string)($review['order_code'] ?? '')),
+                ]
+            );
+        }
+        jsonSuccess('Đã gửi phản hồi tới khách hàng.', ['reply_content' => $reply]);
+        break;
+
+    case 'toggle_order_review':
+        require_once ROOT_PATH . '/helpers/reviews.php';
+        ensureOrderReviewModerationSchema($db);
+        $reviewId = filter_var($body['review_id'] ?? null, FILTER_VALIDATE_INT);
+        if ($reviewId === false || $reviewId <= 0) {
+            jsonError('ID đánh giá không hợp lệ.');
+        }
+        $reviewStmt = $db->prepare('SELECT is_approved FROM reviews WHERE id = ? LIMIT 1');
+        $reviewStmt->execute([$reviewId]);
+        $review = $reviewStmt->fetch(PDO::FETCH_ASSOC);
+        if (!$review) {
+            jsonError('Không tìm thấy đánh giá.', 404);
+        }
+
+        $newValue = (int)$review['is_approved'] === 1 ? 0 : 1;
+        $toggleStmt = $db->prepare('UPDATE reviews SET is_approved = ?, updated_at = NOW() WHERE id = ?');
+        $toggleStmt->execute([$newValue, $reviewId]);
+        jsonSuccess($newValue ? 'Đã hiển thị đánh giá.' : 'Đã ẩn đánh giá.', ['is_approved' => $newValue]);
+        break;
+
+    case 'delete_order_review':
+        $reviewId = filter_var($body['review_id'] ?? null, FILTER_VALIDATE_INT);
+        if ($reviewId === false || $reviewId <= 0) {
+            jsonError('ID đánh giá không hợp lệ.');
+        }
+        $deleteStmt = $db->prepare('DELETE FROM reviews WHERE id = ?');
+        $deleteStmt->execute([$reviewId]);
+        if ($deleteStmt->rowCount() === 0) {
+            jsonError('Không tìm thấy đánh giá.', 404);
+        }
+        jsonSuccess('Đã xóa đánh giá quán.');
+        break;
+
     case 'get_product_reviews':
         require_once ROOT_PATH . '/helpers/reviews.php';
         ensureProductReviewsSchema($db);
