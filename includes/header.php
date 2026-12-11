@@ -17,8 +17,22 @@ if ($currentUser && !empty($_SESSION['cart']) && is_array($_SESSION['cart'])) {
     }
 }
 $favCount = 0;
-if (!empty($_SESSION['user_favorites']) && is_array($_SESSION['user_favorites'])) {
-    $favCount = count($_SESSION['user_favorites']);
+if ($currentUser && !empty($currentUser['id'])) {
+    try {
+        $hdrDb = getDB();
+        ensureUserFavoritesSchema($hdrDb);
+        $ufStmt = $hdrDb->prepare("SELECT product_id FROM user_favorites WHERE user_id = ? ORDER BY created_at DESC, id DESC");
+        $ufStmt->execute([(int)$currentUser['id']]);
+        $dbFavIds = array_values(array_unique(array_filter(array_map('intval', $ufStmt->fetchAll(PDO::FETCH_COLUMN)))));
+        $_SESSION['user_favorites'] = $dbFavIds;
+        $favCount = count($dbFavIds);
+    } catch (Throwable $e) {
+        if (!empty($_SESSION['user_favorites']) && is_array($_SESSION['user_favorites'])) {
+            $favCount = count($_SESSION['user_favorites']);
+        }
+    }
+} else {
+    $_SESSION['user_favorites'] = [];
 }
 ?>
 <!DOCTYPE html>
@@ -350,8 +364,9 @@ if (!empty($_SESSION['user_favorites']) && is_array($_SESSION['user_favorites'])
     }
 
     window.FASTFOOD_USER = <?= json_encode($currentUser ? [
-        'id'        => (int)$currentUser['id'],
-        'full_name' => $currentUser['full_name'],
+        'id'         => (int)$currentUser['id'],
+        'isLoggedIn' => true,
+        'full_name'  => $currentUser['full_name'],
         'name'      => $currentUser['full_name'],
         'email'     => $currentUser['email'] ?? '',
         'phone'     => $currentUser['phone'] ?? '',

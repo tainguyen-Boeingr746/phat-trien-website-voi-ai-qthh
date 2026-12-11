@@ -91,8 +91,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   async function loadFavorites() {
     const ids = window.FavoritesManager ? window.FavoritesManager.getIds() : [];
+    const isAuthed = Boolean(window.FASTFOOD_USER?.id);
 
-    if (!ids || ids.length === 0) {
+    if ((!ids || ids.length === 0) && !isAuthed) {
       if (grid) grid.style.display = 'none';
       if (emptyBox) emptyBox.style.display = 'block';
       if (suggestions) suggestions.style.display = 'block';
@@ -100,16 +101,18 @@ document.addEventListener('DOMContentLoaded', async () => {
       return;
     }
 
-    if (emptyBox) emptyBox.style.display = 'none';
-    if (suggestions) suggestions.style.display = 'none';
-    if (grid) grid.style.display = 'grid';
-    if (countBadge) countBadge.textContent = `${ids.length} món ăn yêu thích`;
-
     try {
-      const res = await fetch('<?= getUrl('api/favorites.php') ?>?ids=' + ids.join(','));
+      const url = (ids && ids.length > 0)
+        ? ('<?= getUrl('api/favorites.php') ?>?ids=' + ids.join(','))
+        : '<?= getUrl('api/favorites.php') ?>?action=get_items';
+      const res = await fetch(url);
       const result = await res.json();
 
       if (result.success && result.data && result.data.products && result.data.products.length > 0) {
+        if (emptyBox) emptyBox.style.display = 'none';
+        if (suggestions) suggestions.style.display = 'none';
+        if (grid) grid.style.display = 'grid';
+        if (countBadge) countBadge.textContent = `${result.data.products.length} món ăn yêu thích`;
         renderProductList(result.data.products);
       } else {
         if (grid) grid.style.display = 'none';
@@ -154,8 +157,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                 ${hasDiscount ? `<span class="product-old-price">${oldPrice}</span>` : ''}
               </div>
               <div class="product-actions-group">
-                <button type="button" class="favorite-btn is-liked" data-id="${p.id}" onclick="removeFavoriteCard(${p.id})" title="Bỏ yêu thích món này" aria-label="Bỏ yêu thích">${window.ffIcon ? window.ffIcon('heart', 15, 'fav-heart-svg') : '♥'}</button>
-                <button type="button" class="btn-add-cart" onclick="openFoodModal(${p.id})" title="Tùy chọn món & Topping" aria-label="Thêm">${window.ffIcon ? window.ffIcon('plus', 16) : '+'}</button>
+                <button type="button" class="favorite-btn is-liked" data-id="${p.id}" onclick="removeFavoriteCard(${p.id})" title="Bỏ yêu thích món này" aria-label="Bỏ yêu thích"><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg></button>
+                <button type="button" class="btn-add-cart" onclick="addToCart(${p.id})" title="Thêm vào giỏ hàng" aria-label="Thêm vào giỏ hàng"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg></button>
               </div>
             </div>
           </div>

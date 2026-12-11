@@ -17,6 +17,7 @@ require_once ROOT_PATH . '/helpers/response.php';
 
 try {
     $db = getDB();
+    ensureUserFavoritesSchema($db);
 } catch (Exception $e) {
     jsonError('Không thể kết nối cơ sở dữ liệu: ' . $e->getMessage(), 500);
 }
@@ -34,7 +35,8 @@ if (is_array($rawIds)) {
     $ids = array_values(array_unique(array_filter(array_map('intval', explode(',', $rawIds)))));
 }
 
-$userId = (int)($_SESSION['user_id'] ?? ($_SESSION['customer_user']['id'] ?? 0));
+$curUser = function_exists('currentUser') ? currentUser() : null;
+$userId = (int)($curUser['id'] ?? $_SESSION['user_id'] ?? ($_SESSION['customer_user']['id'] ?? 0));
 
 switch ($action) {
     case 'get_items':
@@ -88,38 +90,28 @@ switch ($action) {
             jsonError('Thiếu ID món ăn');
         }
 
-        if (!isset($_SESSION['user_favorites']) || !is_array($_SESSION['user_favorites'])) {
-            $_SESSION['user_favorites'] = [];
-        }
+        $existsStmt = $db->prepare("SELECT id FROM user_favorites WHERE user_id = ? AND product_id = ? LIMIT 1");
+        $existsStmt->execute([$userId, $prodId]);
+        $existingId = $existsStmt->fetchColumn();
 
-        $key = array_search($prodId, $_SESSION['user_favorites']);
-        $isLiked = false;
-        if ($key !== false) {
-            unset($_SESSION['user_favorites'][$key]);
-            $_SESSION['user_favorites'] = array_values($_SESSION['user_favorites']);
+        if ($existingId) {
+            $delStmt = $db->prepare("DELETE FROM user_favorites WHERE user_id = ? AND product_id = ?");
+            $delStmt->execute([$userId, $prodId]);
             $isLiked = false;
-
-            if ($userId > 0) {
-                try {
-                    $delStmt = $db->prepare("DELETE FROM user_favorites WHERE user_id = ? AND product_id = ?");
-                    $delStmt->execute([$userId, $prodId]);
-                } catch (\Throwable $e) {}
-            }
         } else {
-            $_SESSION['user_favorites'][] = $prodId;
+            $insStmt = $db->prepare("INSERT IGNORE INTO user_favorites (user_id, product_id, created_at) VALUES (?, ?, NOW())");
+            $insStmt->execute([$userId, $prodId]);
             $isLiked = true;
-
-            if ($userId > 0) {
-                try {
-                    $insStmt = $db->prepare("INSERT IGNORE INTO user_favorites (user_id, product_id, created_at) VALUES (?, ?, NOW())");
-                    $insStmt->execute([$userId, $prodId]);
-                } catch (\Throwable $e) {}
-            }
         }
+
+        $allStmt = $db->prepare("SELECT product_id FROM user_favorites WHERE user_id = ? ORDER BY created_at DESC, id DESC");
+        $allStmt->execute([$userId]);
+        $_SESSION['user_favorites'] = array_values(array_unique(array_filter(array_map('intval', $allStmt->fetchAll(PDO::FETCH_COLUMN)))));
 
         jsonSuccess($isLiked ? 'Đã thêm vào yêu thích' : 'Đã xóa khỏi yêu thích', [
             'productId' => $prodId,
             'isLiked'   => $isLiked,
+            'ids'       => $_SESSION['user_favorites'],
             'count'     => count($_SESSION['user_favorites'])
         ]);
         break;

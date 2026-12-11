@@ -401,6 +401,24 @@ function renderProductCard($p) {
     return ob_get_clean();
 }
 
+function ensureUserFavoritesSchema(PDO $db): void {
+    static $done = false;
+    if ($done) {
+        return;
+    }
+    $done = true;
+    try {
+        $db->exec("CREATE TABLE IF NOT EXISTS user_favorites (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            user_id INT NOT NULL,
+            product_id INT NOT NULL,
+            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE KEY uniq_user_product (user_id, product_id),
+            INDEX idx_uf_user (user_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    } catch (Throwable $e) {}
+}
+
 /**
  * Suy luận Kích cỡ (Size), Toppings và Khẩu vị chuẩn xác dựa trên TÊN sản phẩm trước, danh mục sau.
  */

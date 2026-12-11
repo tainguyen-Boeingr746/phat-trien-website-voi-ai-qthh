@@ -103,12 +103,15 @@ const FavoritesManager = {
 
   getIds() {
     const user = window.StorageManager?.getUser?.();
-    const isAuthed = Boolean(window.FASTFOOD_USER?.isLoggedIn || (user?.isLoggedIn && user?.id));
+    const isAuthed = Boolean((window.FASTFOOD_USER && Number(window.FASTFOOD_USER.id) > 0) || (user?.isLoggedIn && user?.id));
     if (!isAuthed) {
       return [];
     }
-    if (window.FASTFOOD_INITIAL_FAVORITES && Array.isArray(window.FASTFOOD_INITIAL_FAVORITES)) {
-      return window.FASTFOOD_INITIAL_FAVORITES.map(Number).filter(n => n > 0);
+    const serverIds = Array.isArray(window.FASTFOOD_INITIAL_FAVORITES)
+      ? window.FASTFOOD_INITIAL_FAVORITES.map(Number).filter(n => n > 0)
+      : [];
+    if (serverIds.length > 0) {
+      return serverIds;
     }
     try {
       const data = localStorage.getItem(this.getUserKey());
@@ -129,7 +132,7 @@ const FavoritesManager = {
       if (!window.UIComponents.requireCustomerAuth('Vui lòng đăng nhập hoặc đăng ký tài khoản để lưu món yêu thích.')) {
         return false;
       }
-    } else if (!window.FASTFOOD_USER?.isLoggedIn) {
+    } else if (!(window.FASTFOOD_USER && Number(window.FASTFOOD_USER.id) > 0)) {
       const redirectTarget = `${window.location.pathname}${window.location.search}`;
       const loginUrl = (typeof window.getApiUrl === 'function')
         ? window.getApiUrl(`login.php?redirect=${encodeURIComponent(redirectTarget)}`)

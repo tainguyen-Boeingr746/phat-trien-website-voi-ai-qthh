@@ -210,8 +210,8 @@ $fPolicyLinks  = !empty($footerData['policy_links']) && is_array($footerData['po
   <?php require_once __DIR__ . '/ad-popups-modal.php'; ?>
 
   <!-- Scripts dùng chung -->
-  <script src="<?= getAssetUrl('js/storage.js') ?>"></script>
-  <script src="<?= getAssetUrl('js/components.js') ?>"></script>
+  <script src="<?= getAssetUrl('js/storage.js') ?>?v=<?= @filemtime(__DIR__ . '/../js/storage.js') ?: '20261211' ?>"></script>
+  <script src="<?= getAssetUrl('js/components.js') ?>?v=<?= @filemtime(__DIR__ . '/../js/components.js') ?: '20261211' ?>"></script>
   <script src="<?= getAssetUrl('js/realtime.js') ?>?v=<?= @filemtime(__DIR__ . '/../js/realtime.js') ?: '20261205' ?>"></script>
   <script src="<?= getAssetUrl('js/notifications.js') ?>?v=<?= @filemtime(__DIR__ . '/../js/notifications.js') ?: '20261205' ?>"></script>
   <?php
