@@ -297,9 +297,9 @@ require_once ROOT_PATH . '/includes/header.php';
       <?php if (!$forAdmin): ?>
         <div class="auth-social-divider"><span>Hoặc đăng nhập nhanh với</span></div>
         <div class="auth-social-row">
-          <a href="<?= getUrl('oauth-login.php?provider=facebook' . ($redirect ? '&redirect=' . urlencode($redirect) : '')) ?>" class="auth-social-btn is-facebook">
-            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M13.6 20v-7.2h2.4l.4-2.8h-2.8V8.2c0-.8.2-1.4 1.4-1.4h1.5V4.3c-.3 0-1.2-.1-2.2-.1-2.2 0-3.7 1.3-3.7 3.8v2H8.2v2.8h2.4V20h3z"/></svg>
-            <span>Facebook</span>
+          <a href="<?= getUrl('oauth-login.php?provider=zalo' . ($redirect ? '&redirect=' . urlencode($redirect) : '')) ?>" class="auth-social-btn is-zalo">
+            <svg width="22" height="22" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFFFFF" d="M24 5C12.95 5 4 12.68 4 22.15c0 5.28 2.78 10 7.15 13.15l-1.85 6.45c-.17.61.44 1.15 1.02.9l6.98-3.03c2.12.56 4.38.86 6.7.86 11.05 0 20-7.68 20-17.33C44 12.68 35.05 5 24 5z"/><text x="24" y="26.5" text-anchor="middle" fill="#0068FF" font-size="13" font-weight="900" font-family="Arial, Helvetica, sans-serif" letter-spacing="-0.4">Zalo</text></svg>
+            <span>Zalo</span>
           </a>
           <a href="<?= getUrl('oauth-login.php?provider=google' . ($redirect ? '&redirect=' . urlencode($redirect) : '')) ?>" class="auth-social-btn is-google">
             <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.3-1.5 3.9-5.5 3.9-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.5 14.6 2.5 12 2.5 6.8 2.5 2.5 6.8 2.5 12s4.3 9.5 9.5 9.5c5.5 0 9.1-3.9 9.1-9.3 0-.6-.1-1.1-.2-1.6H12z"/><path fill="#4285F4" d="M21.1 12.2c0-.6-.1-1.1-.2-1.6H12v3.9h5.5c-.3 1.4-1.1 2.4-2.1 3.1l3.3 2.5c1.9-1.8 2.4-4.5 2.4-7.9z"/><path fill="#FBBC05" d="M6.4 14.2c-.2-.7-.4-1.4-.4-2.2s.1-1.5.4-2.2L3.1 7.2C2.4 8.6 2 10.3 2 12s.4 3.4 1.1 4.8l3.3-2.6z"/><path fill="#34A853" d="M12 21.5c2.6 0 4.8-.9 6.4-2.3l-3.3-2.5c-.9.6-2 .9-3.1.9-2.4 0-4.4-1.6-5.2-3.8l-3.3 2.6c1.6 3.1 4.8 5.1 8.5 5.1z"/></svg>

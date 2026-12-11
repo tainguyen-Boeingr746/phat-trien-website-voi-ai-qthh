@@ -828,7 +828,7 @@
   transform: translateY(0) scale(0.99);
 }
 
-/* Social Quick Login (Google & Facebook) */
+/* Social Quick Login (Zalo & Google) */
 .auth-social-divider {
   display: flex;
   align-items: center;
@@ -877,15 +877,15 @@
   box-shadow: 0 6px 14px rgba(15, 23, 42, 0.08);
   transform: translateY(-1px);
 }
-.auth-social-btn.is-facebook {
-  background: #1877F2;
-  border-color: #1877F2;
+.auth-social-btn.is-zalo {
+  background: #0068FF;
+  border-color: #0068FF;
   color: #FFFFFF;
 }
-.auth-social-btn.is-facebook:hover {
-  background: #166FE5;
-  border-color: #166FE5;
-  box-shadow: 0 6px 16px rgba(24, 119, 242, 0.28);
+.auth-social-btn.is-zalo:hover {
+  background: #0057DB;
+  border-color: #0057DB;
+  box-shadow: 0 6px 16px rgba(0, 104, 255, 0.28);
   transform: translateY(-1px);
 }
 
