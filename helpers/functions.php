@@ -345,7 +345,7 @@ function renderProductCard($p) {
     } elseif (!empty($p['rating']) && (float)$p['rating'] > 0) {
         $ratingDisplay = '★ ' . number_format((float)$p['rating'], 1);
     } else {
-        $ratingDisplay = '<span style="color:var(--text-muted); font-weight:600;">★ Mới</span>';
+        $ratingDisplay = '★ 0.0 <span style="color:var(--text-muted); font-weight:500;">(0)</span>';
     }
     $prepTime = !empty($p['prep_time_minutes']) ? $p['prep_time_minutes'] . ' phút' : '15-20 phút';
     $detailUrl = getUrl('food-detail.php?id=' . $id);
@@ -368,6 +368,10 @@ function renderProductCard($p) {
           <span class="product-tag-discount<?= $showRankBadge ? ' is-right' : '' ?>">-<?= $discountPct ?>%</span>
         <?php endif; ?>
         <span class="product-tag-time"><?= ffIcon('clock', 12) ?> <?= $prepTime ?></span>
+        <div class="product-thumb-actions">
+          <button type="button" class="favorite-btn thumb-action-btn" data-id="<?= $id ?>" onclick="event.preventDefault(); event.stopPropagation(); toggleFavorite(<?= $id ?>, this)" title="Yêu thích món này" aria-label="Yêu thích món này"><?= ffIcon('heart', 14, 'fav-heart-svg') ?></button>
+          <a href="<?= $detailUrl ?>" class="thumb-action-btn thumb-view-btn" title="Xem chi tiết món ăn" aria-label="Xem chi tiết món ăn"><?= ffIcon('eye', 14) ?></a>
+        </div>
       </div>
       <div class="product-info">
         <div class="product-meta-row">
@@ -385,14 +389,389 @@ function renderProductCard($p) {
             <?php endif; ?>
           </div>
           <div class="product-actions-group">
-            <button type="button" class="favorite-btn" data-id="<?= $id ?>" onclick="toggleFavorite(<?= $id ?>, this)" title="Yêu thích món này" aria-label="Yêu thích món này"><?= ffIcon('heart', 15, 'fav-heart-svg') ?></button>
-            <a href="<?= $detailUrl ?>" class="btn-add-cart" title="Xem chi tiết món ăn" aria-label="Xem chi tiết món ăn"><?= ffIcon('eye', 16) ?></a>
+            <button type="button" class="btn-buy-now-icon" onclick="buyNowProduct(<?= $id ?>)" title="Mua ngay" aria-label="Mua ngay"><?= ffIcon('bolt', 15) ?></button>
+            <button type="button" class="btn-add-cart" onclick="addToCart(<?= $id ?>)" title="Thêm vào giỏ hàng" aria-label="Thêm vào giỏ hàng"><?= ffIcon('cart', 15) ?></button>
           </div>
         </div>
       </div>
     </div>
     <?php
     return ob_get_clean();
+}
+
+/**
+ * Suy luận Kích cỡ (Size), Toppings và Khẩu vị chuẩn xác dựa trên TÊN sản phẩm trước, danh mục sau.
+ */
+function resolveProductOptions(array $product): array {
+    $rawOpts = $product['options'] ?? null;
+    if (!empty($rawOpts)) {
+        $decoded = is_array($rawOpts) ? $rawOpts : json_decode((string)$rawOpts, true);
+        if (is_array($decoded) && (!empty($decoded['sizes']) || !empty($decoded['toppings']) || !empty($decoded['attributes']))) {
+            return $decoded;
+        }
+    }
+
+    $name = trim((string)($product['name'] ?? ''));
+    $pLow = mb_strtolower($name, 'UTF-8');
+    $cLow = mb_strtolower(trim((string)($product['category_name'] ?? '')), 'UTF-8');
+
+    $hasAny = static function (string $haystack, array $needles): bool {
+        foreach ($needles as $n) {
+            if (mb_strpos($haystack, $n, 0, 'UTF-8') !== false) {
+                return true;
+            }
+        }
+        return false;
+    };
+
+    // 1. Xác định nhóm món theo TÊN sản phẩm trước
+    $type = 'rice';
+    if ($hasAny($pLow, ['coca', 'pepsi', '7up', 'sprite', 'fanta', 'sting', 'redbull', 'nước ngọt', 'nước suối', 'nước khoáng', 'soda'])) {
+        $type = 'soda';
+    } elseif ($hasAny($pLow, ['cà phê', 'coffee', 'espresso', 'americano', 'latte', 'cappuccino', 'bạc xỉu', 'cold brew', 'mocha'])) {
+        $type = 'coffee';
+    } elseif ($hasAny($pLow, ['nước ép', 'nước cam', 'sinh tố', 'smoothie', 'sữa bắp', 'sữa đậu', 'sữa hạt', 'sữa chua', 'yaourt', 'yogurt'])) {
+        $type = 'juice';
+    } elseif ($hasAny($pLow, ['trà sữa', 'trà đen', 'trà xanh', 'trà ô long', 'trà oolong', 'trà đào', 'trà vải', 'trà chanh', 'trà tắc', 'trà xoài', 'trà bưởi', 'trà hoa', 'trà gừng', 'trà táo', 'trà sâm', 'hồng trà', 'lục trà', 'matcha', 'macchiato', 'boba', 'milk tea']) && !$hasAny($pLow, ['croffle', 'bánh', 'tiramisu', 'cheesecake', 'mousse'])) {
+        $type = 'tea';
+    } elseif ($hasAny($pLow, ['pizza', 'calzone'])) {
+        $type = 'pizza';
+    } elseif ($hasAny($pLow, ['mì ý', 'mỳ ý', 'spaghetti', 'pasta', 'lasagna', 'fettuccine', 'ravioli', 'nui đút lò', 'nui sốt'])) {
+        $type = 'pasta';
+    } elseif ($hasAny($pLow, ['burger', 'hamburger', 'cheeseburger', 'whopper'])) {
+        $type = 'burger';
+    } elseif ($hasAny($pLow, ['gà rán', 'cánh gà', 'đùi gà', 'gà giòn', 'gà sốt', 'gà viên', 'nugget', 'popcorn gà', 'da gà'])) {
+        $type = 'chicken';
+    } elseif ($hasAny($pLow, ['sushi', 'sashimi', 'maki', 'nigiri', 'cơm cuộn', 'california roll', 'cá hồi', 'cá ngừ'])) {
+        $type = 'sushi';
+    } elseif ($hasAny($pLow, ['salad', 'healthy', 'poke', 'ức gà áp chảo', 'bò nướng dầu giấm'])) {
+        $type = 'salad';
+    } elseif ($hasAny($pLow, ['tàu hũ', 'chè ', 'kem tươi', 'kem ốc', 'kem que', 'kem socola', 'kem vani', 'tiramisu', 'cheesecake', 'mousse', 'bánh flan', 'panna cotta', 'croffle', 'donut', 'cookie', 'bánh tart', 'cheese tart'])) {
+        $type = 'dessert';
+    } elseif ($hasAny($pLow, ['bánh mì']) && !$hasAny($pLow, ['bơ tỏi'])) {
+        $type = 'banh_mi';
+    } elseif ($hasAny($pLow, ['phở', 'bún', 'hủ tiếu', 'mì quảng', 'miến', 'bánh canh', 'cháo', 'súp ', 'ramen', 'udon'])) {
+        $type = 'noodle';
+    } elseif ($hasAny($pLow, ['khoai tây', 'bắp xào', 'bánh tráng', 'phô mai que', 'cá viên', 'bò viên', 'nem chua', 'chả giò', 'xúc xích', 'takoyaki', 'gà lắc', 'bánh bèo', 'bánh xèo'])) {
+        $type = 'snack';
+    } elseif ($hasAny($pLow, ['cơm', 'xôi'])) {
+        $type = 'rice';
+    } elseif ($hasAny($cLow, ['trà sữa', 'đồ uống'])) {
+        $type = 'tea';
+    } elseif ($hasAny($cLow, ['cà phê'])) {
+        $type = 'coffee';
+    } elseif ($hasAny($cLow, ['burger', 'gà'])) {
+        $type = 'burger';
+    } elseif ($hasAny($cLow, ['pizza', 'mỳ', 'mì'])) {
+        $type = 'pizza';
+    } elseif ($hasAny($cLow, ['sushi', 'nhật'])) {
+        $type = 'sushi';
+    } elseif ($hasAny($cLow, ['salad', 'healthy'])) {
+        $type = 'salad';
+    } elseif ($hasAny($cLow, ['ăn vặt', 'bánh'])) {
+        $type = 'snack';
+    }
+
+    // 2. Xây dựng Toppings & Attributes đúng với loại món vừa nhận diện từ tên
+    $toppings = [];
+    $attributes = [];
+    $defaultSizes = [];
+
+    switch ($type) {
+        case 'soda':
+            $defaultSizes = [
+                ['name' => 'Ly Tiêu Chuẩn (330ml)', 'price' => 0, 'is_default' => true],
+                ['name' => 'Ly Lớn (500ml)', 'price' => 6000, 'is_default' => false],
+            ];
+            $toppings = [
+                ['name' => 'Thêm lát chanh tươi', 'price' => 3000],
+                ['name' => 'Thêm xí muội / tắc thơm', 'price' => 5000],
+            ];
+            $attributes = [
+                ['name' => 'Lượng đá', 'options' => ['100% đá (Chuẩn)', 'Ít đá', 'Ướp lạnh không đá']],
+            ];
+            break;
+
+        case 'coffee':
+            $defaultSizes = [
+                ['name' => 'Size M (350ml)', 'price' => 0, 'is_default' => true],
+                ['name' => 'Size L (500ml)', 'price' => 8000, 'is_default' => false],
+            ];
+            $toppings = [
+                ['name' => 'Thêm lớp kem muối béo mặn', 'price' => 8000],
+                ['name' => 'Thêm 1 shot Espresso đậm vị', 'price' => 10000],
+                ['name' => 'Thêm cốt dừa béo thơm', 'price' => 7000],
+                ['name' => 'Thạch cà phê giòn thơm', 'price' => 6000],
+            ];
+            $attributes = [
+                ['name' => 'Lượng đường', 'options' => ['100% đường (Chuẩn)', '70% đường', '50% đường', 'Ít ngọt / Không đường']],
+                ['name' => 'Lượng đá', 'options' => ['100% đá (Chuẩn)', '50% đá (Ít đá)', 'Không đá']],
+            ];
+            break;
+
+        case 'juice':
+            $defaultSizes = [
+                ['name' => 'Size M (500ml)', 'price' => 0, 'is_default' => true],
+                ['name' => 'Size L (700ml)', 'price' => 8000, 'is_default' => false],
+            ];
+            $toppings = [
+                ['name' => 'Hạt chia hữu cơ thanh mát', 'price' => 5000],
+                ['name' => 'Thạch nha đam tươi giòn', 'price' => 5000],
+                ['name' => 'Thêm mật ong rừng nguyên chất', 'price' => 6000],
+            ];
+            $attributes = [
+                ['name' => 'Lượng đường', 'options' => ['100% đường (Chuẩn)', '70% đường', '50% đường', 'Không đường']],
+                ['name' => 'Lượng đá', 'options' => ['100% đá (Chuẩn)', '50% đá (Ít đá)', 'Không đá']],
+            ];
+            break;
+
+        case 'tea':
+            $defaultSizes = [
+                ['name' => 'Size M (500ml)', 'price' => 0, 'is_default' => true],
+                ['name' => 'Size L (700ml)', 'price' => 8000, 'is_default' => false],
+            ];
+            $toppings = [
+                ['name' => 'Trân châu đường đen dẻo', 'price' => 6000],
+                ['name' => 'Kem cheese mặn béo ngậy', 'price' => 10000],
+                ['name' => 'Thạch nha đam thanh mát', 'price' => 5000],
+                ['name' => 'Pudding trứng mịn màng', 'price' => 7000],
+                ['name' => 'Thạch dừa sần sật', 'price' => 5000],
+            ];
+            $attributes = [
+                ['name' => 'Lượng đường', 'options' => ['100% đường (Chuẩn)', '70% đường', '50% đường', '30% đường', 'Không đường']],
+                ['name' => 'Lượng đá', 'options' => ['100% đá (Chuẩn)', '50% đá (Ít đá)', 'Không đá']],
+            ];
+            break;
+
+        case 'pizza':
+            $defaultSizes = [
+                ['name' => 'Cỡ Nhỏ (6 inch)', 'price' => 0, 'is_default' => true],
+                ['name' => 'Cỡ Vừa (9 inch)', 'price' => 35000, 'is_default' => false],
+                ['name' => 'Cỡ Lớn (12 inch)', 'price' => 70000, 'is_default' => false],
+            ];
+            $toppings = [
+                ['name' => 'Gấp đôi phô mai Mozzarella', 'price' => 15000],
+                ['name' => 'Thêm xúc xích Pepperoni cay', 'price' => 18000],
+                ['name' => 'Viền xúc xích phô mai', 'price' => 25000],
+            ];
+            $attributes = [
+                ['name' => 'Đế bánh Pizza', 'options' => ['Đế vừa truyền thống', 'Đế mỏng giòn rụm', 'Đế dày xốp mềm']],
+            ];
+            break;
+
+        case 'pasta':
+            $defaultSizes = [
+                ['name' => 'Phần Tiêu Chuẩn', 'price' => 0, 'is_default' => true],
+                ['name' => 'Phần Lớn (Gấp rưỡi Mì & Sốt)', 'price' => 18000, 'is_default' => false],
+            ];
+            $toppings = [
+                ['name' => 'Gấp đôi phô mai Parmesan', 'price' => 12000],
+                ['name' => 'Thêm phô mai Mozzarella đút lò', 'price' => 15000],
+                ['name' => 'Thêm bánh mì bơ tỏi ăn kèm', 'price' => 15000],
+            ];
+            $attributes = [
+                ['name' => 'Khẩu vị sốt', 'options' => ['Truyền thống Ý', 'Nhiều sốt kem béo', 'Cay nhẹ ớt bột']],
+            ];
+            break;
+
+        case 'burger':
+            $defaultSizes = [
+                ['name' => 'Cỡ Vừa (Regular)', 'price' => 0, 'is_default' => true],
+                ['name' => 'Cỡ Lớn (Up-size)', 'price' => 15000, 'is_default' => false],
+                ['name' => 'Double Nhân Đôi (Siêu To)', 'price' => 25000, 'is_default' => false],
+            ];
+            $toppings = [
+                ['name' => 'Thêm phô mai lát Cheddar', 'price' => 10000],
+                ['name' => 'Thịt ba chỉ xông khói Bacon', 'price' => 15000],
+                ['name' => 'Thêm trứng ốp la', 'price' => 8000],
+                ['name' => 'Khoai tây chiên nhỏ đi kèm', 'price' => 15000],
+            ];
+            $attributes = [
+                ['name' => 'Khẩu vị', 'options' => ['Chuẩn vị', 'Ít sốt / Không hành tây', 'Thêm sốt cay']],
+            ];
+            break;
+
+        case 'chicken':
+            $defaultSizes = [
+                ['name' => 'Phần Tiêu Chuẩn', 'price' => 0, 'is_default' => true],
+                ['name' => 'Phần Lớn (+ Thêm gà)', 'price' => 22000, 'is_default' => false],
+            ];
+            $toppings = [
+                ['name' => 'Thêm sốt phô mai tan chảy', 'price' => 10000],
+                ['name' => 'Khoai tây chiên giòn', 'price' => 15000],
+                ['name' => 'Salad bắp cải Coleslaw', 'price' => 10000],
+            ];
+            $attributes = [
+                ['name' => 'Hương vị', 'options' => ['Giòn truyền thống', 'Sốt cay Hàn Quốc', 'Lắc phô mai (+0đ)']],
+            ];
+            break;
+
+        case 'sushi':
+            $defaultSizes = [
+                ['name' => 'Phần Tiêu Chuẩn', 'price' => 0, 'is_default' => true],
+                ['name' => 'Phần Đặc Biệt (Gấp rưỡi)', 'price' => 25000, 'is_default' => false],
+            ];
+            $toppings = [
+                ['name' => 'Thêm trứng cá hồi Tobiko', 'price' => 20000],
+                ['name' => 'Súp Miso rong biển nóng', 'price' => 12000],
+                ['name' => 'Gừng hồng chua ngọt Nhật', 'price' => 6000],
+            ];
+            $attributes = [
+                ['name' => 'Wasabi & Nước tương', 'options' => ['Wasabi vừa (Chuẩn)', 'Nhiều Wasabi', 'Không lấy Wasabi']],
+            ];
+            break;
+
+        case 'salad':
+            $defaultSizes = [
+                ['name' => 'Phần Tiêu Chuẩn', 'price' => 0, 'is_default' => true],
+                ['name' => 'Phần Lớn (Tăng Protein)', 'price' => 20000, 'is_default' => false],
+            ];
+            $toppings = [
+                ['name' => 'Thêm trứng gà luộc lòng đào', 'price' => 8000],
+                ['name' => 'Thêm sốt mè rang Nhật Bản', 'price' => 6000],
+                ['name' => 'Thêm hạt hạnh nhân / granola giòn', 'price' => 10000],
+            ];
+            $attributes = [
+                ['name' => 'Sốt trộn Salad', 'options' => ['Sốt mè rang', 'Sốt dầu giấm Balsamic', 'Để riêng nước sốt']],
+            ];
+            break;
+
+        case 'dessert':
+            $defaultSizes = [
+                ['name' => 'Phần Tiêu Chuẩn', 'price' => 0, 'is_default' => true],
+                ['name' => 'Phần Lớn (+ Thêm phần)', 'price' => 10000, 'is_default' => false],
+            ];
+            $toppings = [
+                ['name' => 'Thêm trân châu đường đen dẻo', 'price' => 6000],
+                ['name' => 'Thêm nước cốt dừa béo thơm', 'price' => 6000],
+                ['name' => 'Thêm hạt hạnh nhân / dừa khô giòn', 'price' => 7000],
+            ];
+            $attributes = [
+                ['name' => 'Độ ngọt', 'options' => ['Ngọt vừa (Chuẩn)', 'Ít ngọt', 'Thêm đá riêng']],
+            ];
+            break;
+
+        case 'banh_mi':
+            $defaultSizes = [
+                ['name' => 'Ổ Tiêu Chuẩn', 'price' => 0, 'is_default' => true],
+                ['name' => 'Ổ Đặc Biệt (Thêm nhân)', 'price' => 12000, 'is_default' => false],
+            ];
+            $toppings = [
+                ['name' => 'Thêm trứng ốp la lòng đào', 'price' => 8000],
+                ['name' => 'Thêm pate gan & bơ trứng', 'price' => 8000],
+                ['name' => 'Thêm chả lụa / thịt nguội', 'price' => 10000],
+            ];
+            $attributes = [
+                ['name' => 'Khẩu vị', 'options' => ['Đầy đủ đồ chua & ớt', 'Không cay / Không ớt', 'Nướng giòn rụm']],
+            ];
+            break;
+
+        case 'noodle':
+            $defaultSizes = [
+                ['name' => 'Tô Tiêu Chuẩn', 'price' => 0, 'is_default' => true],
+                ['name' => 'Tô Đặc Biệt (Thêm thịt)', 'price' => 15000, 'is_default' => false],
+            ];
+            $toppings = [
+                ['name' => 'Thêm thịt / chả ăn kèm', 'price' => 15000],
+                ['name' => 'Thêm trứng chần / trứng cút', 'price' => 8000],
+                ['name' => 'Thêm bánh phở / bún', 'price' => 7000],
+                ['name' => 'Quẩy giòn ăn kèm', 'price' => 6000],
+            ];
+            $attributes = [
+                ['name' => 'Hành & Rau', 'options' => ['Đầy đủ hành ngò', 'Ít hành', 'Không hành lá']],
+                ['name' => 'Mức độ cay', 'options' => ['Không cay', 'Cay vừa', 'Cay nhiều']],
+            ];
+            break;
+
+        case 'snack':
+            $defaultSizes = [
+                ['name' => 'Phần Vừa', 'price' => 0, 'is_default' => true],
+                ['name' => 'Phần Lớn (+ Thêm phần)', 'price' => 12000, 'is_default' => false],
+            ];
+            $toppings = [
+                ['name' => 'Thêm phô mai lắc / sốt phô mai', 'price' => 8000],
+                ['name' => 'Thêm sốt chấm đặc biệt FASTFOOD', 'price' => 5000],
+                ['name' => 'Thêm chà bông / hành phi', 'price' => 6000],
+            ];
+            $attributes = [
+                ['name' => 'Khẩu vị', 'options' => ['Chuẩn vị nguyên bản', 'Cay nhẹ', 'Để riêng nước sốt']],
+            ];
+            break;
+
+        default: // rice
+            $defaultSizes = [
+                ['name' => 'Hộp Tiêu Chuẩn', 'price' => 0, 'is_default' => true],
+                ['name' => 'Suất Lớn (+ Cơm & Thịt)', 'price' => 10000, 'is_default' => false],
+                ['name' => 'Suất Đặc Biệt Siêu No', 'price' => 20000, 'is_default' => false],
+            ];
+            $toppings = [
+                ['name' => 'Trứng ốp la lòng đào', 'price' => 8000],
+                ['name' => 'Chả trứng / Chả lụa thơm', 'price' => 10000],
+                ['name' => 'Canh rong biển súp ấm', 'price' => 12000],
+                ['name' => 'Thêm cơm trắng dẻo thơm', 'price' => 5000],
+            ];
+            $attributes = [
+                ['name' => 'Mức độ cay', 'options' => ['Không cay', 'Cay vừa', 'Cay nhiều']],
+                ['name' => 'Ghi chú chế biến', 'options' => ['Đầy đủ mỡ hành', 'Ít mỡ hành', 'Không hành lá']],
+            ];
+            break;
+    }
+
+    // 3. Khớp kích cỡ GỐC (is_default = true, price = 0) theo đúng thông số ghi trên TÊN sản phẩm
+    $sizes = $defaultSizes;
+    if (preg_match('/size\s*xl/iu', $pLow)) {
+        $sizes = [
+            ['name' => 'Size XL (1000ml)', 'price' => 0, 'is_default' => true],
+        ];
+    } elseif (preg_match('/size\s*l\b/iu', $pLow)) {
+        $sizes = [
+            ['name' => 'Size L (700ml)', 'price' => 0, 'is_default' => true],
+            ['name' => 'Size XL (1000ml)', 'price' => 10000, 'is_default' => false],
+        ];
+    } elseif (preg_match('/ly\s*lớn\s*700\s*ml/iu', $pLow)) {
+        $sizes = [
+            ['name' => 'Ly Lớn (700ml)', 'price' => 0, 'is_default' => true],
+            ['name' => 'Ly Khổng Lồ (1000ml)', 'price' => 10000, 'is_default' => false],
+        ];
+    } elseif (preg_match('/ly\s*lớn\s*500\s*ml/iu', $pLow)) {
+        $sizes = [
+            ['name' => 'Ly Lớn (500ml)', 'price' => 0, 'is_default' => true],
+            ['name' => 'Ly Khổng Lồ (700ml)', 'price' => 8000, 'is_default' => false],
+        ];
+    } elseif (preg_match('/12\s*inch/iu', $pLow)) {
+        $sizes = [
+            ['name' => 'Cỡ Lớn (12 inch)', 'price' => 0, 'is_default' => true],
+            ['name' => 'Cỡ Siêu Lớn (14 inch)', 'price' => 35000, 'is_default' => false],
+        ];
+    } elseif (preg_match('/9\s*inch/iu', $pLow)) {
+        $sizes = [
+            ['name' => 'Cỡ Vừa (9 inch)', 'price' => 0, 'is_default' => true],
+            ['name' => 'Cỡ Lớn (12 inch)', 'price' => 35000, 'is_default' => false],
+        ];
+    } elseif (preg_match('/6\s*inch/iu', $pLow)) {
+        $sizes = [
+            ['name' => 'Cỡ Nhỏ (6 inch)', 'price' => 0, 'is_default' => true],
+            ['name' => 'Cỡ Vừa (9 inch)', 'price' => 35000, 'is_default' => false],
+            ['name' => 'Cỡ Lớn (12 inch)', 'price' => 70000, 'is_default' => false],
+        ];
+    } elseif (preg_match('/(suất|phần|ổ)\s*đặc\s*biệt/iu', $pLow)) {
+        $sizes = [
+            ['name' => 'Suất Đặc Biệt (Chuẩn)', 'price' => 0, 'is_default' => true],
+            ['name' => 'Suất Siêu Lớn (+ Thêm phần)', 'price' => 18000, 'is_default' => false],
+        ];
+    } elseif (preg_match('/(\d+\s*(?:khoanh|miếng|lát\s*dày|lát|chiếc|cái|viên|cuốn))/iu', $name, $mCount)) {
+        $countLabel = trim($mCount[1]);
+        $sizes = [
+            ['name' => "Phần Tiêu Chuẩn ({$countLabel})", 'price' => 0, 'is_default' => true],
+            ['name' => 'Phần Lớn (Gấp rưỡi)', 'price' => 25000, 'is_default' => false],
+        ];
+    }
+
+    return [
+        'sizes'      => $sizes,
+        'toppings'   => $toppings,
+        'attributes' => $attributes,
+    ];
 }
 
 

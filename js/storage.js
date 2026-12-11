@@ -102,6 +102,11 @@ const FavoritesManager = {
   },
 
   getIds() {
+    const user = window.StorageManager?.getUser?.();
+    const isAuthed = Boolean(window.FASTFOOD_USER?.isLoggedIn || (user?.isLoggedIn && user?.id));
+    if (!isAuthed) {
+      return [];
+    }
     if (window.FASTFOOD_INITIAL_FAVORITES && Array.isArray(window.FASTFOOD_INITIAL_FAVORITES)) {
       return window.FASTFOOD_INITIAL_FAVORITES.map(Number).filter(n => n > 0);
     }
@@ -120,6 +125,19 @@ const FavoritesManager = {
   },
 
   toggle(productId, btn = null) {
+    if (window.UIComponents && typeof window.UIComponents.requireCustomerAuth === 'function') {
+      if (!window.UIComponents.requireCustomerAuth('Vui lòng đăng nhập hoặc đăng ký tài khoản để lưu món yêu thích.')) {
+        return false;
+      }
+    } else if (!window.FASTFOOD_USER?.isLoggedIn) {
+      const redirectTarget = `${window.location.pathname}${window.location.search}`;
+      const loginUrl = (typeof window.getApiUrl === 'function')
+        ? window.getApiUrl(`login.php?redirect=${encodeURIComponent(redirectTarget)}`)
+        : `/login.php?redirect=${encodeURIComponent(redirectTarget)}`;
+      window.location.assign(loginUrl);
+      return false;
+    }
+
     const idNum = Number(productId);
     if (!idNum) return false;
 
@@ -146,11 +164,11 @@ const FavoritesManager = {
     // Cập nhật trạng thái tất cả các nút trái tim của sản phẩm này trên trang
     document.querySelectorAll(`.favorite-btn[data-id="${idNum}"]`).forEach((b) => {
       b.classList.toggle('is-liked', isLiked);
-      b.textContent = isLiked ? '♥' : '♡';
+      if (!b.querySelector('svg')) b.textContent = isLiked ? '♥' : '♡';
     });
     if (btn) {
       btn.classList.toggle('is-liked', isLiked);
-      btn.textContent = isLiked ? '♥' : '♡';
+      if (!btn.querySelector('svg')) btn.textContent = isLiked ? '♥' : '♡';
     }
 
     // Cập nhật số lượng trên thanh menu

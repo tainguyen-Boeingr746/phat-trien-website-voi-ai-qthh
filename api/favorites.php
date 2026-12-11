@@ -80,6 +80,9 @@ switch ($action) {
         break;
 
     case 'toggle':
+        if ($userId <= 0) {
+            jsonError('Vui lòng đăng nhập để lưu món ăn yêu thích.', 401);
+        }
         $prodId = (int)($body['productId'] ?? $_POST['productId'] ?? 0);
         if ($prodId <= 0) {
             jsonError('Thiếu ID món ăn');

@@ -894,3 +894,58 @@ window.UIComponents = UIComponents;
 window.openFoodModal = function(id) {
   return UIComponents.openFoodModal(id);
 };
+
+async function _ffQuickCartAdd(productId, redirectToCart = false) {
+  const pid = Number(productId);
+  if (!pid) return;
+  if (!UIComponents.requireCustomerAuth('Vui lòng đăng nhập hoặc đăng ký tài khoản để mua hàng.')) {
+    return;
+  }
+  try {
+    const apiUrl = (typeof window.getApiUrl === 'function')
+      ? window.getApiUrl('api/cart.php')
+      : '/api/cart.php';
+    const res = await fetch(apiUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'add', productId: pid, qty: 1 })
+    });
+    const result = await res.json();
+    if (res.status === 401) {
+      UIComponents.requireCustomerAuth(result.message || 'Vui lòng đăng nhập hoặc đăng ký tài khoản để mua hàng.');
+      return;
+    }
+    if (result.success) {
+      const totalCount = Number(result.data?.totalCount || 0);
+      const badge = document.getElementById('nav-cart-badge');
+      if (badge) {
+        badge.textContent = totalCount;
+        badge.style.display = totalCount > 0 ? 'flex' : 'none';
+      }
+      if (redirectToCart) {
+        const cartUrl = (typeof window.getApiUrl === 'function')
+          ? window.getApiUrl('cart.php')
+          : '/cart.php';
+        window.location.href = cartUrl;
+        return;
+      }
+      if (typeof UIComponents.showToast === 'function') {
+        UIComponents.showToast('Đã thêm món vào giỏ hàng!', 'success');
+      }
+    } else if (typeof UIComponents.showToast === 'function') {
+      UIComponents.showToast(result.message || 'Không thể thêm món.', 'error');
+    }
+  } catch (err) {
+    console.error(err);
+  }
+}
+
+window.buyNowProduct = function(productId) {
+  return _ffQuickCartAdd(productId, true);
+};
+
+if (typeof window.addToCart !== 'function') {
+  window.addToCart = function(productId) {
+    return _ffQuickCartAdd(productId, false);
+  };
+}

@@ -66,6 +66,46 @@ if (!$flashSaleHasSelection || !empty($flashSaleIds)) {
         LIMIT 5
     ")->fetchAll();
 }
+if (count($flashSaleProducts) < 5) {
+    $haveFlashIds = array_column($flashSaleProducts, 'id');
+    $notInFlash = !empty($haveFlashIds) ? ' AND p.id NOT IN (' . implode(',', array_map('intval', $haveFlashIds)) . ')' : '';
+    $needMore = 5 - count($flashSaleProducts);
+    $moreDiscount = $db->query("
+        SELECT p.*, r.name AS restaurant_name, c.name AS category_name
+        FROM products p
+        LEFT JOIN restaurants r ON p.restaurant_id = r.id
+        LEFT JOIN categories c ON p.category_id = c.id
+        WHERE p.is_available = 1
+          AND p.discount_price > 0
+          AND p.discount_price < p.base_price
+          $notInFlash
+        ORDER BY p.id DESC
+        LIMIT $needMore
+    ")->fetchAll();
+    $flashSaleProducts = array_merge($flashSaleProducts, $moreDiscount);
+}
+if (count($flashSaleProducts) < 5) {
+    $haveFlashIds = array_column($flashSaleProducts, 'id');
+    $notInFlash = !empty($haveFlashIds) ? ' AND p.id NOT IN (' . implode(',', array_map('intval', $haveFlashIds)) . ')' : '';
+    $needMore = 5 - count($flashSaleProducts);
+    $moreAvailable = $db->query("
+        SELECT p.*, r.name AS restaurant_name, c.name AS category_name
+        FROM products p
+        LEFT JOIN restaurants r ON p.restaurant_id = r.id
+        LEFT JOIN categories c ON p.category_id = c.id
+        WHERE p.is_available = 1
+          $notInFlash
+        ORDER BY p.is_featured DESC, p.id DESC
+        LIMIT $needMore
+    ")->fetchAll();
+    $flashSaleProducts = array_merge($flashSaleProducts, $moreAvailable);
+}
+$flashSaleEndTime = !empty($flashSaleConfig['end_time']) && strtotime((string)$flashSaleConfig['end_time']) > time()
+    ? $flashSaleConfig['end_time']
+    : (!empty($bsConfig['end_time']) && strtotime((string)$bsConfig['end_time']) > time()
+        ? $bsConfig['end_time']
+        : date('Y-m-d 23:59:59'));
+$flashSaleTimerEnabled = !isset($flashSaleConfig['timer_enabled']) || !empty($flashSaleConfig['timer_enabled']);
 
 // 3. Lấy danh sách 24 món ăn trong Menu (Khoảng 20-25 món, đúng tên & đúng hình ảnh chuẩn vị)
 $menuCats = ['Burger & Gà Rán', 'Cơm & Món Việt', 'Pizza & Mỳ Ý', 'Sushi & Món Nhật', 'Trà Sữa & Đồ Uống', 'Cà Phê & Trà', 'Salad & Healthy', 'Ăn Vặt & Bánh'];
@@ -168,7 +208,7 @@ $reviews = $db->query("SELECT r.*, u.full_name, u.avatar_url
                        FROM reviews r 
                        LEFT JOIN users u ON r.user_id = u.id 
                        WHERE r.is_approved = 1
-                       ORDER BY r.id DESC LIMIT 3")->fetchAll();
+                       ORDER BY r.id DESC LIMIT 12")->fetchAll();
 
 $reviewStats = $db->query("SELECT COUNT(*) AS total_reviews, COALESCE(AVG(rating), 5) AS avg_rating FROM reviews WHERE is_approved = 1")->fetch();
 $totalReviewsCount = (int)($reviewStats['total_reviews'] ?? 0);
@@ -265,24 +305,6 @@ require_once ROOT_PATH . '/includes/header.php';
       </div>
 
       <div class="bs-board-controls">
-        <?php if (!empty($bsConfig['timer_enabled'])): ?>
-          <!-- Đồng hồ đếm ngược Giờ Vàng Best Seller trên bảng cam -->
-          <div class="bestseller-timer-box">
-            <span class="bs-timer-label" style="display:inline-flex; align-items:center; gap:5px;">
-              <?= ffIcon('clock', 14) ?> Ưu đãi kết thúc:
-            </span>
-            <div class="bestseller-countdown" data-end="<?= escapeHtml($bsConfig['end_time'] ?? '') ?>">
-              <span class="bs-day-group">
-                <span class="bs-timer-unit bs-days">00</span>
-                <span class="bs-timer-day-text">ngày</span>
-              </span>
-              <span class="bs-timer-unit bs-hours">00</span> :
-              <span class="bs-timer-unit bs-minutes">00</span> :
-              <span class="bs-timer-unit bs-seconds">00</span>
-            </div>
-          </div>
-        <?php endif; ?>
-
         <a href="<?= getUrl('foods.php?sort=popular') ?>" class="bs-cta-btn">
           <span>Xem thực đơn</span>
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
@@ -320,13 +342,26 @@ require_once ROOT_PATH . '/includes/header.php';
           <?php if (!empty($flashSaleConfig['badge'])): ?>
             <span class="bs-board-pill"><?= escapeHtml($flashSaleConfig['badge']) ?></span>
           <?php endif; ?>
-          <span class="bs-board-pill is-rank-date" style="display:inline-flex;align-items:center;gap:5px;">
-            <?= ffIcon('flame', 14) ?><span>Tối đa 5 món giảm giá</span>
-          </span>
         </div>
         <p class="bs-board-subtitle"><?= escapeHtml($flashSaleConfig['subtitle'] ?? 'Ưu đãi hấp dẫn cho các món ăn đang giảm giá') ?></p>
       </div>
       <div class="bs-board-controls">
+        <?php if ($flashSaleTimerEnabled): ?>
+          <div class="bestseller-timer-box">
+            <span class="bs-timer-label" style="display:inline-flex; align-items:center; gap:5px;">
+              <?= ffIcon('clock', 14) ?> Ưu đãi kết thúc:
+            </span>
+            <div class="bestseller-countdown" data-end="<?= escapeHtml($flashSaleEndTime) ?>">
+              <span class="bs-day-group">
+                <span class="bs-timer-unit bs-days">00</span>
+                <span class="bs-timer-day-text">ngày</span>
+              </span>
+              <span class="bs-timer-unit bs-hours">00</span> :
+              <span class="bs-timer-unit bs-minutes">00</span> :
+              <span class="bs-timer-unit bs-seconds">00</span>
+            </div>
+          </div>
+        <?php endif; ?>
         <a href="<?= getUrl('foods.php') ?>" class="bs-cta-btn">
           <span>Xem thực đơn</span>
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
@@ -513,7 +548,13 @@ require_once ROOT_PATH . '/includes/header.php';
       </div>
     </div>
 
-    <div class="review-grid" id="home-reviews-carousel">
+    <div class="reviews-slider-wrap">
+      <?php if (count($reviews) > 1): ?>
+        <button type="button" class="reviews-arrow-btn is-prev" id="reviews-prev-btn" aria-label="Xem đánh giá trước">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+      <?php endif; ?>
+      <div class="review-grid" id="home-reviews-carousel">
       <?php foreach ($reviews as $rev): 
         $avatar = getAvatarUrl($rev['avatar_url'] ?? '', 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=160&auto=format&fit=crop&q=80');
         $rating = max(1, min(5, (int)($rev['rating'] ?? 5)));
@@ -562,6 +603,12 @@ require_once ROOT_PATH . '/includes/header.php';
           </div>
         </article>
       <?php endforeach; ?>
+      </div>
+      <?php if (count($reviews) > 1): ?>
+        <button type="button" class="reviews-arrow-btn is-next" id="reviews-next-btn" aria-label="Xem đánh giá tiếp theo">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+      <?php endif; ?>
     </div>
     <?php if (count($reviews) > 1): ?>
       <div class="mob-carousel-nav is-bottom mob-carousel-nav-light" data-carousel-target="home-reviews-carousel" aria-label="Điều hướng đánh giá">
@@ -829,6 +876,34 @@ function toggleFavorite(productId, btn) {
     window.addEventListener('resize', updateState);
     setTimeout(updateState, 90);
   });
+
+  // Mũi tên trái/phải cho slide Đánh Giá Từ Khách Hàng
+  const revTrack = document.getElementById('home-reviews-carousel');
+  const revPrev = document.getElementById('reviews-prev-btn');
+  const revNext = document.getElementById('reviews-next-btn');
+  if (revTrack && revPrev && revNext) {
+    const getReviewStep = () => {
+      const first = revTrack.firstElementChild;
+      if (!first) return Math.max(280, revTrack.clientWidth * 0.8);
+      const style = window.getComputedStyle(revTrack);
+      const gap = parseFloat(style.columnGap || style.gap || '24') || 24;
+      return first.getBoundingClientRect().width + gap;
+    };
+    const updateRevArrows = () => {
+      const maxScroll = Math.max(0, revTrack.scrollWidth - revTrack.clientWidth);
+      revPrev.disabled = revTrack.scrollLeft <= 4;
+      revNext.disabled = revTrack.scrollLeft >= maxScroll - 4;
+    };
+    revPrev.addEventListener('click', () => {
+      revTrack.scrollBy({ left: -getReviewStep(), behavior: 'smooth' });
+    });
+    revNext.addEventListener('click', () => {
+      revTrack.scrollBy({ left: getReviewStep(), behavior: 'smooth' });
+    });
+    revTrack.addEventListener('scroll', updateRevArrows, { passive: true });
+    window.addEventListener('resize', updateRevArrows);
+    setTimeout(updateRevArrows, 120);
+  }
 })();
 </script>
 

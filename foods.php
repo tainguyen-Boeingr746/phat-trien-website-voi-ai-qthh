@@ -23,10 +23,30 @@ foreach ($rawCategories as $cat) {
 }
 usort($categories, fn($a, $b) => ($a['display_order'] ?? 0) <=> ($b['display_order'] ?? 0));
 
-// Lọc tham số tìm kiếm & danh mục
+// Lọc tham số tìm kiếm, danh mục & mức giá
 $selectedCat = trim($_GET['category'] ?? 'all');
 $search      = trim($_GET['search'] ?? '');
 $sort        = trim($_GET['sort'] ?? 'default');
+$priceRange  = trim($_GET['price'] ?? 'all');
+$validPriceRanges = ['all', 'under-30', '30-60', '60-100', 'over-100'];
+if (!in_array($priceRange, $validPriceRanges, true)) {
+    $priceRange = 'all';
+}
+
+$buildFoodsUrl = static function (array $overrides = []) use ($selectedCat, $search, $sort, $priceRange): string {
+    $q = [
+        'category' => $overrides['category'] ?? $selectedCat,
+        'search'   => $overrides['search'] ?? $search,
+        'sort'     => $overrides['sort'] ?? $sort,
+        'price'    => $overrides['price'] ?? $priceRange,
+    ];
+    $params = [];
+    if ($q['category'] !== '' && $q['category'] !== 'all') $params['category'] = $q['category'];
+    if ($q['search'] !== '') $params['search'] = $q['search'];
+    if ($q['sort'] !== '' && $q['sort'] !== 'default') $params['sort'] = $q['sort'];
+    if ($q['price'] !== '' && $q['price'] !== 'all') $params['price'] = $q['price'];
+    return getUrl('foods.php' . (!empty($params) ? '?' . http_build_query($params) : ''));
+};
 
 $where = ["p.is_available = 1"];
 $params = [];
@@ -41,6 +61,17 @@ if ($search) {
     $where[] = "(p.name LIKE ? OR p.description LIKE ?)";
     $params[] = "%$search%";
     $params[] = "%$search%";
+}
+
+$effectivePriceExpr = "COALESCE(NULLIF(p.discount_price, 0), p.base_price)";
+if ($priceRange === 'under-30') {
+    $where[] = "$effectivePriceExpr < 30000";
+} elseif ($priceRange === '30-60') {
+    $where[] = "$effectivePriceExpr >= 30000 AND $effectivePriceExpr <= 60000";
+} elseif ($priceRange === '60-100') {
+    $where[] = "$effectivePriceExpr > 60000 AND $effectivePriceExpr <= 100000";
+} elseif ($priceRange === 'over-100') {
+    $where[] = "$effectivePriceExpr > 100000";
 }
 
 $orderBy = "p.id DESC";
@@ -82,14 +113,14 @@ require_once ROOT_PATH . '/includes/header.php';
 <main class="container foods-page">
   <!-- Mobile Quick Category & Sort Chips (GrabFood style) -->
   <div class="foods-mobile-chips-bar" role="navigation" aria-label="Danh mục món ăn nhanh">
-    <a href="<?= getUrl('foods.php' . ($search ? '?search=' . urlencode($search) : '')) ?>"
+    <a href="<?= escapeHtml($buildFoodsUrl(['category' => 'all'])) ?>"
        class="foods-mobile-chip <?= $selectedCat === 'all' ? 'active' : '' ?>">Tất cả</a>
     <?php foreach ($categories as $cat):
       $val = $cat['slug'] ?: (string)$cat['id'];
       $isChecked = ($selectedCat === $val || $selectedCat == $cat['id']);
-      $catHref = getUrl('foods.php?category=' . urlencode($val) . ($search ? '&search=' . urlencode($search) : '') . ($sort !== 'default' ? '&sort=' . urlencode($sort) : ''));
+      $catHref = $buildFoodsUrl(['category' => $val]);
     ?>
-      <a href="<?= $catHref ?>" class="foods-mobile-chip <?= $isChecked ? 'active' : '' ?>">
+      <a href="<?= escapeHtml($catHref) ?>" class="foods-mobile-chip <?= $isChecked ? 'active' : '' ?>">
         <?= escapeHtml($cat['name']) ?>
       </a>
     <?php endforeach; ?>
@@ -103,14 +134,29 @@ require_once ROOT_PATH . '/includes/header.php';
       'price-desc' => 'Giá cao',
       'name'       => 'A - Z',
     ];
-    $baseFoodsQuery = 'foods.php?category=' . urlencode($selectedCat) . ($search ? '&search=' . urlencode($search) : '');
+    $priceOptions = [
+      'all'      => 'Tất cả mức giá',
+      'under-30' => 'Dưới 30.000đ',
+      '30-60'    => '30.000đ – 60.000đ',
+      '60-100'   => '60.000đ – 100.000đ',
+      'over-100' => 'Trên 100.000đ',
+    ];
   ?>
   <div class="foods-mobile-sort-bar" role="navigation" aria-label="Sắp xếp món ăn">
     <span class="foods-mobile-sort-label">Sắp xếp:</span>
     <?php foreach ($sortChipList as $sVal => $sLbl): ?>
-      <a href="<?= getUrl($baseFoodsQuery . '&sort=' . urlencode($sVal)) ?>"
+      <a href="<?= escapeHtml($buildFoodsUrl(['sort' => $sVal])) ?>"
          class="foods-mobile-sort-chip <?= $sort === $sVal ? 'active' : '' ?>">
         <?= escapeHtml($sLbl) ?>
+      </a>
+    <?php endforeach; ?>
+  </div>
+  <div class="foods-mobile-sort-bar" role="navigation" aria-label="Lọc theo mức giá">
+    <span class="foods-mobile-sort-label">Mức giá:</span>
+    <?php foreach ($priceOptions as $pKey => $pLbl): ?>
+      <a href="<?= escapeHtml($buildFoodsUrl(['price' => $pKey])) ?>"
+         class="foods-mobile-sort-chip <?= $priceRange === $pKey ? 'active' : '' ?>">
+        <?= escapeHtml($pLbl) ?>
       </a>
     <?php endforeach; ?>
   </div>
@@ -126,7 +172,7 @@ require_once ROOT_PATH . '/includes/header.php';
         <h4 class="filter-group-title">Danh Mục</h4>
         <label class="filter-checkbox-item">
           <input type="radio" name="f-cat" class="food-cat-filter" value="all" <?= $selectedCat === 'all' ? 'checked' : '' ?>
-                 onchange="location.href='<?= getUrl('foods.php') ?>'">
+                 onchange="location.href='<?= escapeHtml($buildFoodsUrl(['category' => 'all'])) ?>'">
           <span>Tất cả danh mục</span>
         </label>
         <?php foreach ($categories as $cat): 
@@ -135,8 +181,20 @@ require_once ROOT_PATH . '/includes/header.php';
         ?>
           <label class="filter-checkbox-item">
             <input type="radio" name="f-cat" class="food-cat-filter" value="<?= escapeHtml($val) ?>" <?= $isChecked ? 'checked' : '' ?>
-                   onchange="location.href='<?= getUrl('foods.php?category=' . urlencode($val) . ($search ? '&search=' . urlencode($search) : '')) ?>'">
+                   onchange="location.href='<?= escapeHtml($buildFoodsUrl(['category' => $val])) ?>'">
             <span><?= escapeHtml($cat['name']) ?></span>
+          </label>
+        <?php endforeach; ?>
+      </div>
+
+      <!-- Lọc theo giá -->
+      <div class="filter-group">
+        <h4 class="filter-group-title">Mức Giá</h4>
+        <?php foreach ($priceOptions as $pKey => $pLbl): ?>
+          <label class="filter-checkbox-item">
+            <input type="radio" name="f-price" class="food-price-filter" value="<?= escapeHtml($pKey) ?>" <?= $priceRange === $pKey ? 'checked' : '' ?>
+                   onchange="location.href='<?= escapeHtml($buildFoodsUrl(['price' => $pKey])) ?>'">
+            <span><?= escapeHtml($pLbl) ?></span>
           </label>
         <?php endforeach; ?>
       </div>
@@ -149,6 +207,12 @@ require_once ROOT_PATH . '/includes/header.php';
           <?php if ($selectedCat && $selectedCat !== 'all'): ?>
             <input type="hidden" name="category" value="<?= escapeHtml($selectedCat) ?>">
           <?php endif; ?>
+          <?php if ($sort !== 'default'): ?>
+            <input type="hidden" name="sort" value="<?= escapeHtml($sort) ?>">
+          <?php endif; ?>
+          <?php if ($priceRange !== 'all'): ?>
+            <input type="hidden" name="price" value="<?= escapeHtml($priceRange) ?>">
+          <?php endif; ?>
           <input type="text" name="search" id="food-search-input" class="form-control" 
                  placeholder="Tìm theo tên món hoặc mô tả..." value="<?= escapeHtml($search) ?>" autocomplete="off">
           <button type="submit" class="btn btn-primary btn-sm" style="padding:0.4rem 0.8rem;">Tìm</button>
@@ -159,7 +223,7 @@ require_once ROOT_PATH . '/includes/header.php';
             <?= $totalCount ?> món ăn
           </span>
           <select id="food-sort-select" class="form-control" style="width:auto; padding:0.5rem 1rem;" 
-                  onchange="location.href='<?= getUrl('foods.php?category=' . urlencode($selectedCat) . ($search ? '&search=' . urlencode($search) : '') . '&sort=') ?>' + this.value">
+                  onchange="location.href='<?= escapeHtml($buildFoodsUrl(['sort' => '__SORT__'])) ?>'.replace('__SORT__', encodeURIComponent(this.value))">
             <option value="default" <?= $sort === 'default' ? 'selected' : '' ?>>Mặc định</option>
             <option value="price-asc" <?= $sort === 'price-asc' ? 'selected' : '' ?>>Giá: Thấp đến cao</option>
             <option value="price-desc" <?= $sort === 'price-desc' ? 'selected' : '' ?>>Giá: Cao đến thấp</option>

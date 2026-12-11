@@ -432,8 +432,21 @@
   align-items: stretch;
 }
 
-.flash-sale-section {
+.bestseller-orange-board.flash-sale-section {
   margin: 2.5rem 0 4rem;
+  background-image:
+    radial-gradient(circle at 8% 15%, rgba(255, 255, 255, 0.16) 0%, transparent 42%),
+    radial-gradient(circle at 92% 85%, rgba(255, 255, 255, 0.18) 0%, transparent 45%),
+    linear-gradient(135deg, #ef4444 0%, #e11d48 52%, #be123c 100%);
+  box-shadow: 0 18px 42px rgba(225, 29, 72, 0.28);
+}
+
+.bestseller-orange-board.flash-sale-section .bs-cta-btn {
+  color: #be123c;
+}
+
+.bestseller-orange-board.flash-sale-section .bs-timer-unit {
+  color: #be123c;
 }
 
 .flash-deals-products .product-card {
@@ -588,11 +601,87 @@
   color: var(--text-secondary);
 }
 
-.review-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
-  gap: 1.5rem;
+.reviews-slider-wrap {
+  position: relative;
   margin-bottom: 4rem;
+}
+
+.review-grid {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+  gap: 1.5rem;
+  margin-bottom: 0;
+  padding: 0.2rem 0.1rem 0.5rem;
+}
+
+.review-grid::-webkit-scrollbar {
+  display: none;
+}
+
+.review-grid .review-card {
+  flex: 0 0 calc((100% - 3rem) / 3);
+  min-width: 0;
+  scroll-snap-align: start;
+}
+
+.reviews-arrow-btn {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 6;
+  width: 42px;
+  height: 42px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  color: #1e293b;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.12);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.18s ease, background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease, opacity 0.18s ease;
+}
+
+.reviews-arrow-btn.is-prev {
+  left: -18px;
+}
+
+.reviews-arrow-btn.is-next {
+  right: -18px;
+}
+
+.reviews-arrow-btn:hover:not(:disabled) {
+  background: var(--primary-color);
+  border-color: var(--primary-color);
+  color: #ffffff;
+  transform: translateY(-50%) scale(1.06);
+  box-shadow: 0 10px 24px rgba(242, 138, 36, 0.3);
+}
+
+.reviews-arrow-btn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+@media (max-width: 1200px) {
+  .reviews-arrow-btn.is-prev {
+    left: 6px;
+  }
+
+  .reviews-arrow-btn.is-next {
+    right: 6px;
+  }
+}
+
+@media (max-width: 1024px) {
+  .review-grid .review-card {
+    flex: 0 0 calc((100% - 1.5rem) / 2);
+  }
 }
 
 @media (max-width: 640px) {
@@ -1022,11 +1111,17 @@
 
 /* --- 5. MENU THỰC ĐƠN MÓN ĂN (24 MÓN ĐÚNG TÊN & HÌNH ẢNH) --- */
 .menu-tabs-wrap {
+  position: sticky;
+  top: var(--header-height, 70px);
+  z-index: 40;
   display: flex;
   flex-wrap: wrap;
   gap: 0.65rem;
-  padding-bottom: 0.5rem;
-  margin-bottom: 1.75rem;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(10px);
+  padding: 0.75rem 0;
+  margin-bottom: 1.5rem;
+  border-bottom: 1px solid rgba(226, 232, 240, 0.8);
 }
 
 .menu-tabs-wrap::-webkit-scrollbar {

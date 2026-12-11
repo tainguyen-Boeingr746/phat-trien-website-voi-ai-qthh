@@ -408,13 +408,16 @@
   }
 
   #menu-section .menu-tabs-wrap {
+    position: sticky;
+    top: var(--header-height, 68px);
+    z-index: 40;
     flex-wrap: nowrap;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
     gap: 0.45rem;
     margin-bottom: 1rem;
-    padding-bottom: 4px;
+    padding: 0.48rem 0;
   }
 
   #menu-section .menu-tabs-wrap::-webkit-scrollbar {
@@ -1458,18 +1461,29 @@
     flex-shrink: 0;
   }
 
-  .bestseller-orange-board .favorite-btn {
+  .bestseller-orange-board .thumb-action-btn {
     width: 24px;
     height: 24px;
-    border-radius: 7px;
+    min-width: 24px;
   }
 
+  .bestseller-orange-board .product-thumb-actions {
+    bottom: 5px;
+    right: 5px;
+    gap: 3px;
+  }
+
+  .bestseller-orange-board .btn-buy-now-icon,
   .bestseller-orange-board .btn-add-cart {
     width: 26px;
     height: 26px;
+    min-width: 26px;
     border-radius: 8px;
-    background: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
-    color: #ffffff;
+  }
+
+  .bestseller-orange-board .btn-add-cart {
+    background: var(--secondary-color);
+    color: var(--primary-color);
     border: none;
   }
 
@@ -1487,6 +1501,14 @@
     display: none;
   }
 
+  .reviews-slider-wrap {
+    margin-bottom: 1rem;
+  }
+
+  .reviews-arrow-btn {
+    display: none;
+  }
+
   .review-grid {
     display: flex;
     flex-wrap: nowrap;
@@ -1496,13 +1518,14 @@
     scrollbar-width: none;
     gap: 0.8rem;
     padding-bottom: 0.4rem;
-    margin-bottom: 1.75rem;
+    margin-bottom: 0.5rem;
   }
 
   .review-grid::-webkit-scrollbar {
     display: none;
   }
 
+  .review-grid .review-card,
   .review-card {
     flex: 0 0 84%;
     max-width: 300px;
@@ -1553,6 +1576,24 @@
   #favorites-grid .product-tag-time,
   #related-foods-container .product-tag-time {
     display: none;
+  }
+
+  .menu-products-grid .product-thumb-actions,
+  #foods-grid-container .product-thumb-actions,
+  #favorites-grid .product-thumb-actions,
+  #related-foods-container .product-thumb-actions {
+    bottom: 5px;
+    right: 5px;
+    gap: 3px;
+  }
+
+  .menu-products-grid .thumb-action-btn,
+  #foods-grid-container .thumb-action-btn,
+  #favorites-grid .thumb-action-btn,
+  #related-foods-container .thumb-action-btn {
+    width: 24px;
+    height: 24px;
+    min-width: 24px;
   }
 
   .menu-products-grid .product-tag-discount,
