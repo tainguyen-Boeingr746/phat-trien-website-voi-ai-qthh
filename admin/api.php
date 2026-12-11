@@ -352,6 +352,33 @@ switch ($action) {
                 }
                 jsonError('Đơn hàng đã hoàn thành, không thể thay đổi trạng thái.', 409);
             }
+            if ($previousStatus === 'cancelled') {
+                $db->rollBack();
+                if ($orderDbStatus === 'cancelled') {
+                    jsonSuccess('Đơn hàng đã hủy; trạng thái được giữ nguyên.', [
+                        'order_id' => $orderId,
+                        'order_code' => $orderCode,
+                        'previous_status' => $previousStatus,
+                        'order_status' => $previousStatus,
+                    ]);
+                }
+                jsonError('Đơn hàng đã hủy, không thể thay đổi trạng thái.', 409);
+            }
+            $rankMap = [
+                'pending' => 1,
+                'placed' => 1,
+                'awaiting_payment' => 1,
+                'confirmed' => 1,
+                'preparing' => 2,
+                'delivering' => 3,
+                'completed' => 4,
+                'delivered' => 4,
+                'cancelled' => 99,
+            ];
+            if (isset($rankMap[$previousStatus], $rankMap[$orderDbStatus]) && $rankMap[$orderDbStatus] < $rankMap[$previousStatus]) {
+                $db->rollBack();
+                jsonError('Không thể chuyển ngược trạng thái đơn hàng về bước trước đó.', 409);
+            }
             if ($orderDbStatus === 'completed') {
                 $upStmt = $db->prepare("UPDATE orders SET order_status = ?, payment_status = CASE WHEN LOWER(payment_method) = 'cod' THEN 'completed' ELSE payment_status END, completed_at = IFNULL(completed_at, NOW()), updated_at = NOW() WHERE id = ?");
             } elseif ($orderDbStatus === 'cancelled') {

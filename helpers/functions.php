@@ -368,10 +368,6 @@ function renderProductCard($p) {
           <span class="product-tag-discount<?= $showRankBadge ? ' is-right' : '' ?>">-<?= $discountPct ?>%</span>
         <?php endif; ?>
         <span class="product-tag-time"><?= ffIcon('clock', 12) ?> <?= $prepTime ?></span>
-        <div class="product-thumb-actions">
-          <button type="button" class="favorite-btn thumb-action-btn" data-id="<?= $id ?>" onclick="event.preventDefault(); event.stopPropagation(); toggleFavorite(<?= $id ?>, this)" title="Yêu thích món này" aria-label="Yêu thích món này"><?= ffIcon('heart', 14, 'fav-heart-svg') ?></button>
-          <a href="<?= $detailUrl ?>" class="thumb-action-btn thumb-view-btn" title="Xem chi tiết món ăn" aria-label="Xem chi tiết món ăn"><?= ffIcon('eye', 14) ?></a>
-        </div>
       </div>
       <div class="product-info">
         <div class="product-meta-row">
@@ -392,6 +388,12 @@ function renderProductCard($p) {
             <button type="button" class="btn-buy-now-icon" onclick="buyNowProduct(<?= $id ?>)" title="Mua ngay" aria-label="Mua ngay"><?= ffIcon('plus', 16) ?></button>
             <button type="button" class="btn-add-cart" onclick="addToCart(<?= $id ?>)" title="Thêm vào giỏ hàng" aria-label="Thêm vào giỏ hàng"><?= ffIcon('cart', 15) ?></button>
           </div>
+        </div>
+        <div class="product-fav-row">
+          <button type="button" class="favorite-btn product-fav-btn" data-id="<?= $id ?>" onclick="toggleFavorite(<?= $id ?>, this)" title="Yêu thích món này" aria-label="Yêu thích món này">
+            <?= ffIcon('heart', 14, 'fav-heart-svg') ?>
+            <span>Yêu thích</span>
+          </button>
         </div>
       </div>
     </div>

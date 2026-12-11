@@ -9422,6 +9422,15 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
       transform: translateX(2px);
     }
 
+    .order-status-option:disabled,
+    .order-status-option.is-disabled {
+      opacity: .38;
+      cursor: not-allowed;
+      pointer-events: none;
+      filter: grayscale(.35);
+      transform: none;
+    }
+
     .order-status-option-dot {
       width: 8px;
       height: 8px;
@@ -15174,15 +15183,39 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         return ['completed', 'delivered', 'đã giao', 'hoàn thành'].includes(value);
       }
 
+      function isCancelledOrderStatus(status) {
+        const value = String(status || '').toLocaleLowerCase('vi');
+        return value === 'cancelled' || value.includes('hủy');
+      }
+
+      function isTerminalOrderStatus(status) {
+        return isCompletedOrderStatus(status) || isCancelledOrderStatus(status);
+      }
+
+      function orderStatusRank(status) {
+        const value = String(status || '').toLocaleLowerCase('vi');
+        if (value.includes('hủy') || value === 'cancelled') return 99;
+        if (value.includes('đã giao') || value.includes('hoàn thành') || value === 'completed' || value === 'delivered') return 4;
+        if (value.includes('đang giao') || value === 'delivering') return 3;
+        if (value.includes('chuẩn bị') || value === 'preparing') return 2;
+        return 1;
+      }
+
       function updateOrderStatusPicker(picker, status) {
         if (!picker) return;
         const trigger = picker.querySelector('[data-status-menu-toggle]');
         const label = trigger?.querySelector('.order-status-trigger-label');
         if (label) label.textContent = orderStatusLabel(status);
         if (trigger) trigger.className = `order-status-trigger ${orderStatusTone(status)}`;
+        const curRank = orderStatusRank(status);
         const menuScope = picker._portalMenu || picker;
         menuScope.querySelectorAll('[data-status-choice]').forEach((option) => {
-          const selected = option.dataset.statusValue === status;
+          const optVal = option.dataset.statusValue;
+          const selected = optVal === status;
+          const isBackward = orderStatusRank(optVal) < curRank;
+          option.disabled = isBackward;
+          option.classList.toggle('is-disabled', isBackward);
+          option.setAttribute('aria-disabled', String(isBackward));
           option.setAttribute('aria-selected', String(selected));
           const check = option.querySelector('.order-status-option-check');
           if (check) {
@@ -15640,22 +15673,30 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
               if (column.key === 'status') {
                 const canChangeStatus = collection === 'orders';
                 if (canChangeStatus && Array.isArray(schema.statusOptions) && schema.statusOptions.length) {
-                  if (isCompletedOrderStatus(value)) {
-                    return `<td><span class="order-status-trigger ${orderStatusTone(value)} order-status-locked" aria-disabled="true" aria-label="Đơn hàng đã hoàn thành; trạng thái đã khóa" title="Đơn hàng đã hoàn thành; không thể đổi trạng thái"><span>${escapeHtml(orderStatusLabel(value))}</span>${ffIcon('lock', 14)}</span></td>`;
+                  if (isTerminalOrderStatus(value)) {
+                    const lockHint = isCancelledOrderStatus(value)
+                      ? 'Đơn hàng đã hủy; không thể đổi trạng thái'
+                      : 'Đơn hàng đã hoàn thành; không thể đổi trạng thái';
+                    return `<td><span class="order-status-trigger ${orderStatusTone(value)} order-status-locked" aria-disabled="true" aria-label="${lockHint}" title="${lockHint}"><span>${escapeHtml(orderStatusLabel(value))}</span>${ffIcon('lock', 14)}</span></td>`;
                   }
+                  const curRank = orderStatusRank(value);
                   const statusOpts = schema.statusOptions.includes(value) ? schema.statusOptions : [value, ...schema.statusOptions].filter(Boolean);
                   const statusOptionsHtml = statusOpts.map((opt) => {
                     const selected = opt === value;
                     const label = orderStatusLabel(opt);
+                    const isBackward = orderStatusRank(opt) < curRank;
                     return `
-                      <button type="button" class="order-status-option ${orderStatusTone(opt)}" data-status-choice data-status-value="${escapeHtml(opt)}" role="option" aria-selected="${selected}">
+                      <button type="button" class="order-status-option ${orderStatusTone(opt)}${isBackward ? ' is-disabled' : ''}" data-status-choice data-status-value="${escapeHtml(opt)}" role="option" aria-selected="${selected}" aria-disabled="${isBackward}" ${isBackward ? 'disabled' : ''}>
                         <span class="order-status-option-dot" aria-hidden="true"></span>
                         <span>${escapeHtml(label)}</span>
                         <span class="order-status-option-check">${selected ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>' : ''}</span>
                       </button>
                     `;
                   }).join('');
-                  const nativeOptions = statusOpts.map((opt) => `<option value="${escapeHtml(opt)}" ${opt === value ? 'selected' : ''}>${escapeHtml(orderStatusLabel(opt))}</option>`).join('');
+                  const nativeOptions = statusOpts.map((opt) => {
+                    const isBackward = orderStatusRank(opt) < curRank;
+                    return `<option value="${escapeHtml(opt)}" ${opt === value ? 'selected' : ''} ${isBackward ? 'disabled' : ''}>${escapeHtml(orderStatusLabel(opt))}</option>`;
+                  }).join('');
                   return `<td>
                     <div class="order-status-picker">
                       <button type="button" class="order-status-trigger ${orderStatusTone(value)}" data-status-menu-toggle aria-haspopup="listbox" aria-expanded="false" aria-label="Thay đổi trạng thái đơn ${escapeHtml(record.orderNo || record.id)}">
@@ -15733,7 +15774,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
                 const safeUrl = /^https?:\/\/\S+$/i.test(url) || /^(\/(?!\/)|\.{1,2}\/)\S*$/.test(url);
                 return `<td>${safeUrl ? `<a class="cell-link cell-clamp" href="${escapeHtml(url)}" title="${escapeHtml(url)}" ${/^https?:\/\//i.test(url) ? 'target="_blank" rel="noopener noreferrer"' : ''}>${escapeHtml(url)}</a>` : escapeHtml(url)}</td>`;
               }
-              if (column.key === 'orderNo') return `<td><span class="order-code-chip">${escapeHtml(value)}</span><span class="cell-sub">FASTFOOD</span></td>`;
+              if (column.key === 'orderNo') return `<td><span class="order-code-chip">${escapeHtml(value)}</span></td>`;
               if (column.key === 'customer') return `<td><span class="cell-title cell-clamp" title="${escapeHtml(value)}">${escapeHtml(value)}</span></td>`;
               if (column.key === 'description' || column.key === 'address' || column.key === 'email' || column.key === 'paymentLabel') {
                 return `<td><span class="cell-clamp" title="${escapeHtml(value)}">${escapeHtml(value)}</span></td>`;
@@ -16507,6 +16548,7 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         const option = event.target.closest('.order-status-menu [data-status-choice]');
         if (option) {
           event.preventDefault();
+          if (option.disabled || option.getAttribute('aria-disabled') === 'true') return;
           const menu = option.closest('.order-status-menu');
           const picker = menu?._ownerPicker || option.closest('.order-status-picker');
           const select = picker?.querySelector('select[data-action="change-status"]');
@@ -16618,6 +16660,12 @@ $adminToken = \FastFood\Config\JwtConfig::encode([
         const prevStatus = record.status;
         const nextStatus = select.value;
         if (nextStatus === prevStatus) return;
+        if (isTerminalOrderStatus(prevStatus) || orderStatusRank(nextStatus) < orderStatusRank(prevStatus)) {
+          select.value = prevStatus;
+          updateOrderStatusPicker(picker, prevStatus);
+          showToast('Không thể chuyển ngược lại trạng thái trước đó.', true);
+          return;
+        }
 
         record.status = nextStatus;
         select.className = `status-badge status-select ${statusClass(nextStatus)}`;
