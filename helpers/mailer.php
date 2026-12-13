@@ -5,10 +5,24 @@
  * Dùng STARTTLS (port 587) hoặc SSL (port 465).
  */
 
+function mailerGetEnv(string $key, string $default = ''): string {
+    $val = getenv($key);
+    if ($val !== false && trim((string)$val) !== '') {
+        return trim((string)$val);
+    }
+    if (isset($_ENV[$key]) && trim((string)$_ENV[$key]) !== '') {
+        return trim((string)$_ENV[$key]);
+    }
+    if (isset($_SERVER[$key]) && trim((string)$_SERVER[$key]) !== '') {
+        return trim((string)$_SERVER[$key]);
+    }
+    return $default;
+}
+
 function isSmtpConfigured(): bool {
-    $host = trim((string)(getenv('SMTP_HOST') ?: ''));
-    $user = trim((string)(getenv('SMTP_USER') ?: ''));
-    $pass = trim((string)(getenv('SMTP_PASS') ?: ''));
+    $host = mailerGetEnv('SMTP_HOST');
+    $user = mailerGetEnv('SMTP_USER');
+    $pass = mailerGetEnv('SMTP_PASS');
     return $host !== '' && $user !== '' && $pass !== '';
 }
 
@@ -39,13 +53,13 @@ function smtpSendCommand($fp, string $cmd, array $expectedCodes): array {
 }
 
 function sendSmtpMail(string $toEmail, string $toName, string $subject, string $htmlBody): array {
-    $host      = trim((string)(getenv('SMTP_HOST') ?: 'smtp.gmail.com'));
-    $port      = (int)(getenv('SMTP_PORT') ?: 587);
-    $user      = trim((string)(getenv('SMTP_USER') ?: ''));
-    $pass      = trim((string)(getenv('SMTP_PASS') ?: ''));
-    $secure    = strtolower(trim((string)(getenv('SMTP_SECURE') ?: ($port === 465 ? 'ssl' : 'tls'))));
-    $fromEmail = trim((string)(getenv('SMTP_FROM_EMAIL') ?: $user));
-    $fromName  = trim((string)(getenv('SMTP_FROM_NAME') ?: 'FASTFOOD'));
+    $host      = mailerGetEnv('SMTP_HOST', 'smtp.gmail.com');
+    $port      = (int)(mailerGetEnv('SMTP_PORT', '587'));
+    $user      = mailerGetEnv('SMTP_USER');
+    $pass      = mailerGetEnv('SMTP_PASS');
+    $secure    = strtolower(mailerGetEnv('SMTP_SECURE', $port === 465 ? 'ssl' : 'tls'));
+    $fromEmail = mailerGetEnv('SMTP_FROM_EMAIL', $user);
+    $fromName  = mailerGetEnv('SMTP_FROM_NAME', 'FASTFOOD');
 
     if ($host === '' || $user === '' || $pass === '') {
         return [
