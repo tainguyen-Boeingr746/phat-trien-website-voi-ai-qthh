@@ -6,6 +6,7 @@
 
 require_once __DIR__ . '/../config/config.php';
 require_once __DIR__ . '/functions.php';
+require_once __DIR__ . '/mailer.php';
 
 /**
  * Ẩn bớt ký tự email để bảo mật thông tin khi hiển thị
@@ -82,6 +83,16 @@ function createPasswordReset(string $email): array {
         $expiresAt
     ]);
 
+    $mailRes = sendPasswordResetOtpEmail($user['email'], (string)($user['full_name'] ?? ''), $otpCode);
+    if (empty($mailRes['success'])) {
+        $rollbackStmt = $db->prepare("UPDATE password_resets SET is_used = 1 WHERE token = ?");
+        $rollbackStmt->execute([$token]);
+        return [
+            'success' => false,
+            'error'   => $mailRes['error'] ?? 'Không thể gửi email OTP lúc này. Vui lòng kiểm tra cấu hình SMTP trong .env.'
+        ];
+    }
+
     $resetUrl = getUrl('reset-password.php?token=' . $token);
 
     return [
@@ -90,11 +101,9 @@ function createPasswordReset(string $email): array {
         'email'        => $user['email'],
         'masked_email' => maskEmail($user['email']),
         'full_name'    => $user['full_name'],
-        'otp_code'     => $otpCode,
-        'token'        => $token,
         'expires_at'   => $expiresAt,
         'reset_url'    => $resetUrl,
-        'message'      => 'Mã xác thực OTP đã được gửi thành công!'
+        'message'      => 'Mã xác thực OTP 6 chữ số đã được gửi tới email ' . maskEmail($user['email']) . '.'
     ];
 }
 

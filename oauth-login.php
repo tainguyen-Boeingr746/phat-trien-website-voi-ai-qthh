@@ -258,11 +258,17 @@ if ($hasRealOAuth) {
                     $error = 'Không thể trao đổi mã xác thực Google OAuth.';
                 }
             } else {
-                $tokenRes = oauthHttpRequest('https://oauth.zaloapp.com/v4/access_token', [
+                $codeVerifier = (string)($_SESSION['oauth_zalo_verifier'] ?? '');
+                unset($_SESSION['oauth_zalo_verifier']);
+                $tokenPayload = [
                     'app_id'     => $zaloAppId,
                     'code'       => $_GET['code'],
                     'grant_type' => 'authorization_code',
-                ], [
+                ];
+                if ($codeVerifier !== '') {
+                    $tokenPayload['code_verifier'] = $codeVerifier;
+                }
+                $tokenRes = oauthHttpRequest('https://oauth.zaloapp.com/v4/access_token', $tokenPayload, [
                     'secret_key: ' . $zaloSecret,
                 ]);
                 $accessToken = $tokenRes['data']['access_token'] ?? '';
@@ -309,10 +315,20 @@ if ($hasRealOAuth) {
                 'prompt'        => 'select_account',
             ]);
         } else {
+            // Tạo PKCE code_verifier (43 ký tự chữ & số) và code_challenge theo chuẩn Zalo OAuth v4
+            $alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+            $codeVerifier = '';
+            for ($i = 0; $i < 43; $i++) {
+                $codeVerifier .= $alphabet[random_int(0, strlen($alphabet) - 1)];
+            }
+            $_SESSION['oauth_zalo_verifier'] = $codeVerifier;
+            $codeChallenge = rtrim(strtr(base64_encode(hash('sha256', $codeVerifier, true)), '+/', '-_'), '=');
+
             $authUrl = 'https://oauth.zaloapp.com/v4/permission?' . http_build_query([
-                'app_id'       => $zaloAppId,
-                'redirect_uri' => $callbackUrl,
-                'state'        => $state,
+                'app_id'         => $zaloAppId,
+                'redirect_uri'   => $callbackUrl,
+                'code_challenge' => $codeChallenge,
+                'state'          => $state,
             ]);
         }
         header('Location: ' . $authUrl);
