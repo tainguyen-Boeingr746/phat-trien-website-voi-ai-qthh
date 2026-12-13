@@ -22,23 +22,22 @@ $otp = trim($_POST['otp'] ?? '');
 
 $error = '';
 $success = '';
-$demoOtpInfo = null;
+if (!empty($_GET['sent']) && $step === 'verify' && $email !== '') {
+    $success = 'Mã OTP 6 chữ số đã được gửi tới hộp thư ' . maskEmail($email) . '. Vui lòng kiểm tra cả mục Spam/Quảng cáo nếu chưa thấy.';
+}
 
 // Xử lý các Form Submit
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = trim($_POST['action'] ?? '');
 
-    // BƯỚC 1: Gửi yêu cầu cấp mã OTP
+    // BƯỚC 1: Gửi yêu cầu cấp mã OTP thật qua Email
     if ($action === 'request_otp') {
         $res = createPasswordReset($email);
         if ($res['success']) {
-            $_SESSION['pr_demo_otp'] = $res['otp_code'];
-            $_SESSION['pr_demo_token'] = $res['token'];
-            $_SESSION['pr_demo_email'] = $res['email'];
-            header('Location: ' . getUrl('forgot-password.php?step=verify&email=' . urlencode($res['email'])));
+            header('Location: ' . getUrl('forgot-password.php?step=verify&sent=1&email=' . urlencode($res['email'])));
             exit;
         } else {
-            $error = $res['error'] ?? 'Không thể gửi yêu cầu.';
+            $error = $res['error'] ?? 'Không thể gửi email OTP.';
             $step = 'request';
         }
     }
@@ -46,7 +45,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     elseif ($action === 'verify_otp') {
         $res = verifyPasswordResetOTP($email, $otp);
         if ($res['success']) {
-            unset($_SESSION['pr_demo_otp']);
             header('Location: ' . getUrl('forgot-password.php?step=reset&token=' . urlencode($res['token'])));
             exit;
         } else {
@@ -63,9 +61,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($res['success']) {
             $step = 'success';
             $success = $res['message'];
-            unset($_SESSION['pr_demo_otp']);
-            unset($_SESSION['pr_demo_token']);
-            unset($_SESSION['pr_demo_email']);
         } else {
             $error = $res['error'] ?? 'Không thể đặt lại mật khẩu.';
             $step = 'reset';
@@ -91,15 +86,6 @@ if ($step === 'reset') {
     }
 }
 
-// Lấy thông tin Demo OTP trong Session nếu có
-if (!empty($_SESSION['pr_demo_otp']) && $step === 'verify') {
-    $demoOtpInfo = [
-        'otp'   => $_SESSION['pr_demo_otp'],
-        'token' => $_SESSION['pr_demo_token'] ?? '',
-        'email' => $_SESSION['pr_demo_email'] ?? $email
-    ];
-}
-
 $pageTitle = 'Quên Mật Khẩu - FASTFOOD';
 $activeNav = '';
 $extraCss  = ['css/pages.css', 'css/auth.css'];
@@ -121,12 +107,6 @@ require_once ROOT_PATH . '/includes/header.php';
       <span class="badge-icon" style="display:inline-flex;"><?= ffIcon('bolt', 15) ?></span>
       <span>Khôi phục tức thì</span>
     </div>
-  </div>
-
-  <div class="auth-brand-top">
-    <a href="<?= getUrl('index.php') ?>" title="Quay về Trang Chủ FASTFOOD">
-      <img src="<?= getAssetUrl('assets/images/logo.svg') ?>" alt="FASTFOOD" class="auth-brand-top-img">
-    </a>
   </div>
 
   <div class="auth-card-box">
@@ -214,27 +194,6 @@ require_once ROOT_PATH . '/includes/header.php';
         </p>
       </div>
 
-      <!-- Demo Notification Card -->
-      <?php if ($demoOtpInfo): ?>
-        <div class="fp-demo-box">
-          <div class="fp-demo-badge" style="display:inline-flex;align-items:center;gap:5px;"><?= ffIcon('sparkles', 14) ?> MÔ PHỎNG MÃ OTP (MÔI TRƯỜNG DEV/DEMO)</div>
-          <div class="fp-demo-body">
-            <div>Mã OTP xác thực của bạn là: <strong class="fp-demo-code" id="demo-otp-val"><?= escapeHtml($demoOtpInfo['otp']) ?></strong></div>
-            <div style="font-size:0.8rem; color:#64748b; margin-top:2px;">(Hiệu lực trong vòng 15 phút)</div>
-          </div>
-          <div style="display:flex; gap:8px; margin-top:8px;">
-            <button type="button" class="fp-demo-btn" onclick="autofillOtp('<?= escapeHtml($demoOtpInfo['otp']) ?>')" style="display:inline-flex;align-items:center;gap:5px;">
-              <?= ffIcon('bolt', 13) ?><span>Điền nhanh mã này</span>
-            </button>
-            <?php if (!empty($demoOtpInfo['token'])): ?>
-              <a href="<?= getUrl('forgot-password.php?step=reset&token=' . urlencode($demoOtpInfo['token'])) ?>" class="fp-demo-btn" style="text-decoration:none;display:inline-flex;align-items:center;gap:5px;">
-                <?= ffIcon('key', 13) ?><span>Vào thẳng đổi mật khẩu</span>
-              </a>
-            <?php endif; ?>
-          </div>
-        </div>
-      <?php endif; ?>
-
       <form action="<?= getUrl('forgot-password.php?step=verify&email=' . urlencode($email)) ?>" method="POST" id="fp-verify-form">
         <input type="hidden" name="action" value="verify_otp">
         <input type="hidden" name="email" value="<?= escapeHtml($email) ?>">
@@ -252,19 +211,20 @@ require_once ROOT_PATH . '/includes/header.php';
         <!-- Countdown Timer & Resend -->
         <div class="fp-timer-row">
           <span>Thời gian còn lại: <strong id="fp-timer">15:00</strong></span>
-          <form action="<?= getUrl('forgot-password.php') ?>" method="POST" style="display:inline;" id="fp-resend-form">
-            <input type="hidden" name="action" value="request_otp">
-            <input type="hidden" name="email" value="<?= escapeHtml($email) ?>">
-            <button type="submit" class="fp-resend-link" id="btn-resend-otp" style="display:inline-flex;align-items:center;gap:4px;">
-              <?= ffIcon('refresh', 13) ?><span>Gửi lại mã OTP</span>
-            </button>
-          </form>
+          <button type="submit" form="fp-resend-form" class="fp-resend-link" id="btn-resend-otp" style="display:inline-flex;align-items:center;gap:4px;">
+            <?= ffIcon('refresh', 13) ?><span>Gửi lại mã OTP</span>
+          </button>
         </div>
 
         <button type="submit" class="auth-submit-btn" style="margin-top:1.5rem;">
           <span>Xác Thực & Tiếp Tục</span>
           <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
         </button>
+      </form>
+
+      <form action="<?= getUrl('forgot-password.php') ?>" method="POST" id="fp-resend-form" style="display:none;">
+        <input type="hidden" name="action" value="request_otp">
+        <input type="hidden" name="email" value="<?= escapeHtml($email) ?>">
       </form>
 
       <div class="auth-foot-text" style="margin-top:1.5rem;">

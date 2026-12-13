@@ -82,8 +82,13 @@ if (
 define('ROOT_PATH', dirname(__DIR__));
 require_once ROOT_PATH . '/config/env.php';
 
-// Tự động tính BASE_URL chuẩn
-$protocol = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' || ($_SERVER['SERVER_PORT'] ?? 80) == 443) ? "https://" : "http://";
+// Tự động tính BASE_URL chuẩn (hỗ trợ cả HTTPS trực tiếp và Reverse Proxy / Tunnel)
+$forwardedProto = strtolower((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''));
+$protocol = (
+    (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+    || (int)($_SERVER['SERVER_PORT'] ?? 80) === 443
+    || $forwardedProto === 'https'
+) ? "https://" : "http://";
 $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
 $scriptName = str_replace('\\', '/', $_SERVER['SCRIPT_NAME'] ?? '');
 $dir = dirname($scriptName);
