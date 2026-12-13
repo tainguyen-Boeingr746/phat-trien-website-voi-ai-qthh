@@ -9,7 +9,7 @@ backend/.env
 !/uploads/chat/index.html
 logs/
 *.log
-
+docs/
 # OS files
 .DS_Store
 Thumbs.db

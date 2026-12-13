@@ -37,12 +37,10 @@ Tất cả các API đều trả về cấu trúc chuẩn:
 - `GET /api/v1/realtime/chat/conversations` - Lấy danh sách hội thoại của khách hàng; chỉ admin.
 - `POST /api/v1/realtime/orders/:orderCode/reviews/:target` - Lưu đánh giá sao và nhận xét của tài xế (`driver`) hoặc quán (`restaurant`) cho đơn đã giao; chỉ chủ đơn.
 - `GET /api/v1/realtime/orders/reviews` - Lấy đánh giá của khách hàng sau khi hoàn thành đơn; chỉ admin. Khi lưu từng đánh giá, server phát `review:new` và `notification:new` ngay sau khi giao dịch thành công.
-- `POST /api/v1/payment/vietqr` - Tạo mã VietQR cho đơn của khách; chỉ xác nhận thanh toán khi nhận callback hợp lệ.
+- `POST /api/v1/payment/sepay` - Tạo mã QR SePay cho đơn của khách; chỉ xác nhận thanh toán khi nhận webhook hợp lệ.
 - `POST /api/v1/payments/:orderCode/switch-to-cod` - Đổi đơn online chưa thanh toán sang COD trong thời gian cho phép.
 - `GET /api/v1/payment/:orderCode/status` - Lấy trạng thái thanh toán của đơn thuộc khách đăng nhập.
-- `POST /api/vietqr-token.php` - Cấp Bearer access token cho VietQR.vn Callback (`Authorization: Basic ...`).
-- `POST /api/vietqr-webhook.php` - Transaction Sync Callback của VietQR.vn (`Authorization: Bearer ...`), chống trùng lặp theo `transactionId`.
-- `POST /api/v1/payment/vietqr/webhook` - Webhook VietQR qua REST API v1.
+- `POST /api/sepay-webhook.php` (hoặc `/api/sepay/webhook`, `/api/v1/payment/sepay/webhook`) - Webhook nhận giao dịch từ SePay (`Authorization: Apikey ...`), chống trùng lặp theo `id` của SePay vào bảng `sepay_transactions`.
 - `GET /api/v1/auth/me` - Lấy thông tin tài khoản hiện tại; yêu cầu `Authorization: Bearer <token>`.
 
 ### Cổng tài xế trên website PHP
@@ -56,11 +54,10 @@ Socket.IO bridge phía client dùng BroadcastChannel + HTTP Polling. Các sự k
 Trước khi chạy phiên bản mới, cập nhật cơ sở dữ liệu bằng `php database/setup_db.php` (hoặc `database/import_db.bat` trên Windows). Mỗi lượt thanh toán QR có hiệu lực 15 phút; sau khi hết hạn, khách có thể đổi sang COD.
 
 ### Cấu hình thanh toán
-Đặt các biến VietQR trong `.env` tại thư mục gốc theo mẫu `.env.example` (`VIETQR_BANK_CODE`, `VIETQR_ACCOUNT_NUMBER`, `VIETQR_ACCOUNT_NAME`, `VIETQR_BASIC_USER`, `VIETQR_BASIC_PASS`, `VIETQR_TOKEN_SECRET`). Không đưa khóa bí mật vào frontend hoặc Git. Production cần URL HTTPS công khai để VietQR gửi callback:
-- Token endpoint (`token_generate`): `${PAYMENT_PUBLIC_URL}/api/vietqr-token.php`
-- Callback endpoint (`transaction-sync`): `${PAYMENT_PUBLIC_URL}/api/vietqr-webhook.php`
+Đặt các biến SePay trong `.env` tại thư mục gốc theo mẫu `.env.example` (`SEPAY_BANK_CODE`, `SEPAY_ACCOUNT_NUMBER`, `SEPAY_ACCOUNT_NAME`, `SEPAY_API_KEY`, `SEPAY_WEBHOOK_AUTH`). Không đưa khóa bí mật vào frontend hoặc Git. Production cần URL HTTPS công khai để SePay gửi webhook:
+- SePay Webhook URL: `${PAYMENT_PUBLIC_URL}/api/sepay-webhook.php` (hoặc `${PAYMENT_PUBLIC_URL}/api/sepay/webhook`)
 
-Checkout mới chỉ cung cấp COD, VietQR và MoMo. VietQR dùng nội dung chuyển khoản là mã đơn. Không xác nhận thanh toán dựa trên thao tác của trình duyệt; chỉ webhook khớp API key, tài khoản nhận, mã đơn và số tiền mới cập nhật thành công.
+Checkout cung cấp COD và SePay / VietQR (nội dung chuyển khoản là mã đơn). Không xác nhận thanh toán tự động dựa trên thao tác của trình duyệt; webhook khớp API key (nếu bật), tài khoản nhận, mã đơn và số tiền sẽ tự động cập nhật trạng thái đơn hàng.
 Với đơn thanh toán trực tuyến, máy chủ tính lại giá sản phẩm, topping và mã giảm giá từ dữ liệu tin cậy; nếu giỏ hàng cũ hoặc danh mục chưa có giá/topping tương ứng, khách cần tải lại giỏ hàng trước khi thanh toán.
 
 ### Đăng nhập

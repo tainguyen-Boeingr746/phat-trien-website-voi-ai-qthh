@@ -1,6 +1,6 @@
 # FASTFOOD — Nền Tảng Đặt Đồ Ăn Trực Tuyến (PHP & MySQL)
 
-> Hệ thống website thương mại điện tử đặt đồ ăn trực tuyến được xây dựng hoàn toàn bằng **PHP 8+ (PDO)**, **MySQL 8+**, **HTML5 / CSS3 / Vanilla JavaScript**, hỗ trợ thanh toán **COD** và **VietQR** tự động — sẵn sàng chạy trên Laragon/XAMPP hoặc triển khai trực tiếp lên PHP Shared Hosting / VPS.
+> Hệ thống website thương mại điện tử đặt đồ ăn trực tuyến được xây dựng hoàn toàn bằng **PHP 8+ (PDO)**, **MySQL 8+**, **HTML5 / CSS3 / Vanilla JavaScript**, hỗ trợ thanh toán **COD** và **SePay / VietQR** tự động — sẵn sàng chạy trên Laragon/XAMPP hoặc triển khai trực tiếp lên PHP Shared Hosting / VPS.
 
 ---
 
@@ -10,8 +10,8 @@
 - **Cơ sở dữ liệu**: MySQL 8+ / MariaDB (`PDO` với `utf8mb4_unicode_ci`).
 - **Frontend**: HTML5, Modular CSS, Vanilla JS (BroadcastChannel + HTTP Polling đồng bộ realtime).
 - **Thanh toán Online**:
-  - Tạo mã QR động theo chuẩn **VietQR Quick Link** (`img.vietqr.io`, SVG-first).
-  - Hỗ trợ nhận callback tự động chuẩn **VietQR.vn** (`token_generate` + `transaction-sync`).
+  - Tạo mã QR động theo chuẩn **SePay VietQR** (`qr.sepay.vn`, có dự phòng `img.vietqr.io`).
+  - Hỗ trợ nhận Webhook tự động chuẩn **SePay** (`api/sepay-webhook.php`, chống trùng lặp qua bảng `sepay_transactions`).
 - **Cấu hình môi trường**: Nạp biến môi trường từ file `.env` qua [config/env.php](config/env.php).
 
 ---
@@ -20,7 +20,7 @@
 
 ### Phía Khách Hàng
 - **Khám phá & Tìm kiếm món ăn**: Trang chủ (`index.php`), lọc theo danh mục/từ khóa (`foods.php`), chi tiết món kèm tùy chọn kích cỡ & topping (`food-detail.php`), đánh giá sản phẩm, món yêu thích (`favorites.php`).
-- **Giỏ hàng & Thanh toán**: Thêm/sửa/xóa món trong giỏ (`cart.php`), áp dụng mã giảm giá & quy đổi điểm thưởng (`checkout.php`), hỗ trợ **COD** hoặc **VietQR** (`payment.php`).
+- **Giỏ hàng & Thanh toán**: Thêm/sửa/xóa món trong giỏ (`cart.php`), áp dụng mã giảm giá & quy đổi điểm thưởng (`checkout.php`), hỗ trợ **COD** hoặc **SePay / VietQR** (`payment.php`).
 - **Theo dõi đơn hàng & Lịch sử**: Theo dõi tiến độ đơn hàng (`order-tracking.php`), lịch sử đơn hàng & đặt lại nhanh (`order-history.php`).
 - **Khách hàng thân thiết & Voucher**: Săn voucher công khai, ví voucher cá nhân (`vouchers.php`), tích điểm theo hạng thành viên (`rewards.php`, `profile.php`), voucher sinh nhật tự động (`cron/birthday_vouchers.php`).
 - **Tài khoản & Hỗ trợ**: Đăng nhập/Đăng ký (`login.php`, `register.php`), quên mật khẩu với OTP (`forgot-password.php`), Chatbot AI & chat trực tiếp với cửa hàng (`includes/chatbot.php`).
@@ -38,15 +38,15 @@
 ```text
 phat-trien-website-voi-ai-qthh/
 ├── admin/                  # Giao diện và API trang quản trị
-├── api/                    # Các endpoint PHP (giỏ hàng, voucher, chat, payment-status, vietqr token/webhook...)
+├── api/                    # Các endpoint PHP (giỏ hàng, voucher, chat, payment-status, sepay-webhook...)
 ├── assets/                 # Hình ảnh món ăn, logo, icon SVG
 ├── backend/                # REST API v1 (/api/v1/*) viết bằng PHP OOP + script bảo trì
-├── config/                 # env.php (đọc .env), config.php (BASE_URL, VietQR), database.php (PDO)
+├── config/                 # env.php (đọc .env), config.php (BASE_URL, SePay), database.php (PDO)
 ├── cron/                   # Tác vụ định kỳ (tặng voucher sinh nhật)
 ├── css/                    # Hệ thống CSS module hóa
 ├── database/               # Dump SQL đầy đủ (fastfood_db.sql) và tool setup_db.php / import_db.bat
 ├── docs/                   # Tài liệu thiết kế DB, kiến trúc và API
-├── helpers/                # Các hàm tiện ích (auth, vietqr, voucher, loyalty, shipping...)
+├── helpers/                # Các hàm tiện ích (auth, sepay, voucher, loyalty, shipping...)
 ├── includes/               # Header, Footer, Chatbot, Modals dùng chung
 ├── js/                     # JavaScript xử lý giao diện phía trình duyệt
 ├── logs/                   # Lưu log webhook (tự tạo khi chạy, không commit)
@@ -60,7 +60,7 @@ phat-trien-website-voi-ai-qthh/
 ├── food-detail.php         # Chi tiết món ăn
 ├── cart.php                # Giỏ hàng
 ├── checkout.php            # Đặt hàng & chọn phương thức thanh toán
-├── payment.php             # Trang quét mã VietQR thanh toán
+├── payment.php             # Trang quét mã SePay / VietQR thanh toán
 ├── order-tracking.php      # Theo dõi trạng thái đơn hàng
 ├── order-history.php       # Lịch sử đơn hàng
 ├── vouchers.php            # Săn & quản lý voucher
@@ -86,16 +86,12 @@ DB_NAME=fastfood_db
 DB_USER=root
 DB_PASS=
 
-# VietQR Quick Link & Callback
-VIETQR_BANK_CODE=BIDV
-VIETQR_ACCOUNT_NUMBER=SO_TAI_KHOAN_CUA_BAN
-VIETQR_ACCOUNT_NAME="TEN CHU TAI KHOAN"
-VIETQR_TEMPLATE=compact2
-VIETQR_IMAGE_EXT=svg
-VIETQR_BASIC_USER=fastfood_vietqr
-VIETQR_BASIC_PASS=mat_khau_basic_auth
-VIETQR_TOKEN_SECRET=chuoi_bi_mat_hmac
-VIETQR_VERIFY_CALLBACK=true
+# SePay / VietQR Payment & Webhook Token
+SEPAY_BANK_CODE=BIDV
+SEPAY_ACCOUNT_NUMBER=SO_TAI_KHOAN_HOAC_VA_SEPAY
+SEPAY_ACCOUNT_NAME="TEN CHU TAI KHOAN"
+SEPAY_API_KEY=your_sepay_api_key_here
+SEPAY_WEBHOOK_AUTH=false
 ```
 
 ---
@@ -128,12 +124,12 @@ VIETQR_VERIFY_CALLBACK=true
 
 ---
 
-## 5. Tích Hợp Thanh Toán VietQR
+## 5. Tích Hợp Thanh Toán SePay
 
-- **Tạo QR động**: Hệ thống dùng `buildVietQrUrl()` trong `helpers/vietqr.php` để sinh ảnh Quick Link từ `https://img.vietqr.io/image/<BANK_ID>-<ACCOUNT_NO>-compact2.svg`.
-- **Callback tự động (VietQR.vn)**:
-  - API cấp token (`token_generate`): `POST https://ten-mien-cua-ban/api/vietqr-token.php` (Basic Auth dùng `VIETQR_BASIC_USER` / `VIETQR_BASIC_PASS`).
-  - API nhận biến động (`transaction-sync`): `POST https://ten-mien-cua-ban/api/vietqr-webhook.php` (Bearer Token, chống trùng lặp vào bảng `vietqr_transactions`).
+- **Tạo QR động**: Hệ thống dùng `buildSepayQrUrl()` trong `helpers/sepay.php` để sinh ảnh QR từ `https://qr.sepay.vn/img` (tự động fallback sang `img.vietqr.io` nếu cần).
+- **Webhook tự động (SePay)**:
+  - URL nhận biến động giao dịch: `POST https://ten-mien-cua-ban/api/sepay-webhook.php` (hoặc `/api/sepay/webhook`).
+  - Hỗ trợ chế độ Không chứng thực (`SEPAY_WEBHOOK_AUTH=false`) hoặc chứng thực API Key (`SEPAY_WEBHOOK_AUTH=true`, header `Authorization: Apikey <SEPAY_API_KEY>`), tự động chống trùng lặp giao dịch qua bảng `sepay_transactions`.
 
 ---
 

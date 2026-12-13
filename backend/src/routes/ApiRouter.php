@@ -139,12 +139,12 @@ class ApiRouter {
             $chat->deleteSession($m[1]);
         }
 
-        // 5. Payment routes (VietQR)
-        if ($path === '/payment/vietqr/webhook' && in_array($method, ['POST', 'GET'])) {
-            $payment->handleVietQrWebhook();
+        // 5. Payment routes (SePay / VietQR)
+        if (in_array($path, ['/payment/sepay/webhook', '/payments/sepay/webhook'], true) && in_array($method, ['POST', 'GET'])) {
+            $payment->handleWebhook();
         }
-        if ($path === '/payment/vietqr' && $method === 'POST') {
-            $payment->createVietQr();
+        if (in_array($path, ['/payment/sepay', '/payment/vietqr'], true) && $method === 'POST') {
+            $payment->createSepayQr();
         }
         if (preg_match('#^/payment/([^/]+)/status$#', $path, $m) && $method === 'GET') {
             $payment->getPaymentStatus($m[1]);

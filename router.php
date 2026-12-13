@@ -38,13 +38,9 @@ if (preg_match('#^/api/v1(?:/|$)#', $uri)) {
     exit;
 }
 
-// 2b. Chuẩn endpoint VietQR.vn API Service (hỗ trợ có hoặc không có prefix /vqr)
-if (preg_match('#^/(?:vqr/)?api/token_generate/?$#', $uri)) {
-    require_once __DIR__ . '/api/vietqr-token.php';
-    exit;
-}
-if (preg_match('#^/(?:vqr/)?bank/api/(?:test/)?transaction-(?:sync|callback)/?$#', $uri)) {
-    require_once __DIR__ . '/api/vietqr-webhook.php';
+// 2b. Endpoint Webhook SePay thân thiện
+if (preg_match('#^/api/sepay/webhook/?$#', $uri)) {
+    require_once __DIR__ . '/api/sepay-webhook.php';
     exit;
 }
 

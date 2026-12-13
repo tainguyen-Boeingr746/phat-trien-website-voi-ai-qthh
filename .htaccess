@@ -4,7 +4,7 @@
     # Chặn truy cập trực tiếp các file cấu hình nhạy cảm (.env, .git, logs)
     RewriteRule ^(?:\.env|\.git|logs/) - [F,L,NC]
 
-    # Đảm bảo Apache/LiteSpeed truyền header Authorization (cho VietQR Callback & API) vào PHP
+    # Đảm bảo Apache/LiteSpeed truyền header Authorization (cho SePay Webhook & API) vào PHP
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 
@@ -12,12 +12,11 @@
     RewriteCond %{REQUEST_URI} ^(.*)/admin/login\.php$ [NC]
     RewriteRule ^admin/login\.php$ %1/login.php?for=admin [R=302,L,QSA]
 
+    # Endpoint Webhook SePay thân thiện
+    RewriteRule ^api/sepay/webhook/?$ api/sepay-webhook.php [QSA,L]
+
     # Chuyển tiếp API v1 sang backend/index.php
     RewriteRule ^api/v1(?:/.*)?$ backend/index.php [QSA,L]
-
-    # Chuẩn endpoint VietQR.vn API Service (hỗ trợ có hoặc không có prefix vqr/)
-    RewriteRule ^(?:vqr/)?api/token_generate/?$ api/vietqr-token.php [QSA,L]
-    RewriteRule ^(?:vqr/)?bank/api/(?:test/)?transaction-(?:sync|callback)/?$ api/vietqr-webhook.php [QSA,L]
 
     # Trả về trang 404 khi URL không khớp file hoặc thư mục nào
     RewriteCond %{REQUEST_FILENAME} !-f

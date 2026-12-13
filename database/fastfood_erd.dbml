@@ -1,0 +1,597 @@
+// =====================================================================
+// FASTFOOD - SƠ ĐỒ ERD CHUẨN DBML (38 BẢNG THỰC TẾ TRONG fastfood_db.sql)
+// Hướng dẫn: Copy toàn bộ nội dung file này dán vào https://dbdiagram.io/d
+// =====================================================================
+
+Project FASTFOOD {
+  database_type: 'MySQL'
+  Note: 'Hệ thống đặt đồ ăn trực tuyến FASTFOOD - PHP 8+ & MySQL (38 bảng)'
+}
+
+// ---------------------------------------------------------------------
+// 1. NHÓM NGƯỜI DÙNG, PHÂN QUYỀN & BẢO MẬT
+// ---------------------------------------------------------------------
+Table roles {
+  id int [pk, increment]
+  name varchar(50) [not null, unique, note: 'admin, customer, restaurant_owner, shipper']
+  description varchar(255)
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table users {
+  id bigint [pk, increment]
+  role_id int [not null, ref: > roles.id]
+  full_name varchar(150) [not null]
+  email varchar(191) [not null, unique]
+  phone varchar(20) [unique]
+  cccd varchar(20)
+  address varchar(255)
+  date_of_birth date
+  password_hash varchar(255) [not null]
+  avatar_url varchar(500)
+  status varchar(20) [default: 'active', note: 'active, inactive, banned']
+  oauth_provider varchar(30) [note: 'google, zalo']
+  oauth_id varchar(191)
+  member_tier varchar(20) [not null, default: 'BRONZE', note: 'BRONZE, SILVER, GOLD, DIAMOND']
+  points_balance int [not null, default: 0]
+  total_spent decimal(12,2) [not null, default: 0.00]
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table addresses {
+  id bigint [pk, increment]
+  user_id bigint [not null, ref: > users.id]
+  recipient_name varchar(150) [not null]
+  phone_number varchar(20) [not null]
+  street_address varchar(255) [not null]
+  ward varchar(100)
+  district varchar(100)
+  city varchar(100) [not null]
+  latitude decimal(10,8)
+  longitude decimal(11,8)
+  is_default tinyint [default: 0]
+  note varchar(255)
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table password_resets {
+  id bigint [pk, increment]
+  user_id bigint [not null, ref: > users.id]
+  email varchar(191) [not null]
+  otp_code varchar(10) [not null]
+  token varchar(64) [not null]
+  expires_at datetime [not null]
+  is_used tinyint [default: 0]
+  created_at datetime
+}
+
+// ---------------------------------------------------------------------
+// 2. NHÓM CỬA HÀNG, NHÂN SỰ & THỰC ĐƠN
+// ---------------------------------------------------------------------
+Table restaurants {
+  id bigint [pk, increment]
+  owner_id bigint [not null, ref: > users.id]
+  name varchar(200) [not null]
+  slug varchar(220) [not null, unique]
+  description text
+  address varchar(255) [not null]
+  latitude decimal(10,8)
+  longitude decimal(11,8)
+  phone varchar(20) [not null]
+  email varchar(191)
+  banner_url varchar(500)
+  logo_url varchar(500)
+  is_active tinyint [default: 1]
+  is_verified tinyint [default: 0]
+  rating_avg decimal(3,2) [default: 5.00]
+  rating_count int [default: 0]
+  opening_time time
+  closing_time time
+  min_order_amount decimal(12,2) [default: 0.00]
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table staff_assignments {
+  id bigint [pk, increment]
+  restaurant_id bigint [not null, ref: > restaurants.id]
+  user_id bigint [not null, ref: > users.id]
+  role_in_restaurant varchar(20) [default: 'staff', note: 'manager, chef, staff']
+  is_active tinyint [default: 1]
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table categories {
+  id int [pk, increment]
+  restaurant_id bigint [ref: > restaurants.id, note: 'NULL nếu là danh mục chung toàn sàn']
+  name varchar(100) [not null]
+  slug varchar(120) [not null, unique]
+  icon_url varchar(500)
+  display_order int [default: 0]
+  is_active tinyint [default: 1]
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table products {
+  id bigint [pk, increment]
+  product_code varchar(50) [unique]
+  restaurant_id bigint [not null, ref: > restaurants.id]
+  category_id int [not null, ref: > categories.id]
+  name varchar(200) [not null]
+  slug varchar(220) [not null]
+  description text
+  image_url varchar(500)
+  base_price decimal(12,2) [not null]
+  discount_price decimal(12,2)
+  is_available tinyint [default: 1]
+  status varchar(30) [not null, default: 'in_stock', note: 'in_stock, out_of_stock, unavailable_today']
+  is_featured tinyint [default: 0]
+  prep_time_minutes int [default: 15]
+  rating_avg decimal(3,2) [default: 0.00]
+  rating_count int [default: 0]
+  options longtext [note: 'JSON: size, topping, khẩu vị']
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table product_images {
+  id bigint [pk, increment]
+  product_id bigint [not null, ref: > products.id]
+  image_url varchar(500) [not null]
+  is_primary tinyint [default: 0]
+  display_order int [default: 0]
+  created_at timestamp
+}
+
+Table website_content {
+  collection_name varchar(50) [pk]
+  content longtext [not null, note: 'JSON CMS banner, flash sale, popup...']
+  updated_at timestamp
+}
+
+// ---------------------------------------------------------------------
+// 3. NHÓM GIỎ HÀNG & ĐƠN HÀNG
+// ---------------------------------------------------------------------
+Table carts {
+  id bigint [pk, increment]
+  user_id bigint [not null, ref: > users.id]
+  restaurant_id bigint [not null, ref: > restaurants.id]
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table cart_items {
+  id bigint [pk, increment]
+  cart_id bigint [not null, ref: > carts.id]
+  product_id bigint [not null, ref: > products.id]
+  quantity int [not null, default: 1]
+  unit_price decimal(12,2) [not null]
+  notes varchar(255)
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table orders {
+  id bigint [pk, increment]
+  order_code varchar(30) [not null, unique]
+  customer_id bigint [not null, ref: > users.id]
+  restaurant_id bigint [not null, ref: > restaurants.id]
+  shipper_id bigint [ref: > users.id]
+  coupon_id bigint [ref: > coupons.id]
+  delivery_address varchar(255) [not null]
+  recipient_name varchar(150) [not null]
+  recipient_phone varchar(20) [not null]
+  delivery_latitude decimal(10,8)
+  delivery_longitude decimal(11,8)
+  delivery_distance_km decimal(8,2)
+  shipper_rate_per_km int
+  shipper_earning decimal(12,2)
+  subtotal decimal(12,2) [not null]
+  shipping_fee decimal(12,2) [not null, default: 0.00]
+  discount_amount decimal(12,2) [not null, default: 0.00]
+  total_amount decimal(12,2) [not null]
+  points_earned int [not null, default: 0]
+  points_used int [not null, default: 0]
+  points_discount decimal(12,2) [not null, default: 0.00]
+  payment_method varchar(20) [not null, default: 'cod', note: 'cod, banking, sepay, vietqr, momo']
+  payment_status varchar(20) [not null, default: 'pending', note: 'pending, paid, completed, failed, refunded']
+  order_status varchar(30) [not null, default: 'placed', note: 'placed, pending, awaiting_payment, confirmed, preparing, delivering, delivered, completed, cancelled']
+  cancellation_reason varchar(255)
+  note_for_restaurant varchar(255)
+  note_for_shipper varchar(255)
+  placed_at timestamp
+  confirmed_at timestamp
+  delivering_at timestamp
+  completed_at timestamp
+  cancelled_at timestamp
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table order_items {
+  id bigint [pk, increment]
+  order_id bigint [not null, ref: > orders.id]
+  product_id bigint [not null, ref: > products.id]
+  product_name varchar(200) [not null]
+  unit_price decimal(12,2) [not null]
+  quantity int [not null, default: 1]
+  subtotal decimal(12,2) [not null]
+  special_instructions varchar(255)
+  created_at timestamp
+}
+
+// ---------------------------------------------------------------------
+// 4. NHÓM THANH TOÁN, SEPAY WEBHOOK & REALTIME
+// ---------------------------------------------------------------------
+Table payments {
+  id bigint [pk, increment]
+  order_id bigint [not null, unique, ref: - orders.id]
+  transaction_code varchar(100) [unique]
+  amount decimal(12,2) [not null]
+  provider varchar(20) [not null, note: 'cod, banking, momo, vnpay']
+  status varchar(20) [not null, default: 'pending']
+  gateway_response longtext
+  paid_at timestamp
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table realtime_orders {
+  id bigint [pk, increment]
+  order_code varchar(30) [not null, unique]
+  user_id bigint [not null, ref: > users.id]
+  order_data longtext [not null, note: 'JSON payload đồng bộ realtime']
+  status varchar(30) [not null, default: 'pending']
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table realtime_payments {
+  order_code varchar(30) [pk, ref: - realtime_orders.order_code]
+  payment_method varchar(20) [not null]
+  request_id varchar(64) [not null]
+  amount bigint [not null]
+  status varchar(20) [not null, default: 'pending']
+  provider_transaction_id varchar(100)
+  payment_url text
+  qr_url text
+  expires_at datetime
+  retry_until datetime
+  paid_at timestamp
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table sepay_transactions {
+  id bigint [pk, increment]
+  sepay_id bigint [not null, unique, note: 'ID giao dịch duy nhất từ SePay']
+  gateway varchar(50)
+  transaction_date datetime
+  account_number varchar(50)
+  sub_account varchar(50)
+  code varchar(50)
+  content text
+  transfer_type varchar(10) [not null, default: 'in']
+  description text
+  transfer_amount decimal(15,2) [not null, default: 0.00]
+  accumulated decimal(15,2) [not null, default: 0.00]
+  reference_code varchar(100)
+  order_code varchar(50) [ref: > orders.order_code]
+  process_status varchar(30) [not null, default: 'processed']
+  process_note varchar(255)
+  raw_payload longtext
+  created_at timestamp
+}
+
+// ---------------------------------------------------------------------
+// 5. NHÓM VOUCHER, FREESHIP & TÍCH ĐIỂM HẠNG THÀNH VIÊN VIP
+// ---------------------------------------------------------------------
+Table coupons {
+  id bigint [pk, increment]
+  user_id bigint [ref: > users.id]
+  restaurant_id bigint [ref: > restaurants.id]
+  code varchar(50) [not null, unique]
+  title varchar(200) [not null]
+  discount_type varchar(30) [not null, default: 'percentage']
+  voucher_type varchar(30) [not null, default: 'percentage']
+  discount_value decimal(12,2) [not null]
+  min_order_value decimal(12,2) [default: 0.00]
+  max_discount_amount decimal(12,2)
+  min_member_tier varchar(20) [default: 'ALL']
+  usage_limit int
+  usage_count int [default: 0]
+  start_date datetime [not null]
+  end_date datetime [not null]
+  is_active tinyint [default: 1]
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table vouchers {
+  id bigint [pk, increment]
+  code varchar(50) [not null, unique]
+  title varchar(255) [not null]
+  description text
+  voucher_type varchar(30) [not null, default: 'percentage', note: 'percentage, fixed, free_shipping, bogo']
+  discount_value decimal(12,2) [not null, default: 0.00]
+  min_order_value decimal(12,2) [not null, default: 0.00]
+  max_discount_amount decimal(12,2)
+  usage_limit int [not null, default: 0]
+  usage_count int [not null, default: 0]
+  user_limit int [not null, default: 1]
+  min_member_tier varchar(20) [not null, default: 'ALL']
+  is_birthday_voucher tinyint [not null, default: 0]
+  is_public tinyint [not null, default: 1]
+  start_date datetime
+  end_date datetime
+  is_active tinyint [not null, default: 1]
+  created_by bigint [ref: > users.id]
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table voucher_conditions {
+  id bigint [pk, increment]
+  voucher_id bigint [not null, ref: > vouchers.id]
+  condition_type varchar(50) [not null]
+  condition_value text [not null]
+  created_at timestamp
+}
+
+Table voucher_usages {
+  id bigint [pk, increment]
+  voucher_id bigint [not null, ref: > vouchers.id]
+  user_id bigint [not null, ref: > users.id]
+  order_id bigint [ref: > orders.id]
+  order_code varchar(50)
+  discount_amount decimal(12,2) [not null, default: 0.00]
+  used_at timestamp
+}
+
+Table user_vouchers {
+  id bigint [pk, increment]
+  user_id bigint [not null, ref: > users.id]
+  voucher_id bigint [not null, ref: > vouchers.id]
+  source varchar(20) [not null, default: 'claim', note: 'claim, birthday, loyalty, admin']
+  is_used tinyint [not null, default: 0]
+  used_at datetime
+  order_id bigint [ref: > orders.id]
+  assigned_at timestamp
+  expires_at datetime
+}
+
+Table user_saved_vouchers {
+  id bigint [pk, increment]
+  user_id bigint [not null, ref: > users.id]
+  coupon_id bigint [not null, ref: > coupons.id]
+  saved_at timestamp
+}
+
+Table customer_voucher_claims {
+  id bigint [pk, increment]
+  user_id bigint [not null, ref: > users.id]
+  full_name varchar(150) [not null]
+  phone varchar(20) [not null]
+  identity_number varchar(50) [not null]
+  address varchar(255)
+  coupon_id bigint [ref: > coupons.id]
+  coupon_code varchar(50) [not null]
+  claimed_at timestamp
+}
+
+Table birthday_voucher_logs {
+  id bigint [pk, increment]
+  user_id bigint [not null, ref: > users.id]
+  birth_year int [not null]
+  voucher_id bigint [not null, ref: > vouchers.id]
+  tier_at_birth varchar(20) [not null]
+  discount_percent decimal(5,2) [not null]
+  notification_sent tinyint [not null, default: 1]
+  gifted_at timestamp
+}
+
+Table membership_tiers {
+  id int [pk, increment]
+  tier_code varchar(20) [not null, unique]
+  tier_name varchar(50) [not null]
+  min_spent decimal(12,2) [not null, default: 0.00]
+  point_ratio decimal(4,2) [not null, default: 1.00]
+  badge_icon varchar(100)
+  badge_color varchar(50)
+  benefits_json text
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table point_transactions {
+  id bigint [pk, increment]
+  user_id bigint [not null, ref: > users.id]
+  order_id bigint [ref: > orders.id]
+  points int [not null]
+  balance_after int [not null]
+  transaction_type varchar(30) [not null, note: 'EARN, REDEEM_CHECKOUT, REDEEM_VOUCHER, REFUND_REVOKE, REFUND_RESTORE, ADMIN_ADJUST']
+  description varchar(255)
+  created_at timestamp
+}
+
+Table loyalty_settings {
+  setting_key varchar(50) [pk]
+  setting_value varchar(255) [not null]
+  description varchar(255)
+  updated_at timestamp
+}
+
+// ---------------------------------------------------------------------
+// 6. NHÓM ĐÁNH GIÁ (QUÁN / MÓN / TÀI XẾ) & THÔNG BÁO
+// ---------------------------------------------------------------------
+Table reviews {
+  id bigint [pk, increment]
+  order_id bigint [not null, unique, ref: - orders.id]
+  user_id bigint [not null, ref: > users.id]
+  restaurant_id bigint [not null, ref: > restaurants.id]
+  rating tinyint [not null, default: 5]
+  comment text
+  reply_from_restaurant text
+  is_approved tinyint [not null, default: 1]
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table product_reviews {
+  id bigint [pk, increment]
+  product_id bigint [not null, ref: > products.id]
+  user_id bigint [not null, ref: > users.id]
+  order_id bigint [ref: > orders.id]
+  rating tinyint [not null, default: 5]
+  comment text
+  variant_info varchar(255)
+  reply_content text
+  replied_by bigint [ref: > users.id]
+  replied_at datetime
+  is_verified_purchase tinyint [not null, default: 0]
+  helpful_count int [not null, default: 0]
+  is_approved tinyint [not null, default: 1]
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table product_review_helpful {
+  id bigint [pk, increment]
+  review_id bigint [not null, ref: > product_reviews.id]
+  voter_key varchar(100) [not null]
+  created_at timestamp
+}
+
+Table shipper_reviews {
+  id bigint [pk, increment]
+  order_id bigint [not null, unique, ref: - orders.id]
+  user_id bigint [not null, ref: > users.id]
+  shipper_id bigint [not null, ref: > users.id]
+  rating tinyint [not null]
+  comment text
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table notifications {
+  id bigint [pk, increment]
+  user_id bigint [not null, ref: > users.id]
+  title varchar(200) [not null]
+  content text [not null]
+  type varchar(20) [default: 'system', note: 'order, promotion, system']
+  is_read tinyint [default: 0]
+  metadata longtext
+  created_at timestamp
+}
+
+// ---------------------------------------------------------------------
+// 7. NHÓM AI CHATBOT 24/7 & LIVE CHAT HỖ TRỢ TRỰC TUYẾN
+// ---------------------------------------------------------------------
+Table ai_chat_sessions {
+  id bigint [pk, increment]
+  session_id varchar(64) [not null, unique]
+  user_id bigint [ref: > users.id]
+  customer_name varchar(150)
+  title varchar(255) [not null]
+  is_active tinyint [not null, default: 1]
+  ai_paused_until datetime
+  ai_force_auto tinyint [not null, default: 0]
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table ai_chat_messages {
+  id bigint [pk, increment]
+  session_id varchar(64) [not null, ref: > ai_chat_sessions.session_id]
+  user_id bigint [ref: > users.id]
+  sender varchar(20) [not null, default: 'user', note: 'user, assistant, admin, system']
+  message_type varchar(20) [not null, default: 'text', note: 'text, image, product_card']
+  message text [not null]
+  is_read tinyint [not null, default: 0]
+  metadata longtext
+  created_at timestamp
+}
+
+Table chat_messages {
+  id bigint [pk, increment]
+  customer_id bigint [not null, ref: > users.id]
+  sender_id bigint [ref: > users.id]
+  sender_role varchar(20) [not null, note: 'admin, customer, ai']
+  message_type varchar(20) [not null, default: 'text']
+  message varchar(1000) [not null]
+  is_read tinyint [not null, default: 0]
+  created_at timestamp
+}
+
+Table chat_automation {
+  customer_id bigint [pk, ref: - users.id]
+  paused_until timestamp
+  updated_at timestamp
+}
+
+// ---------------------------------------------------------------------
+// NHÓM HIỂN THỊ TRÊN DBDIAGRAM.IO
+// ---------------------------------------------------------------------
+TableGroup Auth_Users {
+  roles
+  users
+  addresses
+  password_resets
+}
+
+TableGroup Catalog_Restaurants {
+  restaurants
+  staff_assignments
+  categories
+  products
+  product_images
+  website_content
+}
+
+TableGroup Cart_Orders {
+  carts
+  cart_items
+  orders
+  order_items
+}
+
+TableGroup Payments_Realtime {
+  payments
+  realtime_orders
+  realtime_payments
+  sepay_transactions
+}
+
+TableGroup Vouchers_Loyalty {
+  coupons
+  vouchers
+  voucher_conditions
+  voucher_usages
+  user_vouchers
+  user_saved_vouchers
+  customer_voucher_claims
+  birthday_voucher_logs
+  membership_tiers
+  point_transactions
+  loyalty_settings
+}
+
+TableGroup Reviews_Notifications {
+  reviews
+  product_reviews
+  product_review_helpful
+  shipper_reviews
+  notifications
+}
+
+TableGroup Chat_AI {
+  ai_chat_sessions
+  ai_chat_messages
+  chat_messages
+  chat_automation
+}

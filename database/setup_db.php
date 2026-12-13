@@ -134,19 +134,44 @@ if (!$hasOptions) {
     echo "  [+] Đã thêm cột products.options\n";
 }
 
-// 3.2 Đồng bộ ENUM cho orders và realtime_payments
+// 3.2 Đồng bộ ENUM cho orders và realtime_payments + đảm bảo bảng sepay_transactions tồn tại
 $serverPdo->exec("
     ALTER TABLE `orders`
-        MODIFY COLUMN `payment_method` ENUM('cod','momo','banking','vnpay','vietqr') NOT NULL DEFAULT 'cod',
+        MODIFY COLUMN `payment_method` ENUM('cod','momo','banking','vnpay','vietqr','sepay') NOT NULL DEFAULT 'cod',
         MODIFY COLUMN `payment_status` ENUM('pending','paid','completed','failed','refunded') NOT NULL DEFAULT 'pending',
         MODIFY COLUMN `order_status` ENUM('placed','pending','awaiting_payment','confirmed','preparing','delivering','delivered','completed','cancelled') NOT NULL DEFAULT 'placed'
 ");
 $serverPdo->exec("
     ALTER TABLE `realtime_payments`
-        MODIFY COLUMN `payment_method` ENUM('banking','momo','vnpay','vietqr') NOT NULL,
+        MODIFY COLUMN `payment_method` ENUM('banking','momo','vnpay','vietqr','sepay') NOT NULL,
         MODIFY COLUMN `request_id` VARCHAR(64) NOT NULL DEFAULT ''
 ");
-echo "  [+] Đã đồng bộ ENUM trạng thái đơn hàng & thanh toán\n";
+$serverPdo->exec("
+    CREATE TABLE IF NOT EXISTS `sepay_transactions` (
+        `id` BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        `sepay_id` BIGINT UNSIGNED NOT NULL UNIQUE COMMENT 'ID giao dịch duy nhất từ SePay',
+        `gateway` VARCHAR(50) NULL COMMENT 'Ngân hàng (BIDV, Vietcombank, MBBank...)',
+        `transaction_date` DATETIME NULL COMMENT 'Thời gian giao dịch phía ngân hàng',
+        `account_number` VARCHAR(50) NULL COMMENT 'Số tài khoản ngân hàng',
+        `sub_account` VARCHAR(50) NULL COMMENT 'Tài khoản ảo VA nếu có',
+        `code` VARCHAR(50) NULL COMMENT 'Mã thanh toán SePay bóc tách',
+        `content` TEXT NULL COMMENT 'Nội dung chuyển khoản',
+        `transfer_type` VARCHAR(10) NOT NULL DEFAULT 'in' COMMENT 'in hoặc out',
+        `description` TEXT NULL COMMENT 'Mô tả chi tiết từ ngân hàng',
+        `transfer_amount` DECIMAL(15,2) NOT NULL DEFAULT 0.00 COMMENT 'Số tiền giao dịch',
+        `accumulated` DECIMAL(15,2) NOT NULL DEFAULT 0.00 COMMENT 'Số dư sau giao dịch',
+        `reference_code` VARCHAR(100) NULL COMMENT 'Mã tham chiếu ngân hàng',
+        `order_code` VARCHAR(50) NULL COMMENT 'Mã đơn hàng đối soát được (FFxxxx)',
+        `process_status` ENUM('processed', 'ignored', 'underpaid', 'order_not_found', 'error') NOT NULL DEFAULT 'processed',
+        `process_note` VARCHAR(255) NULL,
+        `raw_payload` LONGTEXT NULL,
+        `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        INDEX `idx_order_code` (`order_code`),
+        INDEX `idx_process_status` (`process_status`),
+        INDEX `idx_transaction_date` (`transaction_date`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+");
+echo "  [+] Đã đồng bộ ENUM trạng thái đơn hàng, thanh toán & bảng sepay_transactions\n";
 
 // 3.3 Đồng bộ ảnh products.image_url nếu còn NULL
 $serverPdo->exec("

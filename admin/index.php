@@ -213,7 +213,7 @@ foreach ($ordersRaw as $row) {
     $stVN = $statusMap[$rawSt] ?? 'Chờ xác nhận';
     
     $paymentMethod = $row['payment_method'] ?? $data['paymentMethod'] ?? 'cod';
-    $paymentLabel = ($paymentMethod === 'banking' || $paymentMethod === 'vietqr') ? 'Chuyển khoản (VietQR)' : 'Tiền mặt (COD)';
+    $paymentLabel = in_array($paymentMethod, ['banking', 'sepay', 'vietqr'], true) ? 'Chuyển khoản (SePay)' : 'Tiền mặt (COD)';
 
     $orders[] = [
         'id' => $row['order_code'],

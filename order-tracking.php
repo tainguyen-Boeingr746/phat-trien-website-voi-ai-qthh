@@ -1370,7 +1370,7 @@ require_once ROOT_PATH . '/includes/header.php';
         </div>
         <div class="ot-field-body">
           <span class="ot-field-label">Phương thức thanh toán</span>
-          <span class="ot-field-val"><?= strtoupper($order['payment_method']) === 'BANKING' ? 'Chuyển khoản / VietQR' : 'Tiền mặt khi nhận hàng (COD)' ?></span>
+          <span class="ot-field-val"><?= in_array(strtoupper($order['payment_method']), ['BANKING', 'SEPAY', 'VIETQR'], true) ? 'Chuyển khoản SePay / VietQR' : 'Tiền mặt khi nhận hàng (COD)' ?></span>
         </div>
       </div>
 

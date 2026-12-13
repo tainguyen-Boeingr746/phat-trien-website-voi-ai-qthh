@@ -55,7 +55,8 @@ $defaultPhone = $reorderPrefill['phone'] ?? ($userLoyalty['phone'] ?? ($currentU
 $defaultAddress = $reorderPrefill['address'] ?? (!empty($savedLoc['address']) ? (string)$savedLoc['address'] : ($userLoyalty['address'] ?? ($currentUser['address'] ?? '')));
 $defaultNotes = $reorderPrefill['notes'] ?? '';
 $prefillPay = strtolower((string)($reorderPrefill['payment_method'] ?? 'cod'));
-$selectedPayUi = strtolower((string)($_POST['paymentMethod'] ?? (in_array($prefillPay, ['banking', 'vietqr', 'momo'], true) ? 'vietqr' : 'cod')));
+$rawSelectedPay = strtolower((string)($_POST['paymentMethod'] ?? (in_array($prefillPay, ['banking', 'sepay', 'vietqr', 'momo'], true) ? 'sepay' : 'cod')));
+$selectedPayUi = in_array($rawSelectedPay, ['sepay', 'vietqr', 'banking'], true) ? 'sepay' : 'cod';
 
 $error = '';
 $subtotal = 0;
@@ -267,9 +268,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $orderStatus   = 'pending';
             } else {
                 $paymentStatus = 'pending';
-                $orderStatus   = in_array($method, ['vietqr', 'banking', 'momo']) ? 'awaiting_payment' : 'pending';
+                $orderStatus   = in_array($method, ['sepay', 'vietqr', 'banking', 'momo'], true) ? 'awaiting_payment' : 'pending';
             }
-            $paymentMethodDb = ($method === 'vietqr' || $method === 'banking') ? 'banking' : (($method === 'momo') ? 'momo' : 'cod');
+            $paymentMethodDb = in_array($method, ['sepay', 'vietqr', 'banking'], true) ? 'banking' : (($method === 'momo') ? 'momo' : 'cod');
 
             // 1. Lưu vào bảng orders bao gồm delivery_latitude, delivery_longitude, points_used và points_discount
             $delivLat = $shippingInfo['customer_lat'] !== null ? (float)$shippingInfo['customer_lat'] : null;
@@ -375,7 +376,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ];
             }
 
-            // 3. Đồng bộ với realtime_orders để hỗ trợ Socket và VietQR
+            // 3. Đồng bộ với realtime_orders để hỗ trợ Socket và SePay
             $orderData = [
                 'id'              => $orderCode,
                 'orderCode'       => $orderCode,
@@ -403,9 +404,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                     VALUES (?, ?, ?, ?, NOW())");
             $rtStmt->execute([$orderCode, $userId, json_encode($orderData, JSON_UNESCAPED_UNICODE), $orderStatus]);
 
-            // 4. Nếu thanh toán Online (VietQR / MoMo), tạo realtime_payments (nếu còn số tiền cần trả)
+            // 4. Nếu thanh toán Online (SePay / VietQR / MoMo), tạo realtime_payments (nếu còn số tiền cần trả)
             if ($total > 0 && ($paymentMethodDb === 'banking' || $paymentMethodDb === 'momo')) {
-                $qrUrl = buildVietQrUrl($orderCode, (float)$total);
+                $qrUrl = buildSepayQrUrl($orderCode, (float)$total);
                 $requestId = $orderCode . '_' . time();
                 $rpStmt = $db->prepare("INSERT INTO realtime_payments 
                     (order_code, payment_method, request_id, amount, status, qr_url, expires_at, created_at)
@@ -658,12 +659,12 @@ require_once ROOT_PATH . '/includes/header.php';
           </div>
         </label>
 
-        <label class="payment-method-card co-pay-card <?= $selectedPayUi === 'vietqr' ? 'is-qr-active' : '' ?>" id="co-pay-vietqr" style="margin-bottom:0;">
-          <input type="radio" name="paymentMethod" value="vietqr" <?= $selectedPayUi === 'vietqr' ? 'checked' : '' ?> style="accent-color:var(--primary-color); flex-shrink:0;">
+        <label class="payment-method-card co-pay-card <?= $selectedPayUi === 'sepay' ? 'is-qr-active' : '' ?>" id="co-pay-sepay" style="margin-bottom:0;">
+          <input type="radio" name="paymentMethod" value="sepay" <?= $selectedPayUi === 'sepay' ? 'checked' : '' ?> style="accent-color:var(--primary-color); flex-shrink:0;">
           <div class="co-pay-badge is-qr">QR</div>
           <div class="co-pay-text">
-            <strong style="color:#ea580c;">Chuyển khoản VietQR tự động (Khuyên dùng)</strong>
-            <small>Quét mã QR chuẩn VietQR / Napas 247, tự động duyệt đơn</small>
+            <strong style="color:#ea580c;">Chuyển khoản SePay / VietQR tự động (Khuyên dùng)</strong>
+            <small>Quét mã QR qua app ngân hàng, hệ thống tự động duyệt đơn trong 5-30 giây</small>
           </div>
         </label>
       </div>
@@ -1057,10 +1058,10 @@ document.addEventListener('DOMContentLoaded', function() {
   document.querySelectorAll('input[name="paymentMethod"]').forEach((radio) => {
     radio.addEventListener('change', () => {
       const codCard = document.getElementById('co-pay-cod');
-      const qrCard = document.getElementById('co-pay-vietqr');
+      const qrCard = document.getElementById('co-pay-sepay');
       const val = document.querySelector('input[name="paymentMethod"]:checked')?.value;
       if (codCard) codCard.classList.toggle('is-cod-active', val === 'cod');
-      if (qrCard) qrCard.classList.toggle('is-qr-active', val === 'vietqr');
+      if (qrCard) qrCard.classList.toggle('is-qr-active', val === 'sepay');
     });
   });
 

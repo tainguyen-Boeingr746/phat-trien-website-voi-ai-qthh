@@ -1,4 +1,3 @@
-/*M!999999\- enable the sandbox mode */ 
 -- MariaDB dump 10.19  Distrib 10.11.16-MariaDB, for Win64 (AMD64)
 --
 -- Host: localhost    Database: fastfood_db
@@ -2551,34 +2550,36 @@ LOCK TABLES `voucher_usages` WRITE;
 UNLOCK TABLES;
 
 --
--- Table structure for table `vietqr_transactions`
+-- Table structure for table `sepay_transactions`
 --
 
-DROP TABLE IF EXISTS `vietqr_transactions`;
+DROP TABLE IF EXISTS `sepay_transactions`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
-CREATE TABLE `vietqr_transactions` (
+CREATE TABLE `sepay_transactions` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
-  `transaction_id` varchar(100) NOT NULL COMMENT 'Mã giao dịch duy nhất từ VietQR',
-  `transaction_ref_id` varchar(120) DEFAULT NULL COMMENT 'Mã tham chiếu giao dịch phía ngân hàng',
-  `bank_code` varchar(30) DEFAULT NULL COMMENT 'Mã ngân hàng (BIDV, MB, VCB...)',
-  `bank_name` varchar(150) DEFAULT NULL,
-  `bank_account` varchar(50) DEFAULT NULL,
-  `user_bank_name` varchar(150) DEFAULT NULL,
-  `amount` decimal(15,2) NOT NULL DEFAULT 0.00,
-  `content` text DEFAULT NULL,
-  `order_id_raw` varchar(100) DEFAULT NULL COMMENT 'Trường orderId từ payload VietQR',
-  `order_code` varchar(50) DEFAULT NULL COMMENT 'Mã đơn hàng FASTFOOD đối soát được',
-  `terminal_code` varchar(100) DEFAULT NULL,
-  `sub_terminal_code` varchar(100) DEFAULT NULL,
+  `sepay_id` bigint(20) unsigned NOT NULL COMMENT 'ID giao dịch duy nhất từ SePay',
+  `gateway` varchar(50) DEFAULT NULL COMMENT 'Ngân hàng (BIDV, Vietcombank, MBBank...)',
+  `transaction_date` datetime DEFAULT NULL COMMENT 'Thời gian giao dịch phía ngân hàng',
+  `account_number` varchar(50) DEFAULT NULL COMMENT 'Số tài khoản ngân hàng',
+  `sub_account` varchar(50) DEFAULT NULL COMMENT 'Tài khoản ảo VA nếu có',
+  `code` varchar(50) DEFAULT NULL COMMENT 'Mã thanh toán SePay bóc tách',
+  `content` text DEFAULT NULL COMMENT 'Nội dung chuyển khoản',
+  `transfer_type` varchar(10) NOT NULL DEFAULT 'in' COMMENT 'in hoặc out',
+  `description` text DEFAULT NULL COMMENT 'Mô tả chi tiết từ ngân hàng',
+  `transfer_amount` decimal(15,2) NOT NULL DEFAULT 0.00 COMMENT 'Số tiền giao dịch',
+  `accumulated` decimal(15,2) NOT NULL DEFAULT 0.00 COMMENT 'Số dư sau giao dịch',
+  `reference_code` varchar(100) DEFAULT NULL COMMENT 'Mã tham chiếu ngân hàng',
+  `order_code` varchar(50) DEFAULT NULL COMMENT 'Mã đơn hàng đối soát được (FFxxxx)',
   `process_status` enum('processed','ignored','underpaid','order_not_found','error') NOT NULL DEFAULT 'processed',
   `process_note` varchar(255) DEFAULT NULL,
   `raw_payload` longtext DEFAULT NULL,
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `transaction_id` (`transaction_id`),
-  KEY `idx_vietqr_order_code` (`order_code`),
-  KEY `idx_vietqr_status` (`process_status`)
+  UNIQUE KEY `sepay_id` (`sepay_id`),
+  KEY `idx_order_code` (`order_code`),
+  KEY `idx_process_status` (`process_status`),
+  KEY `idx_transaction_date` (`transaction_date`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
