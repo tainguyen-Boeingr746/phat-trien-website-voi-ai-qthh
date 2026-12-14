@@ -48,7 +48,7 @@ $pageTitle = 'Đơn giao hàng - FASTFOOD';
     .shipper-rating-value { display:inline-flex !important; align-items:center; gap:7px; }
     .shipper-rating-star { display:inline-flex; align-items:center; color:#fbbf24; }
     .shipper-rating-star svg { width:22px; height:22px; display:block; }
-    .shipper-reviews { margin-bottom:22px; padding:18px 20px; background:#fff; border:1px solid #e8edf5; border-radius:16px; }
+    .shipper-reviews { margin-top:22px; padding:18px 20px; background:#fff; border:1px solid #e8edf5; border-radius:16px; }
     .shipper-reviews-head { display:flex; align-items:flex-end; justify-content:space-between; gap:12px; margin-bottom:14px; }
     .shipper-reviews-head h3 { margin:0; font-size:18px; }
     .shipper-reviews-summary { color:#64748b; font-size:12px; font-weight:700; }
@@ -185,16 +185,6 @@ $pageTitle = 'Đơn giao hàng - FASTFOOD';
       <div class="shipper-metric"><span id="metric-rating-label">Đánh giá khách hàng (0)</span><strong id="metric-rating" class="shipper-rating-value">—</strong></div>
     </section>
 
-    <section class="shipper-reviews" aria-labelledby="shipper-reviews-title">
-      <div class="shipper-reviews-head">
-        <h3 id="shipper-reviews-title">Nhận xét từ khách hàng</h3>
-        <span class="shipper-reviews-summary" id="shipper-reviews-summary">0 đánh giá</span>
-      </div>
-      <div class="shipper-review-list" id="shipper-review-list">
-        <div class="shipper-empty">Chưa có đánh giá nào.</div>
-      </div>
-    </section>
-
     <section>
       <div class="shipper-list-head">
         <h3>Danh sách đơn</h3>
@@ -214,6 +204,16 @@ $pageTitle = 'Đơn giao hàng - FASTFOOD';
       <p class="shipper-rate-note" id="shipper-rate-note" role="status"></p>
       <div class="shipper-orders" id="shipper-orders" aria-live="polite">
         <div class="shipper-loading">Đang tải đơn giao hàng...</div>
+      </div>
+    </section>
+
+    <section class="shipper-reviews" aria-labelledby="shipper-reviews-title">
+      <div class="shipper-reviews-head">
+        <h3 id="shipper-reviews-title">Nhận xét từ khách hàng</h3>
+        <span class="shipper-reviews-summary" id="shipper-reviews-summary">0 đánh giá</span>
+      </div>
+      <div class="shipper-review-list" id="shipper-review-list">
+        <div class="shipper-empty">Chưa có đánh giá nào.</div>
       </div>
     </section>
   </main>
