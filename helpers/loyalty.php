@@ -380,6 +380,31 @@ function giftTierUpgradeVoucher(int $userId, string $oldTier, string $newTier, ?
                 'url'      => 'vouchers.php#tab-wallet',
             ]
         );
+
+        // Gửi thêm Email chúc mừng thăng hạng & tặng Voucher riêng
+        if (!function_exists('sendPromoOrVoucherEmails')) {
+            require_once ROOT_PATH . '/helpers/mailer.php';
+        }
+        if (isSmtpConfigured()) {
+            $uStmt = $db->prepare("SELECT full_name, email FROM users WHERE id = ? LIMIT 1");
+            $uStmt->execute([$userId]);
+            $uRow = $uStmt->fetch(PDO::FETCH_ASSOC);
+            if ($uRow && !empty($uRow['email'])) {
+                sendPromoOrVoucherEmails([
+                    ['email' => $uRow['email'], 'name' => $uRow['full_name'] ?? 'Quý khách']
+                ], [
+                    'subject'        => "[FASTFOOD] Chúc mừng bạn thăng hạng {$label} - Tặng Voucher {$code}",
+                    'badge'          => "👑 QUÀ THĂNG HẠNG {$label}",
+                    'title'          => "Chúc mừng bạn thăng hạng {$label}!",
+                    'message'        => "Cảm ơn bạn đã luôn đồng hành cùng FASTFOOD! Nhân dịp tài khoản của bạn chính thức đạt hạng {$label}, FASTFOOD xin gửi tặng riêng vào Ví Voucher của bạn phần quà đặc quyền:",
+                    'voucher_code'   => $code,
+                    'discount_text'  => 'Giảm trực tiếp ' . number_format($discount, 0, ',', '.') . 'đ',
+                    'condition_text' => ($minOrder > 0 ? 'Đơn tối thiểu ' . number_format($minOrder, 0, ',', '.') . 'đ' : 'Áp dụng mọi đơn hàng') . ' • Dùng 1 lần',
+                    'expiry_text'    => date('d/m/Y H:i', strtotime($endDate)),
+                    'cta_path'       => 'vouchers.php#tab-wallet',
+                ]);
+            }
+        }
     } catch (Throwable $e) {}
 
     return [

@@ -993,6 +993,28 @@ function checkAndGiftBirthdayVoucher(int $userId): ?array {
 
         $db->commit();
 
+        // 6. Gửi Email chúc mừng sinh nhật kèm mã Voucher (nếu đã cấu hình SMTP)
+        try {
+            if (!function_exists('sendPromoOrVoucherEmails')) {
+                require_once ROOT_PATH . '/helpers/mailer.php';
+            }
+            if (isSmtpConfigured() && !empty($user['email'])) {
+                sendPromoOrVoucherEmails([
+                    ['email' => $user['email'], 'name' => $user['full_name'] ?? 'Quý khách']
+                ], [
+                    'subject'        => "[FASTFOOD] Chúc mừng sinh nhật! Tặng bạn Voucher {$code} giảm {$discountPercent}%",
+                    'badge'          => '🎂 QUÀ TẶNG SINH NHẬT',
+                    'title'          => 'Chúc Mừng Sinh Nhật Bạn! Quà Voucher Đặc Biệt',
+                    'message'        => "FASTFOOD kính chúc bạn một ngày sinh nhật thật nhiều niềm vui và hạnh phúc!\nChúng tôi đã gửi tặng riêng vào Ví Voucher của bạn mã ưu đãi giảm {$discountPercent}% để bạn thưởng thức bữa ăn ngon miệng.",
+                    'voucher_code'   => $code,
+                    'discount_text'  => "Giảm {$discountPercent}% (tối đa " . number_format($maxDiscount, 0, ',', '.') . "đ)",
+                    'condition_text' => 'Đã thêm sẵn vào Ví Voucher của bạn',
+                    'expiry_text'    => date('d/m/Y H:i', strtotime($endDate)),
+                    'cta_path'       => 'vouchers.php#tab-wallet',
+                ]);
+            }
+        } catch (Throwable $e) {}
+
         return [
             'voucher_id'       => $voucherId,
             'code'             => $code,
@@ -1232,7 +1254,24 @@ function saveAdminVoucher(array $data, ?int $voucherId = null): array {
                ->execute([$code, $title, $type, $type, $discVal, $minOrder, $maxDisc, $usageLimit, $isActive, $startDate, $endDate, $voucherId]);
         } catch (Exception $e) {}
 
-        return ['success' => true, 'message' => "Cập nhật voucher {$code} thành công!", 'voucher_id' => $voucherId];
+        $sendEmailFlag = !empty($data['send_email']);
+        $emailNote = '';
+        if ($sendEmailFlag && $isActive === 1) {
+            $emailNote = notifyCustomersAboutVoucherByEmail($db, [
+                'code'                => $code,
+                'title'               => $title,
+                'description'         => $desc,
+                'voucher_type'        => $type,
+                'discount_value'      => $discVal,
+                'min_order_value'     => $minOrder,
+                'max_discount_amount' => $maxDisc,
+                'min_member_tier'     => $minTier,
+                'end_date'            => $endDate,
+                'is_public'           => $isPublic,
+            ]);
+        }
+
+        return ['success' => true, 'message' => "Cập nhật voucher {$code} thành công!" . $emailNote, 'voucher_id' => $voucherId];
     } else {
         // Kiểm tra trùng code
         $chk = $db->prepare("SELECT id FROM vouchers WHERE code = ? LIMIT 1");
@@ -1275,8 +1314,111 @@ function saveAdminVoucher(array $data, ?int $voucherId = null): array {
             } catch (Throwable $e) {}
         }
 
-        return ['success' => true, 'message' => "Tạo mới voucher {$code} thành công!", 'voucher_id' => $newId];
+        $sendEmailFlag = !empty($data['send_email']);
+        $emailNote = '';
+        if ($sendEmailFlag && $isActive === 1) {
+            $emailNote = notifyCustomersAboutVoucherByEmail($db, [
+                'code'                => $code,
+                'title'               => $title,
+                'description'         => $desc,
+                'voucher_type'        => $type,
+                'discount_value'      => $discVal,
+                'min_order_value'     => $minOrder,
+                'max_discount_amount' => $maxDisc,
+                'min_member_tier'     => $minTier,
+                'end_date'            => $endDate,
+                'is_public'           => $isPublic,
+            ]);
+        }
+
+        return ['success' => true, 'message' => "Tạo mới voucher {$code} thành công!" . $emailNote, 'voucher_id' => $newId];
     }
+}
+
+function formatVoucherSummaryForEmail(array $v): array {
+    $type = strtolower((string)($v['voucher_type'] ?? 'percentage'));
+    $discVal = (float)($v['discount_value'] ?? 0);
+    $minOrder = (float)($v['min_order_value'] ?? 0);
+    $maxDisc = (float)($v['max_discount_amount'] ?? 0);
+
+    if ($type === 'percentage') {
+        $pctStr = rtrim(rtrim(number_format($discVal, 1), '0'), '.');
+        $discText = "Giảm {$pctStr}%" . ($maxDisc > 0 ? ' (tối đa ' . number_format($maxDisc, 0, ',', '.') . 'đ)' : '');
+    } elseif ($type === 'free_shipping') {
+        $discText = 'Miễn phí giao hàng' . ($discVal > 0 ? ' (tối đa ' . number_format($discVal, 0, ',', '.') . 'đ)' : '');
+    } elseif ($type === 'bogo') {
+        $discText = 'Ưu đãi Mua 1 Tặng 1' . ($discVal > 0 ? ' (trị giá ' . number_format($discVal, 0, ',', '.') . 'đ)' : '');
+    } else {
+        $discText = 'Giảm trực tiếp ' . number_format($discVal, 0, ',', '.') . 'đ';
+    }
+
+    $condText = $minOrder > 0 ? ('Đơn tối thiểu ' . number_format($minOrder, 0, ',', '.') . 'đ') : 'Áp dụng cho mọi đơn hàng';
+    $expText = !empty($v['end_date']) ? date('d/m/Y H:i', strtotime((string)$v['end_date'])) : 'Không giới hạn';
+
+    return [
+        'discount_text'  => $discText,
+        'condition_text' => $condText,
+        'expiry_text'    => $expText,
+    ];
+}
+
+function getEligibleCustomersByTier(PDO $db, string $minTier = 'ALL', array $userIds = []): array {
+    if (!empty($userIds)) {
+        $cleanIds = array_values(array_unique(array_filter(array_map('intval', $userIds), fn($v) => $v > 0)));
+        if (empty($cleanIds)) return [];
+        $in = implode(',', $cleanIds);
+        return $db->query("SELECT id, full_name, email, member_tier FROM users WHERE status = 'active' AND id IN ($in) ORDER BY id ASC")->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    $tierUpper = strtoupper(trim($minTier));
+    $tierClause = '';
+    if ($tierUpper === 'SILVER') {
+        $tierClause = " AND UPPER(COALESCE(member_tier, 'BRONZE')) IN ('SILVER','GOLD','DIAMOND')";
+    } elseif ($tierUpper === 'GOLD') {
+        $tierClause = " AND UPPER(COALESCE(member_tier, 'BRONZE')) IN ('GOLD','DIAMOND')";
+    } elseif ($tierUpper === 'DIAMOND') {
+        $tierClause = " AND UPPER(COALESCE(member_tier, 'BRONZE')) = 'DIAMOND'";
+    }
+
+    return $db->query("SELECT id, full_name, email, member_tier FROM users WHERE status = 'active' AND role_id = 2 {$tierClause} ORDER BY id ASC")->fetchAll(PDO::FETCH_ASSOC);
+}
+
+function notifyCustomersAboutVoucherByEmail(PDO $db, array $v): string {
+    try {
+        if (!function_exists('sendPromoOrVoucherEmails')) {
+            require_once ROOT_PATH . '/helpers/mailer.php';
+        }
+        if (!isSmtpConfigured()) {
+            return ' (Chưa cấu hình SMTP trong .env nên chưa gửi Email)';
+        }
+        $customers = getEligibleCustomersByTier($db, (string)($v['min_member_tier'] ?? 'ALL'));
+        if (empty($customers)) {
+            return '';
+        }
+        $sum = formatVoucherSummaryForEmail($v);
+        $code = (string)($v['code'] ?? '');
+        $title = (string)($v['title'] ?? 'Ưu đãi mới từ FASTFOOD');
+        $desc = trim((string)($v['description'] ?? ''));
+        $msg = $desc !== ''
+            ? "{$title}.\n{$desc}\nHãy lưu mã ngay trên FASTFOOD để áp dụng cho đơn hàng tiếp theo của bạn!"
+            : "FASTFOOD vừa ra mắt chương trình ưu đãi mới: {$title}. Hãy lưu mã ngay trên website để đặt món thật tiết kiệm nhé!";
+
+        $mailRes = sendPromoOrVoucherEmails($customers, [
+            'subject'        => "[FASTFOOD] Ưu đãi Voucher mới {$code}: {$title}",
+            'badge'          => '🎟️ VOUCHER MỚI TỪ FASTFOOD',
+            'title'          => $title,
+            'message'        => $msg,
+            'voucher_code'   => $code,
+            'discount_text'  => $sum['discount_text'],
+            'condition_text' => $sum['condition_text'],
+            'expiry_text'    => $sum['expiry_text'],
+            'cta_path'       => !empty($v['is_public']) ? 'vouchers.php#tab-hunt' : 'vouchers.php#tab-wallet',
+        ]);
+        if (!empty($mailRes['sent'])) {
+            return " (Đã gửi Email tới {$mailRes['sent']} khách hàng)";
+        }
+    } catch (Throwable $e) {}
+    return '';
 }
 
 /**

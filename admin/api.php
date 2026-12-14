@@ -684,6 +684,28 @@ switch ($action) {
                 'admin_update',
                 ['category' => 'admin_update', 'url' => 'foods.php']
             );
+
+            if (!empty($body['sendEmail'])) {
+                require_once ROOT_PATH . '/helpers/mailer.php';
+                require_once ROOT_PATH . '/helpers/voucher.php';
+                if (isSmtpConfigured()) {
+                    $scopeLabel = $scope === 'flash_sale' ? 'Flash Sale' : ($scope === 'bestseller' ? 'Top Best Seller' : 'Thực đơn FASTFOOD');
+                    $customers = getEligibleCustomersByTier($db, 'ALL');
+                    $mailRes = sendPromoOrVoucherEmails($customers, [
+                        'subject'   => "[FASTFOOD] Ưu đãi giảm nóng {$percent}% cho {$scopeLabel}!",
+                        'badge'     => "🔥 ƯU ĐÃI {$scopeLabel}",
+                        'title'     => "Giảm ngay {$percent}% cho " . count($updatedList) . " món ngon nổi bật!",
+                        'message'   => "FASTFOOD vừa mở đợt ưu đãi giảm giá {$percent}% cho " . count($updatedList) . " món ăn trong mục {$scopeLabel}.\nSố lượng và thời gian có hạn — mời bạn ghé website chọn món nóng hổi ngay hôm nay!",
+                        'cta_path'  => $scope === 'flash_sale' ? 'index.php#flash-sale' : 'foods.php',
+                        'cta_label' => 'Đặt Món Ưu Đãi Ngay →',
+                    ]);
+                    if (!empty($mailRes['sent'])) {
+                        $msg .= " (Đã gửi Email tới {$mailRes['sent']} khách hàng)";
+                    }
+                } else {
+                    $msg .= ' (Chưa cấu hình SMTP nên chưa gửi Email)';
+                }
+            }
         }
 
         jsonSuccess($msg, [
@@ -1384,7 +1406,273 @@ switch ($action) {
     case 'trigger_birthday_cron':
         require_once ROOT_PATH . '/helpers/voucher.php';
         $cronRes = runDailyBirthdayVouchers();
-        jsonSuccess("Đã quét và tặng thành công {$cronRes['total_gifted']}/{$cronRes['total_candidates']} voucher sinh nhật.", $cronRes);
+        jsonSuccess("Đã quét và tặng thành công {$cronRes['total_gifted']}/{$cronRes['total_candidates']} voucher sinh nhật (kèm gửi Email).", $cronRes);
+        break;
+
+    case 'gift_voucher_and_email':
+        require_once ROOT_PATH . '/helpers/voucher.php';
+        require_once ROOT_PATH . '/helpers/mailer.php';
+
+        $voucherId = (int)($body['voucher_id'] ?? $_POST['voucher_id'] ?? 0);
+        if ($voucherId <= 0) {
+            jsonError('Vui lòng chọn một mã Voucher hợp lệ để tặng.');
+        }
+
+        $vStmt = $db->prepare("SELECT * FROM vouchers WHERE id = ? LIMIT 1");
+        $vStmt->execute([$voucherId]);
+        $voucher = $vStmt->fetch(PDO::FETCH_ASSOC);
+        if (!$voucher) {
+            jsonError('Không tìm thấy Voucher đã chọn.', 404);
+        }
+
+        $targetMode   = trim((string)($body['target_mode'] ?? 'users'));
+        $userIds      = is_array($body['user_ids'] ?? null) ? $body['user_ids'] : [];
+        $targetTier   = trim((string)($body['tier'] ?? 'ALL'));
+        $extraEmails  = trim((string)($body['extra_emails'] ?? ''));
+        $customMsg    = trim((string)($body['custom_message'] ?? ''));
+        $assignWallet = !isset($body['assign_wallet']) || !empty($body['assign_wallet']);
+        $sendBell     = !isset($body['send_bell']) || !empty($body['send_bell']);
+        $sendEmail    = !isset($body['send_email']) || !empty($body['send_email']);
+
+        $dbRecipients = [];
+        if ($targetMode === 'users') {
+            $dbRecipients = getEligibleCustomersByTier($db, 'ALL', $userIds);
+        } elseif ($targetMode === 'tier') {
+            $dbRecipients = getEligibleCustomersByTier($db, $targetTier);
+        }
+
+        // Hỗ trợ nhập thêm email trực tiếp (ngăn cách bằng dấu phẩy, chấm phẩy hoặc xuống dòng)
+        $emailRecipients = [];
+        foreach ($dbRecipients as $u) {
+            if (!empty($u['email'])) {
+                $emailRecipients[] = ['email' => $u['email'], 'name' => $u['full_name'] ?? 'Quý khách'];
+            }
+        }
+        if ($extraEmails !== '') {
+            $parts = preg_split('/[\s,;]+/', $extraEmails, -1, PREG_SPLIT_NO_EMPTY);
+            foreach ($parts as $em) {
+                $cleanEm = strtolower(trim($em));
+                if (filter_var($cleanEm, FILTER_VALIDATE_EMAIL)) {
+                    // Nếu trùng với user trong DB thì tặng vào Ví của user đó luôn
+                    $uChk = $db->prepare("SELECT id, full_name, email, member_tier FROM users WHERE LOWER(email) = ? LIMIT 1");
+                    $uChk->execute([$cleanEm]);
+                    $foundU = $uChk->fetch(PDO::FETCH_ASSOC);
+                    if ($foundU && !in_array((int)$foundU['id'], array_map('intval', array_column($dbRecipients, 'id')), true)) {
+                        $dbRecipients[] = $foundU;
+                    }
+                    $emailRecipients[] = [
+                        'email' => $cleanEm,
+                        'name'  => $foundU['full_name'] ?? 'Quý khách',
+                    ];
+                }
+            }
+        }
+
+        if (empty($dbRecipients) && empty($emailRecipients)) {
+            jsonError('Vui lòng chọn ít nhất 1 khách hàng hoặc nhập địa chỉ Email nhận ưu đãi.');
+        }
+
+        $code = (string)$voucher['code'];
+        $vTitle = (string)$voucher['title'];
+        $vSummary = formatVoucherSummaryForEmail($voucher);
+        $expAt = !empty($voucher['end_date']) ? $voucher['end_date'] : null;
+
+        $walletGifted = 0;
+        $bellSent = 0;
+
+        if (!empty($dbRecipients) && ($assignWallet || $sendBell)) {
+            $chkWallet = $db->prepare("SELECT id FROM user_vouchers WHERE user_id = ? AND voucher_id = ? AND is_used = 0 LIMIT 1");
+            $insWallet = $db->prepare("INSERT INTO user_vouchers (user_id, voucher_id, source, is_used, assigned_at, expires_at) VALUES (?, ?, 'admin', 0, NOW(), ?)");
+
+            foreach ($dbRecipients as $u) {
+                $uid = (int)$u['id'];
+                if ($uid <= 0) continue;
+
+                if ($assignWallet) {
+                    $chkWallet->execute([$uid, $voucherId]);
+                    if (!$chkWallet->fetchColumn()) {
+                        $insWallet->execute([$uid, $voucherId, $expAt]);
+                        $walletGifted++;
+                    }
+                }
+
+                if ($sendBell) {
+                    $notifBody = $customMsg !== ''
+                        ? "{$customMsg} (Mã ưu đãi: {$code} - {$vSummary['discount_text']})"
+                        : "Admin FASTFOOD vừa tặng riêng bạn mã voucher {$code} ({$vSummary['discount_text']}). Kiểm tra ngay trong Ví Voucher!";
+                    createUserNotification(
+                        $db,
+                        $uid,
+                        "Quà tặng Voucher từ Admin: {$code}",
+                        $notifBody,
+                        'new_voucher',
+                        [
+                            'category' => 'new_voucher',
+                            'code'     => $code,
+                            'url'      => 'vouchers.php#tab-wallet',
+                        ]
+                    );
+                    $bellSent++;
+                }
+            }
+        }
+
+        $emailSent = 0;
+        $emailFailed = 0;
+        $emailError = '';
+        if ($sendEmail) {
+            if (!isSmtpConfigured()) {
+                jsonError('Chưa cấu hình SMTP trong tệp .env (SMTP_USER, SMTP_PASS) nên không thể gửi Email.');
+            }
+            $mailMessage = $customMsg !== ''
+                ? $customMsg
+                : "FASTFOOD thân gửi tặng riêng bạn mã Voucher ưu đãi đặc biệt: {$vTitle}.\nVoucher đã sẵn sàng để bạn áp dụng ngay cho đơn đặt món tiếp theo!";
+
+            $mailRes = sendPromoOrVoucherEmails($emailRecipients, [
+                'subject'        => "[FASTFOOD] Quà tặng Voucher {$code} dành riêng cho bạn!",
+                'badge'          => '🎁 QUÀ TẶNG VOUCHER TỪ FASTFOOD',
+                'title'          => $vTitle,
+                'message'        => $mailMessage,
+                'voucher_code'   => $code,
+                'discount_text'  => $vSummary['discount_text'],
+                'condition_text' => $vSummary['condition_text'],
+                'expiry_text'    => $vSummary['expiry_text'],
+                'cta_path'       => 'vouchers.php#tab-wallet',
+            ]);
+            $emailSent   = (int)($mailRes['sent'] ?? 0);
+            $emailFailed = (int)($mailRes['failed'] ?? 0);
+            $emailError  = (string)($mailRes['error'] ?? '');
+
+            if ($emailSent === 0 && !empty($emailError)) {
+                jsonError('Tặng trên web đã xử lý nhưng gửi Email thất bại: ' . $emailError);
+            }
+        }
+
+        $partsMsg = [];
+        if ($walletGifted > 0) $partsMsg[] = "đã bỏ Ví {$walletGifted} khách";
+        if ($bellSent > 0) $partsMsg[] = "gửi thông báo web {$bellSent} khách";
+        if ($emailSent > 0) $partsMsg[] = "gửi Email thành công tới {$emailSent} địa chỉ";
+        $finalMsg = !empty($partsMsg)
+            ? ('Tặng Voucher ' . $code . ' hoàn tất: ' . implode(', ', $partsMsg) . '!')
+            : "Đã xử lý tặng Voucher {$code}!";
+
+        jsonSuccess($finalMsg, [
+            'voucher_code'  => $code,
+            'wallet_gifted' => $walletGifted,
+            'bell_sent'     => $bellSent,
+            'email_sent'    => $emailSent,
+            'email_failed'  => $emailFailed,
+        ]);
+        break;
+
+    case 'send_promo_email':
+        require_once ROOT_PATH . '/helpers/voucher.php';
+        require_once ROOT_PATH . '/helpers/mailer.php';
+
+        if (!isSmtpConfigured()) {
+            jsonError('Chưa cấu hình máy chủ gửi Email (SMTP_USER, SMTP_PASS trong .env).');
+        }
+
+        $title       = trim((string)($body['title'] ?? ''));
+        $message     = trim((string)($body['message'] ?? ''));
+        $targetMode  = trim((string)($body['target_mode'] ?? 'tier'));
+        $targetTier  = trim((string)($body['tier'] ?? 'ALL'));
+        $userIds     = is_array($body['user_ids'] ?? null) ? $body['user_ids'] : [];
+        $extraEmails = trim((string)($body['extra_emails'] ?? ''));
+        $voucherId   = (int)($body['voucher_id'] ?? 0);
+        $sendBell    = !empty($body['send_bell']);
+
+        if ($title === '' || $message === '') {
+            jsonError('Vui lòng nhập đầy đủ Tiêu đề và Nội dung thông báo ưu đãi.');
+        }
+
+        $dbRecipients = [];
+        if ($targetMode === 'users') {
+            $dbRecipients = getEligibleCustomersByTier($db, 'ALL', $userIds);
+        } elseif ($targetMode === 'tier') {
+            $dbRecipients = getEligibleCustomersByTier($db, $targetTier);
+        }
+
+        $emailRecipients = [];
+        foreach ($dbRecipients as $u) {
+            if (!empty($u['email'])) {
+                $emailRecipients[] = ['email' => $u['email'], 'name' => $u['full_name'] ?? 'Quý khách'];
+            }
+        }
+        if ($extraEmails !== '') {
+            $parts = preg_split('/[\s,;]+/', $extraEmails, -1, PREG_SPLIT_NO_EMPTY);
+            foreach ($parts as $em) {
+                $cleanEm = strtolower(trim($em));
+                if (filter_var($cleanEm, FILTER_VALIDATE_EMAIL)) {
+                    $emailRecipients[] = ['email' => $cleanEm, 'name' => 'Quý khách'];
+                }
+            }
+        }
+
+        if (empty($emailRecipients)) {
+            jsonError('Không tìm thấy địa chỉ Email hợp lệ nào trong nhóm người nhận đã chọn.');
+        }
+
+        $mailPayload = [
+            'subject'   => "[FASTFOOD] {$title}",
+            'badge'     => '🔥 THÔNG BÁO ƯU ĐÃI FASTFOOD',
+            'title'     => $title,
+            'message'   => $message,
+            'cta_path'  => 'foods.php',
+            'cta_label' => 'Khám Phá Ưu Đãi Ngay →',
+        ];
+
+        $attachedCode = '';
+        if ($voucherId > 0) {
+            $vStmt = $db->prepare("SELECT * FROM vouchers WHERE id = ? LIMIT 1");
+            $vStmt->execute([$voucherId]);
+            $vRow = $vStmt->fetch(PDO::FETCH_ASSOC);
+            if ($vRow) {
+                $vSum = formatVoucherSummaryForEmail($vRow);
+                $attachedCode = (string)$vRow['code'];
+                $mailPayload['voucher_code']   = $attachedCode;
+                $mailPayload['discount_text']  = $vSum['discount_text'];
+                $mailPayload['condition_text'] = $vSum['condition_text'];
+                $mailPayload['expiry_text']    = $vSum['expiry_text'];
+                $mailPayload['cta_path']       = 'vouchers.php#tab-hunt';
+                $mailPayload['cta_label']      = 'Nhận Voucher & Đặt Món Ngay →';
+            }
+        }
+
+        $mailRes = sendPromoOrVoucherEmails($emailRecipients, $mailPayload);
+        if (empty($mailRes['sent'])) {
+            jsonError('Gửi Email thất bại: ' . ($mailRes['error'] ?: 'Không có địa chỉ email hợp lệ.'));
+        }
+
+        $bellCount = 0;
+        if ($sendBell && !empty($dbRecipients)) {
+            foreach ($dbRecipients as $u) {
+                $uid = (int)$u['id'];
+                if ($uid <= 0) continue;
+                createUserNotification(
+                    $db,
+                    $uid,
+                    $title,
+                    $message . ($attachedCode !== '' ? " (Mã ưu đãi: {$attachedCode})" : ''),
+                    $attachedCode !== '' ? 'new_voucher' : 'admin_update',
+                    [
+                        'category' => $attachedCode !== '' ? 'new_voucher' : 'admin_update',
+                        'code'     => $attachedCode,
+                        'url'      => $attachedCode !== '' ? 'vouchers.php#tab-hunt' : 'foods.php',
+                    ]
+                );
+                $bellCount++;
+            }
+        }
+
+        jsonSuccess(
+            "Đã gửi Email ưu đãi thành công tới {$mailRes['sent']} địa chỉ" . ($bellCount > 0 ? " (kèm {$bellCount} thông báo trên web)" : '') . '!',
+            [
+                'email_sent'   => (int)$mailRes['sent'],
+                'email_failed' => (int)($mailRes['failed'] ?? 0),
+                'bell_sent'    => $bellCount,
+            ]
+        );
         break;
 
     case 'admin_ai_copilot':
