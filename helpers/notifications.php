@@ -272,9 +272,9 @@ if (!function_exists('formatNotificationRow')) {
         }
 
         $voucherCode = trim((string)($meta['code'] ?? ''));
-        if ($voucherCode === '' && in_array($category, ['new_voucher', 'birthday', 'loyalty'], true)) {
+        if ($voucherCode === '') {
             $rawCombined = (string)($row['content'] ?? '') . ' ' . (string)($row['title'] ?? '');
-            if (preg_match('/(?:mã|code|voucher\s+mới)\s*[:#]?\s*([A-Z0-9][A-Z0-9_-]{3,31})/iu', $rawCombined, $cm)) {
+            if (preg_match('/(?:mã(?:\s+voucher)?|code|voucher(?:\s+mới)?)\s*[:#]?\s*([A-Z0-9][A-Z0-9_-]{4,31})/iu', $rawCombined, $cm)) {
                 $voucherCode = strtoupper(trim($cm[1]));
             }
         }

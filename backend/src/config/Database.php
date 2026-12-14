@@ -32,6 +32,7 @@ class Database {
                 try {
                     $dsn = "mysql:host={$host};port={$port};dbname={$name};charset={$charset}";
                     self::$instance = new PDO($dsn, $user, $pass, $options);
+                    self::$instance->exec("SET time_zone = '+07:00'");
                     return self::$instance;
                 } catch (PDOException $e) {
                     $lastException = $e;

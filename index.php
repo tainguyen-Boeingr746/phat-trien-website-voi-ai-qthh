@@ -30,82 +30,13 @@ if (!$bsConfig) {
 $monthlyBsResult = getMonthlyBestSellers($db, 5);
 $bestSellers = $monthlyBsResult['products'];
 
-$flashSaleContent = $db->query("SELECT content FROM website_content WHERE collection_name = 'flash_sale' LIMIT 1")->fetchColumn();
-$flashSaleConfig = $flashSaleContent ? json_decode($flashSaleContent, true) : [
-    'title' => 'Flash Sale - Món ngon giá tốt',
-    'subtitle' => 'Ưu đãi hấp dẫn cho các món ăn đang giảm giá',
-    'badge' => 'FLASH SALE'
-];
-if (!is_array($flashSaleConfig)) {
-    $flashSaleConfig = [];
-}
-$flashSaleConfig = array_merge([
-    'title' => 'Flash Sale - Món ngon giá tốt',
-    'subtitle' => 'Ưu đãi hấp dẫn cho các món ăn đang giảm giá',
-    'badge' => 'FLASH SALE'
-], $flashSaleConfig);
-$flashSaleHasSelection = is_array($flashSaleConfig) && array_key_exists('product_ids', $flashSaleConfig);
-$flashSaleIds = $flashSaleHasSelection && is_array($flashSaleConfig['product_ids'])
-    ? array_slice(array_values(array_unique(array_filter(array_map('intval', $flashSaleConfig['product_ids']), fn($id) => $id > 0))), 0, 5)
-    : [];
-$flashSaleProducts = [];
-if (!$flashSaleHasSelection || !empty($flashSaleIds)) {
-    $saleFilter = (!$flashSaleHasSelection)
-        ? ''
-        : ' AND p.id IN (' . implode(',', $flashSaleIds) . ')';
-    $flashSaleProducts = $db->query("
-        SELECT p.*, r.name AS restaurant_name, c.name AS category_name
-        FROM products p
-        LEFT JOIN restaurants r ON p.restaurant_id = r.id
-        LEFT JOIN categories c ON p.category_id = c.id
-        WHERE p.is_available = 1
-          AND p.discount_price > 0
-          AND p.discount_price < p.base_price
-          $saleFilter
-        ORDER BY " . ($flashSaleHasSelection ? "FIELD(p.id, " . implode(',', $flashSaleIds) . "), " : '') . "p.id DESC
-        LIMIT 5
-    ")->fetchAll();
-}
-if (count($flashSaleProducts) < 5) {
-    $haveFlashIds = array_column($flashSaleProducts, 'id');
-    $notInFlash = !empty($haveFlashIds) ? ' AND p.id NOT IN (' . implode(',', array_map('intval', $haveFlashIds)) . ')' : '';
-    $needMore = 5 - count($flashSaleProducts);
-    $moreDiscount = $db->query("
-        SELECT p.*, r.name AS restaurant_name, c.name AS category_name
-        FROM products p
-        LEFT JOIN restaurants r ON p.restaurant_id = r.id
-        LEFT JOIN categories c ON p.category_id = c.id
-        WHERE p.is_available = 1
-          AND p.discount_price > 0
-          AND p.discount_price < p.base_price
-          $notInFlash
-        ORDER BY p.id DESC
-        LIMIT $needMore
-    ")->fetchAll();
-    $flashSaleProducts = array_merge($flashSaleProducts, $moreDiscount);
-}
-if (count($flashSaleProducts) < 5) {
-    $haveFlashIds = array_column($flashSaleProducts, 'id');
-    $notInFlash = !empty($haveFlashIds) ? ' AND p.id NOT IN (' . implode(',', array_map('intval', $haveFlashIds)) . ')' : '';
-    $needMore = 5 - count($flashSaleProducts);
-    $moreAvailable = $db->query("
-        SELECT p.*, r.name AS restaurant_name, c.name AS category_name
-        FROM products p
-        LEFT JOIN restaurants r ON p.restaurant_id = r.id
-        LEFT JOIN categories c ON p.category_id = c.id
-        WHERE p.is_available = 1
-          $notInFlash
-        ORDER BY p.is_featured DESC, p.id DESC
-        LIMIT $needMore
-    ")->fetchAll();
-    $flashSaleProducts = array_merge($flashSaleProducts, $moreAvailable);
-}
-$flashSaleEndTime = !empty($flashSaleConfig['end_time']) && strtotime((string)$flashSaleConfig['end_time']) > time()
-    ? $flashSaleConfig['end_time']
-    : (!empty($bsConfig['end_time']) && strtotime((string)$bsConfig['end_time']) > time()
-        ? $bsConfig['end_time']
-        : date('Y-m-d 23:59:59'));
+require_once ROOT_PATH . '/helpers/flash_sale.php';
+$flashSaleHomeData = getActiveFlashSaleData($db);
+$flashSaleConfig = $flashSaleHomeData['config'];
+$flashSaleProducts = $flashSaleHomeData['products'];
+$flashSaleEndTime = !empty($flashSaleConfig['end_time']) ? (string)$flashSaleConfig['end_time'] : date('Y-m-d 23:59:59');
 $flashSaleTimerEnabled = !isset($flashSaleConfig['timer_enabled']) || !empty($flashSaleConfig['timer_enabled']);
+$flashSaleAutoRotate = !isset($flashSaleConfig['auto_rotate']) || !empty($flashSaleConfig['auto_rotate']);
 
 // 3. Lấy danh sách 24 món ăn trong Menu (Khoảng 20-25 món, đúng tên & đúng hình ảnh chuẩn vị)
 $menuCats = ['Burger & Gà Rán', 'Cơm & Món Việt', 'Pizza & Mỳ Ý', 'Sushi & Món Nhật', 'Trà Sữa & Đồ Uống', 'Cà Phê & Trà', 'Salad & Healthy', 'Ăn Vặt & Bánh'];
@@ -315,7 +246,7 @@ require_once ROOT_PATH . '/includes/header.php';
     <div class="grid flash-deals-products" id="best-sellers-container">
       <?php if (!empty($bestSellers)): ?>
         <?php foreach ($bestSellers as $p): ?>
-          <?= renderProductCard($p) ?>
+          <?= renderProductCard($p, ['buy_now_icon' => 'bolt']) ?>
         <?php endforeach; ?>
       <?php else: ?>
         <p style="grid-column:1/-1;color:#fff;text-align:center;padding:1.5rem;">Chưa có dữ liệu đơn hàng trong 30 ngày gần đây.</p>
@@ -338,30 +269,26 @@ require_once ROOT_PATH . '/includes/header.php';
     <div class="bs-board-header">
       <div class="bs-board-heading">
         <div class="bs-board-title-row">
-          <h2 class="bs-board-title"><?= escapeHtml($flashSaleConfig['title'] ?? 'Flash Sale - Món ngon giá tốt') ?></h2>
-          <?php if (!empty($flashSaleConfig['badge'])): ?>
-            <span class="bs-board-pill"><?= escapeHtml($flashSaleConfig['badge']) ?></span>
-          <?php endif; ?>
+          <h2 class="bs-board-title" id="flash-sale-title"><?= escapeHtml($flashSaleConfig['title'] ?? 'Flash Sale - Món ngon giá tốt') ?></h2>
+          <span class="bs-board-pill" id="flash-sale-badge" style="<?= empty($flashSaleConfig['badge']) ? 'display:none;' : '' ?>"><?= escapeHtml($flashSaleConfig['badge'] ?? '') ?></span>
         </div>
-        <p class="bs-board-subtitle"><?= escapeHtml($flashSaleConfig['subtitle'] ?? 'Ưu đãi hấp dẫn cho các món ăn đang giảm giá') ?></p>
+        <p class="bs-board-subtitle" id="flash-sale-subtitle"><?= escapeHtml($flashSaleConfig['subtitle'] ?? 'Ưu đãi hấp dẫn cho các món ăn đang giảm giá') ?></p>
       </div>
       <div class="bs-board-controls">
-        <?php if ($flashSaleTimerEnabled): ?>
-          <div class="bestseller-timer-box">
-            <span class="bs-timer-label" style="display:inline-flex; align-items:center; gap:5px;">
-              <?= ffIcon('clock', 14) ?> Ưu đãi kết thúc:
+        <div class="bestseller-timer-box" id="flash-sale-timer-box" style="<?= $flashSaleTimerEnabled ? '' : 'display:none;' ?>">
+          <span class="bs-timer-label" style="display:inline-flex; align-items:center; gap:5px;">
+            <?= ffIcon('clock', 14) ?> Ưu đãi kết thúc:
+          </span>
+          <div class="bestseller-countdown" id="flash-sale-countdown" data-flash-countdown="1" data-auto-rotate="<?= $flashSaleAutoRotate ? '1' : '0' ?>" data-end="<?= escapeHtml($flashSaleEndTime) ?>">
+            <span class="bs-day-group">
+              <span class="bs-timer-unit bs-days">00</span>
+              <span class="bs-timer-day-text">ngày</span>
             </span>
-            <div class="bestseller-countdown" data-end="<?= escapeHtml($flashSaleEndTime) ?>">
-              <span class="bs-day-group">
-                <span class="bs-timer-unit bs-days">00</span>
-                <span class="bs-timer-day-text">ngày</span>
-              </span>
-              <span class="bs-timer-unit bs-hours">00</span> :
-              <span class="bs-timer-unit bs-minutes">00</span> :
-              <span class="bs-timer-unit bs-seconds">00</span>
-            </div>
+            <span class="bs-timer-unit bs-hours">00</span> :
+            <span class="bs-timer-unit bs-minutes">00</span> :
+            <span class="bs-timer-unit bs-seconds">00</span>
           </div>
-        <?php endif; ?>
+        </div>
         <a href="<?= getUrl('foods.php') ?>" class="bs-cta-btn">
           <span>Xem thực đơn</span>
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
@@ -371,7 +298,7 @@ require_once ROOT_PATH . '/includes/header.php';
     <?php if (!empty($flashSaleProducts)): ?>
       <div class="grid flash-deals-products" id="flash-sale-container">
         <?php foreach ($flashSaleProducts as $p): ?>
-          <?= renderProductCard($p) ?>
+          <?= renderProductCard($p, ['buy_now_icon' => 'bolt']) ?>
         <?php endforeach; ?>
       </div>
       <?php if (count($flashSaleProducts) > 1): ?>
@@ -473,6 +400,58 @@ require_once ROOT_PATH . '/includes/header.php';
         return new Date(normalized).getTime();
       }
 
+      let isRotatingFlashSale = false;
+      let lastFlashRotateAttemptMs = 0;
+
+      async function syncFlashSaleLive() {
+        if (isRotatingFlashSale || (Date.now() - lastFlashRotateAttemptMs < 3000)) return;
+        isRotatingFlashSale = true;
+        lastFlashRotateAttemptMs = Date.now();
+        try {
+          const res = await fetch(<?= json_encode(getUrl('api/flash-sale.php?action=status'), JSON_UNESCAPED_SLASHES) ?>, {
+            credentials: 'same-origin',
+            headers: { 'Accept': 'application/json' }
+          });
+          const result = await res.json();
+          if (!res.ok || !result.success || !result.data) return;
+          const cfg = result.data.config || {};
+          const container = document.getElementById('flash-sale-container');
+          if (container && typeof result.data.html === 'string' && result.data.html.trim() !== '') {
+            container.innerHTML = result.data.html;
+          }
+          const titleEl = document.getElementById('flash-sale-title');
+          if (titleEl && cfg.title) titleEl.textContent = cfg.title;
+          const subEl = document.getElementById('flash-sale-subtitle');
+          if (subEl && cfg.subtitle !== undefined) subEl.textContent = cfg.subtitle;
+          const badgeEl = document.getElementById('flash-sale-badge');
+          if (badgeEl) {
+            badgeEl.textContent = cfg.badge || '';
+            badgeEl.style.display = cfg.badge ? '' : 'none';
+          }
+          const timerBox = document.getElementById('flash-sale-timer-box');
+          const timerEnabled = cfg.timer_enabled === undefined || Number(cfg.timer_enabled) !== 0;
+          if (timerBox) timerBox.style.display = timerEnabled ? '' : 'none';
+          const cdEl = document.getElementById('flash-sale-countdown');
+          if (cdEl) {
+            if (cfg.end_time) cdEl.setAttribute('data-end', cfg.end_time);
+            cdEl.setAttribute('data-auto-rotate', (cfg.auto_rotate === undefined || Number(cfg.auto_rotate) !== 0) ? '1' : '0');
+          }
+        } catch (err) {
+        } finally {
+          isRotatingFlashSale = false;
+        }
+      }
+
+      try {
+        const fsChannel = new BroadcastChannel('fastfood_realtime');
+        fsChannel.addEventListener('message', (ev) => {
+          if (ev.data && ev.data.type === 'content:updated' && ev.data.collection === 'flash_sale') {
+            lastFlashRotateAttemptMs = 0;
+            syncFlashSaleLive();
+          }
+        });
+      } catch (err) {}
+
       function updateRealtimeTimer() {
         const now = Date.now();
 
@@ -501,6 +480,13 @@ require_once ROOT_PATH . '/includes/header.php';
           if (bH) bH.textContent = strH;
           if (bM) bM.textContent = strM;
           if (bS) bS.textContent = strS;
+
+          if (diff === 0 && box.getAttribute('data-flash-countdown') === '1' && box.getAttribute('data-auto-rotate') === '1') {
+            const timerParent = document.getElementById('flash-sale-timer-box');
+            if (!timerParent || timerParent.style.display !== 'none') {
+              syncFlashSaleLive();
+            }
+          }
         });
       }
 

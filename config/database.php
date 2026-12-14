@@ -26,6 +26,7 @@ function getDB() {
             try {
                 $dsn = "mysql:host=" . DB_HOST . ";port=" . $port . ";dbname=" . DB_NAME . ";charset=utf8mb4";
                 $pdo = new PDO($dsn, DB_USER, DB_PASS, $options);
+                $pdo->exec("SET time_zone = '+07:00'");
                 return $pdo;
             } catch (PDOException $e) {
                 $lastException = $e;

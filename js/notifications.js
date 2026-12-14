@@ -247,21 +247,196 @@
     window.location.href = targetUrl.href;
   }
 
+  function extractVoucherCode(item) {
+    if (item && item.code && String(item.code).trim() !== '') {
+      return String(item.code).trim().toUpperCase();
+    }
+    const text = `${item?.content || ''} ${item?.title || ''}`;
+    const m = text.match(/(?:mã(?:\s+voucher)?|voucher(?:\s+mới)?|code)\s*[:#]?\s*([A-Z0-9][A-Z0-9_-]{4,31})/i);
+    return m ? m[1].toUpperCase() : '';
+  }
+
+  function formatFullDateTime(rawDate) {
+    if (!rawDate) return '';
+    const d = new Date(String(rawDate).replace(' ', 'T'));
+    if (Number.isNaN(d.getTime())) return '';
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
+  function getPrimaryActionLabel(item) {
+    if (!item) return '';
+    if (item.category === 'admin_chat' || item.action === 'open_admin_chat') {
+      return 'Mở khung Chat Admin →';
+    }
+    const u = String(item.url || '').toLowerCase();
+    if (!u) return '';
+    if (u.includes('vouchers.php')) return 'Mở Ví Voucher →';
+    if (u.includes('order-tracking.php') || u.includes('order-history.php')) return 'Xem đơn hàng →';
+    if (u.includes('rewards.php') || u.includes('profile.php')) return 'Xem hạng thành viên →';
+    if (u.includes('foods.php')) return 'Xem món ưu đãi →';
+    return 'Xem trang liên quan →';
+  }
+
+  let detailModalEl = null;
+  let activeModalItem = null;
+
+  function ensureDetailModal() {
+    if (detailModalEl) return detailModalEl;
+    const modal = document.createElement('div');
+    modal.id = 'ff-notif-detail-modal';
+    modal.className = 'ff-notif-modal-backdrop';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-labelledby', 'ff-notif-modal-title');
+    modal.innerHTML = `
+      <div class="ff-notif-modal-card">
+        <div class="ff-notif-modal-head">
+          <div class="ff-notif-modal-meta">
+            <span class="notif-icon-box is-admin" id="ff-notif-modal-icon"></span>
+            <div class="ff-notif-modal-meta-text">
+              <div><span class="notif-cat-tag is-admin" id="ff-notif-modal-tag"></span></div>
+              <span class="ff-notif-modal-time" id="ff-notif-modal-time"></span>
+            </div>
+          </div>
+          <button type="button" class="ff-notif-modal-close" id="ff-notif-modal-close" aria-label="Đóng chi tiết thông báo">✕</button>
+        </div>
+        <div class="ff-notif-modal-body">
+          <h3 class="ff-notif-modal-title" id="ff-notif-modal-title"></h3>
+          <div class="ff-notif-modal-content" id="ff-notif-modal-content"></div>
+          <div class="ff-notif-modal-code-box" id="ff-notif-modal-code-box" style="display:none;">
+            <div class="ff-notif-modal-code-info">
+              <span class="ff-notif-modal-code-label">Mã Voucher đính kèm</span>
+              <span class="ff-notif-modal-code-val" id="ff-notif-modal-code-val"></span>
+            </div>
+            <button type="button" class="ff-notif-modal-copy-btn" id="ff-notif-modal-copy-btn">Sao chép mã</button>
+          </div>
+        </div>
+        <div class="ff-notif-modal-foot">
+          <button type="button" class="ff-notif-modal-back" id="ff-notif-modal-back">← Danh sách thông báo</button>
+          <button type="button" class="ff-notif-modal-cta" id="ff-notif-modal-cta">Đóng</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+
+    modal.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (e.target === modal) {
+        closeNotifDetailModal();
+      }
+    });
+
+    modal.querySelector('#ff-notif-modal-close')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      closeNotifDetailModal();
+    });
+
+    modal.querySelector('#ff-notif-modal-back')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      closeNotifDetailModal();
+      setOpen(true);
+    });
+
+    modal.querySelector('#ff-notif-modal-copy-btn')?.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const btn = e.currentTarget;
+      const code = modal.querySelector('#ff-notif-modal-code-val')?.textContent?.trim() || '';
+      if (!code) return;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(code);
+        }
+        btn.textContent = '✓ Đã sao chép';
+        window.UIComponents?.showToast?.(`Đã sao chép mã ${code}`, 'success');
+        setTimeout(() => { btn.textContent = 'Sao chép mã'; }, 2000);
+      } catch (_) {}
+    });
+
+    modal.querySelector('#ff-notif-modal-cta')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const item = activeModalItem;
+      closeNotifDetailModal();
+      if (!item) return;
+      if (item.category === 'admin_chat' || item.action === 'open_admin_chat') {
+        openAdminChatPanel();
+        return;
+      }
+      if (item.url) {
+        navigateToTargetUrl(item.url, item);
+      }
+    });
+
+    detailModalEl = modal;
+    return modal;
+  }
+
+  function closeNotifDetailModal() {
+    if (!detailModalEl) return;
+    detailModalEl.classList.remove('is-open');
+    activeModalItem = null;
+  }
+
+  function openNotifDetailModal(item) {
+    const modal = ensureDetailModal();
+    activeModalItem = item;
+    const meta = getCategoryMeta(item.category);
+
+    const iconBox = modal.querySelector('#ff-notif-modal-icon');
+    if (iconBox) {
+      iconBox.className = `notif-icon-box ${meta.cls}`;
+      iconBox.innerHTML = iconHtml(meta.icon, 17);
+    }
+
+    const tagEl = modal.querySelector('#ff-notif-modal-tag');
+    if (tagEl) {
+      tagEl.className = `notif-cat-tag ${meta.cls}`;
+      tagEl.textContent = meta.label;
+    }
+
+    const timeEl = modal.querySelector('#ff-notif-modal-time');
+    if (timeEl) {
+      const fullDt = formatFullDateTime(item.created_at);
+      const ago = item.time_ago || '';
+      timeEl.textContent = (ago && fullDt && ago !== fullDt) ? `${ago} · ${fullDt}` : (ago || fullDt);
+    }
+
+    const titleEl = modal.querySelector('#ff-notif-modal-title');
+    if (titleEl) titleEl.textContent = item.title || 'Chi tiết thông báo';
+
+    const contentEl = modal.querySelector('#ff-notif-modal-content');
+    if (contentEl) contentEl.textContent = item.content || '';
+
+    const vCode = extractVoucherCode(item);
+    const codeBox = modal.querySelector('#ff-notif-modal-code-box');
+    const codeVal = modal.querySelector('#ff-notif-modal-code-val');
+    const copyBtn = modal.querySelector('#ff-notif-modal-copy-btn');
+    if (codeBox && codeVal) {
+      if (vCode) {
+        codeVal.textContent = vCode;
+        if (copyBtn) copyBtn.textContent = 'Sao chép mã';
+        codeBox.style.display = 'flex';
+      } else {
+        codeBox.style.display = 'none';
+      }
+    }
+
+    const ctaBtn = modal.querySelector('#ff-notif-modal-cta');
+    if (ctaBtn) {
+      const actionLabel = getPrimaryActionLabel(item);
+      ctaBtn.textContent = actionLabel || 'Đóng';
+    }
+
+    modal.classList.add('is-open');
+  }
+
   function handleItemClick(notifId) {
     const item = state.items.find((it) => Number(it.id) === Number(notifId));
     if (!item) return;
 
-    // Gửi đánh dấu đã đọc không chặn luồng chuyển trang (keepalive)
     markRead(notifId);
     setOpen(false);
-
-    if (item.category === 'admin_chat' || item.action === 'open_admin_chat') {
-      if (openAdminChatPanel()) return;
-    }
-
-    if (item.url) {
-      navigateToTargetUrl(item.url, item);
-    }
+    openNotifDetailModal(item);
   }
 
   function setOpen(open) {
@@ -347,7 +522,11 @@
 
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
-        setOpen(false);
+        if (detailModalEl && detailModalEl.classList.contains('is-open')) {
+          closeNotifDetailModal();
+        } else {
+          setOpen(false);
+        }
       }
     });
 

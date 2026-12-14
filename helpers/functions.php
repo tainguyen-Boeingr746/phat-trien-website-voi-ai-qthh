@@ -325,7 +325,8 @@ function getMonthlyBestSellers(PDO $db, int $limit = 5): array {
 /**
  * Render thẻ món ăn chuẩn thiết kế đồng bộ chiều cao và giao diện
  */
-function renderProductCard($p) {
+function renderProductCard($p, array $opts = []) {
+    $buyNowIcon = !empty($opts['buy_now_icon']) ? (string)$opts['buy_now_icon'] : 'plus';
     $id = (int)($p['id'] ?? 0);
     $name = $p['name'] ?? 'Món ăn ngon';
     $basePrice = (float)($p['base_price'] ?? ($p['price'] ?? 0));
@@ -385,7 +386,7 @@ function renderProductCard($p) {
             <?php endif; ?>
           </div>
           <div class="product-actions-group">
-            <button type="button" class="btn-buy-now-icon" onclick="buyNowProduct(<?= $id ?>)" title="Mua ngay" aria-label="Mua ngay"><?= ffIcon('plus', 16) ?></button>
+            <button type="button" class="btn-buy-now-icon" onclick="buyNowProduct(<?= $id ?>)" title="Mua ngay" aria-label="Mua ngay"><?= ffIcon($buyNowIcon, 16) ?></button>
             <button type="button" class="btn-add-cart" onclick="addToCart(<?= $id ?>)" title="Thêm vào giỏ hàng" aria-label="Thêm vào giỏ hàng"><?= ffIcon('cart', 15) ?></button>
           </div>
         </div>
