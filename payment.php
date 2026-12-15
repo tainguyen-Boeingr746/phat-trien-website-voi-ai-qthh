@@ -43,18 +43,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['switch_to_cod'])) {
     exit;
 }
 
-// Xử lý xác nhận khách đã hoàn tất chuyển tiền (hỗ trợ tức thì cho SePay / VietQR & MoMo)
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_paid'])) {
-    $upStmt = $db->prepare("UPDATE orders SET payment_status = 'completed', order_status = CASE WHEN order_status IN ('awaiting_payment', 'pending', 'placed') THEN 'preparing' ELSE order_status END, confirmed_at = COALESCE(confirmed_at, NOW()), updated_at = NOW() WHERE order_code = ?");
-    $upStmt->execute([$orderCode]);
-    $upRt = $db->prepare("UPDATE realtime_orders SET status = CASE WHEN status IN ('awaiting_payment', 'pending', 'placed') THEN 'preparing' ELSE status END, updated_at = NOW() WHERE order_code = ?");
-    $upRt->execute([$orderCode]);
-    $upRp = $db->prepare("UPDATE realtime_payments SET status = 'completed', paid_at = NOW(), updated_at = NOW() WHERE order_code = ?");
-    $upRp->execute([$orderCode]);
-    header('Location: ' . getUrl("order-tracking.php?id=" . urlencode($orderCode)));
-    exit;
-}
-
 $isPaid = (in_array(strtolower((string)$order['payment_status']), ['completed', 'paid'], true) || ($order['realtime_payment_status'] ?? '') === 'completed');
 
 if ($isPaid) {
@@ -166,13 +154,6 @@ require_once ROOT_PATH . '/includes/header.php';
 
     <!-- Action Buttons -->
     <div class="payment-actions">
-      <form action="<?= getUrl("payment.php?orderCode=" . urlencode($orderCode)) ?>" method="POST" style="margin:0;">
-        <input type="hidden" name="confirm_paid" value="1">
-        <button type="submit" class="btn btn-primary" style="background:#16a34a; border-color:#16a34a; display:inline-flex; align-items:center; gap:6px;">
-          <?= ffIcon('check', 15) ?><span>Tôi đã hoàn tất chuyển tiền</span>
-        </button>
-      </form>
-
       <button type="button" class="btn btn-primary" id="btn-check-payment" style="display:inline-flex; align-items:center; gap:6px;">
         <?= ffIcon('refresh', 15) ?><span>Kiểm tra giao dịch</span>
       </button>
