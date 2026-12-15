@@ -2471,6 +2471,26 @@
       transition: border-color .18s ease, background-color .18s ease, box-shadow .18s ease;
     }
 
+    #record-dialog .field input:not([type="file"]),
+    #record-dialog .field select {
+      height: 42px;
+      padding: 0 13px;
+    }
+
+    #record-dialog .field input::placeholder,
+    #record-dialog .field textarea::placeholder {
+      color: #94a3b8;
+    }
+
+    #record-dialog input:-webkit-autofill,
+    #record-dialog input:-webkit-autofill:hover,
+    #record-dialog input:-webkit-autofill:focus {
+      -webkit-box-shadow: 0 0 0 1000px #ffffff inset !important;
+      -webkit-text-fill-color: #0f172a !important;
+      caret-color: #0f172a;
+      transition: background-color 9999s ease-out 0s;
+    }
+
     #record-dialog .field input:hover,
     #record-dialog .field select:hover,
     #record-dialog .field textarea:hover {
@@ -2485,6 +2505,294 @@
       border-color: #f97316;
       background: #ffffff;
       box-shadow: 0 0 0 3.5px rgba(249, 115, 22, 0.16);
+    }
+
+    #record-dialog .field input.rd-autofill-flash {
+      border-color: #fb923c;
+      background: #fff7ed;
+    }
+
+    /* === CUSTOM DROPDOWN CHO RECORD DIALOG (DANH MỤC, NHÀ HÀNG, TRẠNG THÁI, VAI TRÒ) === */
+    .rd-custom-select {
+      position: relative;
+      width: 100%;
+    }
+
+    .rd-select-native-input {
+      position: absolute !important;
+      left: 14px !important;
+      bottom: 2px !important;
+      width: 1px !important;
+      height: 1px !important;
+      padding: 0 !important;
+      border: 0 !important;
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }
+
+    .rd-select-trigger {
+      width: 100%;
+      min-height: 42px;
+      padding: 7px 36px 7px 12px;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 11px;
+      background: #ffffff;
+      color: #0f172a;
+      font-size: 13px;
+      font-weight: 600;
+      text-align: left;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      position: relative;
+      cursor: pointer;
+      transition: border-color .18s ease, background-color .18s ease, box-shadow .18s ease;
+    }
+
+    .rd-select-trigger:hover {
+      border-color: #fdba74;
+      background: #fffdfb;
+    }
+
+    .rd-custom-select.is-open .rd-select-trigger,
+    .rd-select-trigger:focus-visible {
+      outline: none;
+      border-color: #f97316;
+      background: #ffffff;
+      box-shadow: 0 0 0 3.5px rgba(249, 115, 22, 0.16);
+    }
+
+    .rd-select-trigger-content {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .rd-select-lead-icon {
+      width: 22px;
+      height: 22px;
+      border-radius: 7px;
+      background: #fff7ed;
+      border: 1px solid #ffedd5;
+      color: #ea580c;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .rd-select-value {
+      display: block;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      line-height: 1.35;
+    }
+
+    .rd-select-trigger.is-placeholder .rd-select-value {
+      color: #94a3b8;
+      font-weight: 500;
+    }
+
+    .rd-select-chevron {
+      position: absolute;
+      right: 11px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: #64748b;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      transition: transform .2s cubic-bezier(0.22, 1, 0.36, 1), color .18s ease;
+    }
+
+    .rd-custom-select.is-open .rd-select-chevron {
+      transform: translateY(-50%) rotate(180deg);
+      color: #ea580c;
+    }
+
+    @keyframes rdFloatingDropIn {
+      from {
+        opacity: 0;
+        transform: translateY(-4px) scale(0.985);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .rd-floating-dropdown {
+      position: absolute;
+      z-index: 220;
+      background: #ffffff;
+      border: 1.5px solid #fed7aa;
+      border-radius: 14px;
+      box-shadow: 0 20px 46px rgba(15, 23, 42, 0.18), 0 4px 14px rgba(234, 88, 12, 0.1);
+      overflow: hidden;
+      animation: rdFloatingDropIn .15s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .rd-floating-dropdown[hidden] {
+      display: none !important;
+    }
+
+    .rd-select-search-wrap {
+      position: relative;
+      padding: 9px 10px 8px;
+      background: linear-gradient(180deg, #fffaf5 0%, #ffffff 100%);
+      border-bottom: 1px solid #f1f5f9;
+    }
+
+    .rd-select-search-icon {
+      position: absolute;
+      left: 20px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: #94a3b8;
+      display: inline-flex;
+      pointer-events: none;
+    }
+
+    .rd-select-search-input {
+      width: 100%;
+      height: 35px;
+      padding: 0 11px 0 32px;
+      border: 1.5px solid #fed7aa;
+      border-radius: 9px;
+      background: #ffffff;
+      font-size: 12.5px;
+      color: #0f172a;
+      outline: none;
+      transition: border-color .16s ease, box-shadow .16s ease;
+    }
+
+    .rd-select-search-input::placeholder {
+      color: #94a3b8;
+    }
+
+    .rd-select-search-input:focus {
+      border-color: #f97316;
+      box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.13);
+    }
+
+    .rd-select-list {
+      max-height: 230px;
+      overflow-y: auto;
+      padding: 6px;
+      display: grid;
+      gap: 2px;
+    }
+
+    .rd-select-list::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .rd-select-list::-webkit-scrollbar-track {
+      background: #fffaf5;
+    }
+
+    .rd-select-list::-webkit-scrollbar-thumb {
+      background: #fed7aa;
+      border-radius: 999px;
+    }
+
+    .rd-select-list::-webkit-scrollbar-thumb:hover {
+      background: #fb923c;
+    }
+
+    .rd-select-option {
+      width: 100%;
+      padding: 8px 11px;
+      border: 1px solid transparent;
+      border-radius: 9px;
+      background: transparent;
+      text-align: left;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+      transition: background-color .14s ease, border-color .14s ease, color .14s ease;
+    }
+
+    .rd-select-option:hover,
+    .rd-select-option.is-active {
+      background: #fff7ed;
+      border-color: #ffedd5;
+    }
+
+    .rd-select-option.is-selected {
+      background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%);
+      border-color: #fdba74;
+    }
+
+    .rd-select-option-main {
+      min-width: 0;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .rd-select-option-label {
+      font-size: 13px;
+      font-weight: 600;
+      color: #1e293b;
+      line-height: 1.38;
+      white-space: normal;
+      word-break: break-word;
+    }
+
+    .rd-select-option:hover .rd-select-option-label,
+    .rd-select-option.is-active .rd-select-option-label {
+      color: #c2410c;
+    }
+
+    .rd-select-option.is-selected .rd-select-option-label {
+      color: #c2410c;
+      font-weight: 700;
+    }
+
+    .rd-select-option-sub {
+      font-size: 11px;
+      color: #64748b;
+      line-height: 1.32;
+      white-space: normal;
+      word-break: break-word;
+    }
+
+    .rd-select-check {
+      width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      background: #ea580c;
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      opacity: 0;
+      transform: scale(0.75);
+      transition: opacity .14s ease, transform .14s ease;
+    }
+
+    .rd-select-option.is-selected .rd-select-check {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .rd-select-empty {
+      padding: 14px 12px;
+      text-align: center;
+      font-size: 12px;
+      color: #94a3b8;
+      font-weight: 600;
     }
 
     #record-dialog .modal-actions {

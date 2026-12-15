@@ -233,7 +233,7 @@
         products: {
           singular: 'sản phẩm', statusOptions: ['Đang bán', 'Tạm hết'],
           columns: [{ key: 'name', label: 'Sản phẩm' }, { key: 'category', label: 'Danh mục' }, { key: 'price', label: 'Giá bán' }, { key: 'status', label: 'Trạng thái' }],
-          fields: [{ key: 'name', label: 'Tên sản phẩm', required: true }, { key: 'description', label: 'Mô tả sản phẩm', type: 'textarea', rows: 4, placeholder: 'Nhập mô tả chi tiết cho sản phẩm...' }, { key: 'category', label: 'Danh mục', required: true }, { key: 'restaurant', label: 'Nhà hàng', required: true }, { key: 'address', label: 'Địa chỉ món ăn', required: true }, { key: 'image', label: 'URL ảnh món ăn', type: 'image' }, { key: 'price', label: 'Giá gốc (đ)', type: 'number', min: 0, required: true }, { key: 'discountPrice', label: 'Giá ưu đãi (đ, 0 = không giảm)', type: 'number', min: 0 }, { key: 'status', label: 'Trạng thái', type: 'status' }],
+          fields: [{ key: 'name', label: 'Tên sản phẩm', placeholder: 'Nhập tên món ăn...', required: true }, { key: 'description', label: 'Mô tả sản phẩm', type: 'textarea', rows: 4, placeholder: 'Nhập mô tả chi tiết cho sản phẩm...' }, { key: 'category', label: 'Danh mục', type: 'category-select', placeholder: 'Chọn danh mục món ăn', required: true }, { key: 'restaurant', label: 'Nhà hàng', type: 'restaurant-select', placeholder: 'Chọn nhà hàng / chi nhánh', required: true }, { key: 'address', label: 'Địa chỉ món ăn', placeholder: 'Tự động điền theo nhà hàng hoặc nhập địa chỉ...', required: true }, { key: 'image', label: 'URL ảnh món ăn', type: 'image' }, { key: 'price', label: 'Giá gốc (đ)', type: 'number', min: 0, required: true }, { key: 'discountPrice', label: 'Giá ưu đãi (đ, 0 = không giảm)', type: 'number', min: 0 }, { key: 'status', label: 'Trạng thái', type: 'status' }],
         },
         restaurants: {
           singular: 'quán ăn', statusOptions: ['Đang hoạt động', 'Đã ẩn'],
@@ -248,7 +248,7 @@
         users: {
           singular: 'người dùng', statusOptions: ['Đang hoạt động', 'Không hoạt động', 'Đã khóa'],
           columns: [{ key: 'name', label: 'Họ và tên' }, { key: 'email', label: 'Email' }, { key: 'phone', label: 'Số điện thoại' }, { key: 'role', label: 'Vai trò' }, { key: 'status', label: 'Trạng thái' }],
-          fields: [{ key: 'name', label: 'Họ và tên', required: true }, { key: 'email', label: 'Email', type: 'email', required: true }, { key: 'phone', label: 'Số điện thoại', type: 'tel' }, { key: 'role', label: 'Vai trò', required: true }, { key: 'status', label: 'Trạng thái', type: 'status' }],
+          fields: [{ key: 'name', label: 'Họ và tên', required: true }, { key: 'email', label: 'Email', type: 'email', required: true }, { key: 'phone', label: 'Số điện thoại', type: 'tel' }, { key: 'role', label: 'Vai trò', type: 'role-select', placeholder: 'Chọn vai trò', required: true }, { key: 'status', label: 'Trạng thái', type: 'status' }],
         },
       };
       const seedData = {
@@ -1533,6 +1533,7 @@
                   price: currentRecord.price,
                   discountPrice: Number(currentRecord.discountPrice) || 0,
                   categoryId: currentRecord.categoryId || 1,
+                  restaurantId: currentRecord.restaurantId || 1,
                   image: currentRecord.image,
                   gallery: Array.isArray(currentRecord.gallery) ? currentRecord.gallery : (currentRecord.image ? [currentRecord.image] : []),
                   isAvailable: currentRecord.status === 'Đang bán' ? 1 : 0,
@@ -2577,7 +2578,321 @@
         }
       }
 
+      let activeRdSelectWrap = null;
+      const rdFloatingDropdown = document.getElementById('rd-floating-dropdown');
+
+      function normalizeViSearch(str) {
+        return String(str || '')
+          .toLowerCase()
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .replace(/đ/g, 'd')
+          .trim();
+      }
+
+      function closeRdDropdown() {
+        if (activeRdSelectWrap) {
+          activeRdSelectWrap.classList.remove('is-open');
+          const btn = activeRdSelectWrap.querySelector('.rd-select-trigger');
+          if (btn) btn.setAttribute('aria-expanded', 'false');
+          activeRdSelectWrap = null;
+        }
+        if (rdFloatingDropdown) {
+          rdFloatingDropdown.hidden = true;
+          rdFloatingDropdown.innerHTML = '';
+        }
+      }
+
+      function positionRdDropdown() {
+        if (!activeRdSelectWrap || !rdFloatingDropdown || rdFloatingDropdown.hidden) return;
+        const triggerBtn = activeRdSelectWrap.querySelector('.rd-select-trigger');
+        const formFieldsContainer = document.getElementById('form-fields');
+        if (!triggerBtn || !dialog) return;
+
+        const dialogRect = dialog.getBoundingClientRect();
+        const triggerRect = triggerBtn.getBoundingClientRect();
+        if (formFieldsContainer) {
+          const containerRect = formFieldsContainer.getBoundingClientRect();
+          if (triggerRect.bottom < containerRect.top + 8 || triggerRect.top > containerRect.bottom - 8) {
+            closeRdDropdown();
+            return;
+          }
+        }
+
+        const left = Math.max(10, triggerRect.left - dialogRect.left - dialog.clientLeft);
+        const width = Math.min(triggerRect.width, dialog.clientWidth - 20);
+        const triggerTopRel = triggerRect.top - dialogRect.top - dialog.clientTop;
+        const triggerBottomRel = triggerRect.bottom - dialogRect.top - dialog.clientTop;
+        const dialogInnerH = dialog.clientHeight;
+        const spaceBelow = dialogInnerH - triggerBottomRel - 12;
+        const spaceAbove = triggerTopRel - 12;
+        const hasSearch = Boolean(rdFloatingDropdown.querySelector('.rd-select-search-wrap'));
+        const searchHeight = hasSearch ? 54 : 12;
+        const openUp = spaceBelow < 190 && spaceAbove > spaceBelow;
+
+        rdFloatingDropdown.style.left = `${left}px`;
+        rdFloatingDropdown.style.width = `${width}px`;
+
+        const listEl = rdFloatingDropdown.querySelector('.rd-select-list');
+        if (openUp) {
+          rdFloatingDropdown.style.top = 'auto';
+          rdFloatingDropdown.style.bottom = `${Math.max(8, dialogInnerH - triggerTopRel + 6)}px`;
+          if (listEl) listEl.style.maxHeight = `${Math.max(120, Math.min(235, spaceAbove - searchHeight))}px`;
+        } else {
+          rdFloatingDropdown.style.bottom = 'auto';
+          rdFloatingDropdown.style.top = `${Math.max(8, triggerBottomRel + 6)}px`;
+          if (listEl) listEl.style.maxHeight = `${Math.max(130, Math.min(245, spaceBelow - searchHeight))}px`;
+        }
+      }
+
+      function selectRdDropdownOption(wrapEl, opt) {
+        if (!wrapEl || !opt) return;
+        const nativeInput = wrapEl.querySelector('.rd-select-native-input');
+        const triggerBtn = wrapEl.querySelector('.rd-select-trigger');
+        const valueSpan = wrapEl.querySelector('.rd-select-value');
+        if (nativeInput) {
+          nativeInput.value = opt.value;
+          nativeInput.dataset.selectedId = opt.id || '';
+          nativeInput.setCustomValidity('');
+        }
+        if (valueSpan) {
+          valueSpan.textContent = opt.label;
+        }
+        if (triggerBtn) {
+          triggerBtn.classList.remove('is-placeholder');
+        }
+        if (wrapEl.dataset.fieldKey === 'restaurant' && opt.address) {
+          const addrInput = document.getElementById('field-address');
+          if (addrInput && (!addrInput.value.trim() || addrInput.dataset.autoFilled === '1')) {
+            addrInput.value = opt.address;
+            addrInput.dataset.autoFilled = '1';
+            addrInput.classList.add('rd-autofill-flash');
+            setTimeout(() => addrInput.classList.remove('rd-autofill-flash'), 650);
+          }
+        }
+        closeRdDropdown();
+        triggerBtn?.focus();
+      }
+
+      function openRdDropdown(wrapEl) {
+        if (!wrapEl || !rdFloatingDropdown) return;
+        if (activeRdSelectWrap === wrapEl && !rdFloatingDropdown.hidden) {
+          closeRdDropdown();
+          return;
+        }
+        closeRdDropdown();
+        activeRdSelectWrap = wrapEl;
+        wrapEl.classList.add('is-open');
+        const triggerBtn = wrapEl.querySelector('.rd-select-trigger');
+        if (triggerBtn) triggerBtn.setAttribute('aria-expanded', 'true');
+
+        const options = Array.isArray(wrapEl._rdOptions) ? wrapEl._rdOptions : [];
+        const nativeInput = wrapEl.querySelector('.rd-select-native-input');
+        const currentValue = String(nativeInput?.value || '');
+        const searchable = wrapEl.dataset.searchable === '1' || options.length >= 6;
+        const searchPlaceholder = wrapEl.dataset.searchPlaceholder || 'Tìm nhanh...';
+
+        rdFloatingDropdown.innerHTML = `
+          ${searchable ? `
+            <div class="rd-select-search-wrap">
+              <span class="rd-select-search-icon" aria-hidden="true">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              </span>
+              <input type="text" class="rd-select-search-input" placeholder="${escapeHtml(searchPlaceholder)}" autocomplete="off" spellcheck="false">
+            </div>
+          ` : ''}
+          <div class="rd-select-list" role="listbox"></div>
+        `;
+
+        const listEl = rdFloatingDropdown.querySelector('.rd-select-list');
+        const searchInput = rdFloatingDropdown.querySelector('.rd-select-search-input');
+        let filteredOptions = [...options];
+        let activeIdx = Math.max(0, filteredOptions.findIndex((o) => o.value === currentValue));
+
+        const renderOptionsList = () => {
+          if (!listEl) return;
+          if (!filteredOptions.length) {
+            listEl.innerHTML = '<div class="rd-select-empty">Không tìm thấy kết quả phù hợp</div>';
+            return;
+          }
+          if (activeIdx >= filteredOptions.length) activeIdx = 0;
+          if (activeIdx < 0) activeIdx = 0;
+          listEl.innerHTML = filteredOptions.map((opt, idx) => {
+            const isSelected = opt.value === currentValue;
+            const isActive = idx === activeIdx;
+            return `
+              <button type="button" class="rd-select-option${isSelected ? ' is-selected' : ''}${isActive ? ' is-active' : ''}" role="option" aria-selected="${isSelected ? 'true' : 'false'}" data-opt-index="${idx}">
+                <span class="rd-select-option-main">
+                  <span class="rd-select-option-label">${escapeHtml(opt.label)}</span>
+                  ${opt.sub ? `<span class="rd-select-option-sub">${escapeHtml(opt.sub)}</span>` : ''}
+                </span>
+                <span class="rd-select-check" aria-hidden="true">
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                </span>
+              </button>
+            `;
+          }).join('');
+        };
+
+        renderOptionsList();
+        rdFloatingDropdown.hidden = false;
+        positionRdDropdown();
+
+        const selectedEl = listEl?.querySelector('.rd-select-option.is-selected');
+        if (selectedEl) {
+          selectedEl.scrollIntoView({ block: 'nearest' });
+        }
+
+        listEl?.addEventListener('click', (ev) => {
+          const btn = ev.target.closest('.rd-select-option');
+          if (!btn) return;
+          const idx = Number(btn.dataset.optIndex);
+          if (filteredOptions[idx]) {
+            selectRdDropdownOption(wrapEl, filteredOptions[idx]);
+          }
+        });
+
+        const handleKeyNav = (ev) => {
+          if (ev.key === 'ArrowDown') {
+            ev.preventDefault();
+            if (filteredOptions.length) {
+              activeIdx = (activeIdx + 1) % filteredOptions.length;
+              renderOptionsList();
+              listEl?.querySelector('.rd-select-option.is-active')?.scrollIntoView({ block: 'nearest' });
+            }
+          } else if (ev.key === 'ArrowUp') {
+            ev.preventDefault();
+            if (filteredOptions.length) {
+              activeIdx = (activeIdx - 1 + filteredOptions.length) % filteredOptions.length;
+              renderOptionsList();
+              listEl?.querySelector('.rd-select-option.is-active')?.scrollIntoView({ block: 'nearest' });
+            }
+          } else if (ev.key === 'Enter') {
+            ev.preventDefault();
+            ev.stopPropagation();
+            if (filteredOptions[activeIdx]) {
+              selectRdDropdownOption(wrapEl, filteredOptions[activeIdx]);
+            }
+          } else if (ev.key === 'Escape') {
+            ev.preventDefault();
+            ev.stopPropagation();
+            closeRdDropdown();
+            triggerBtn?.focus();
+          }
+        };
+
+        if (searchInput) {
+          searchInput.addEventListener('input', () => {
+            const q = normalizeViSearch(searchInput.value);
+            filteredOptions = !q
+              ? [...options]
+              : options.filter((o) => normalizeViSearch(`${o.label} ${o.sub || ''}`).includes(q));
+            activeIdx = 0;
+            renderOptionsList();
+          });
+          searchInput.addEventListener('keydown', handleKeyNav);
+          requestAnimationFrame(() => searchInput.focus());
+        } else {
+          rdFloatingDropdown.onkeydown = handleKeyNav;
+        }
+      }
+
+      document.getElementById('form-fields')?.addEventListener('scroll', () => {
+        if (activeRdSelectWrap && rdFloatingDropdown && !rdFloatingDropdown.hidden) {
+          positionRdDropdown();
+        }
+      }, { passive: true });
+
+      dialog.addEventListener('pointerdown', (ev) => {
+        if (!activeRdSelectWrap || !rdFloatingDropdown || rdFloatingDropdown.hidden) return;
+        if (ev.target.closest('.rd-custom-select') === activeRdSelectWrap) return;
+        if (ev.target.closest('#rd-floating-dropdown')) return;
+        closeRdDropdown();
+      });
+
+      function getRdLeadIconSvg(fieldType) {
+        if (fieldType === 'category-select') {
+          return '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>';
+        }
+        if (fieldType === 'restaurant-select') {
+          return '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>';
+        }
+        if (fieldType === 'role-select') {
+          return '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>';
+        }
+        return '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="9 12 11 14 15 10"/></svg>';
+      }
+
+      function buildRdSelectOptions(field, schema, record) {
+        const currentVal = record ? String(record[field.key] ?? '').trim() : '';
+        if (field.type === 'category-select') {
+          const sortedCats = [...(data.categories || [])].sort((a, b) => {
+            const modernDiff = (Number(b.id) >= 30 ? 1 : 0) - (Number(a.id) >= 30 ? 1 : 0);
+            if (modernDiff !== 0) return modernDiff;
+            return (Number(b.itemCount) || 0) - (Number(a.itemCount) || 0);
+          });
+          const seen = new Set();
+          const opts = [];
+          sortedCats.forEach((cat) => {
+            const name = String(cat.name || '').trim();
+            if (!name) return;
+            const key = name.toLowerCase();
+            if (seen.has(key)) return;
+            seen.add(key);
+            opts.push({
+              value: name,
+              label: name,
+              id: String(cat.id || ''),
+              sub: typeof cat.itemCount === 'number' ? `${cat.itemCount} sản phẩm` : ''
+            });
+          });
+          if (currentVal && !seen.has(currentVal.toLowerCase())) {
+            opts.unshift({
+              value: currentVal,
+              label: currentVal,
+              id: String(record?.categoryId || ''),
+              sub: 'Danh mục hiện tại'
+            });
+          }
+          return opts;
+        }
+        if (field.type === 'restaurant-select') {
+          const seen = new Set();
+          const opts = [];
+          (data.restaurants || []).forEach((res) => {
+            const name = String(res.name || '').trim();
+            if (!name) return;
+            const key = name.toLowerCase();
+            if (seen.has(key)) return;
+            seen.add(key);
+            opts.push({
+              value: name,
+              label: name,
+              id: String(res.id || ''),
+              address: String(res.address || '').trim(),
+              sub: String(res.address || '').trim()
+            });
+          });
+          if (currentVal && !seen.has(currentVal.toLowerCase())) {
+            opts.unshift({
+              value: currentVal,
+              label: currentVal,
+              id: String(record?.restaurantId || ''),
+              address: String(record?.address || '').trim(),
+              sub: String(record?.address || 'Nhà hàng hiện tại').trim()
+            });
+          }
+          return opts;
+        }
+        if (field.type === 'role-select') {
+          const roles = ['Quản trị viên', 'Khách hàng', 'Chủ nhà hàng', 'Tài xế', 'Nhân viên hỗ trợ'];
+          return roles.map((r) => ({ value: r, label: r, id: '' }));
+        }
+        return (schema.statusOptions || []).map((st) => ({ value: st, label: st, id: '' }));
+      }
+
       function openForm(record) {
+        closeRdDropdown();
         const collection = sections[activeSection].collection;
         const schema = schemas[collection];
         editingId = record ? record.id : null;
@@ -2592,25 +2907,54 @@
         document.getElementById('dialog-description').textContent = record ? 'Cập nhật thông tin bên dưới.' : 'Điền thông tin để thêm dữ liệu mới.';
         document.getElementById('save-button').textContent = record ? 'Lưu thay đổi' : 'Thêm mới';
         const fullWidthKeys = new Set(['name', 'address', 'description', 'email', 'url', 'image']);
+        const customSelectTypes = new Set(['status', 'category-select', 'restaurant-select', 'role-select']);
+        const pendingRdSelectConfigs = [];
+
         document.getElementById('form-fields').innerHTML = schema.fields.map((field) => {
           const value = record
             ? (field.key === 'image'
               ? record.image || ''
               : (field.key === 'phone' && record.phone === 'Chưa cập nhật' ? '' : record[field.key] ?? ''))
-            : (field.type === 'status' ? schema.statusOptions[0] : '');
+            : (field.type === 'status' ? schema.statusOptions[0] : (field.type === 'role-select' ? 'Khách hàng' : ''));
           const required = field.required ? 'required' : '';
           const spanClass = (fullWidthKeys.has(field.key) || schema.fields.length === 1) ? ' field-span-full' : '';
-          const inputType = field.type === 'status' ? 'select' : 'input';
-          if (inputType === 'select') {
-            const options = schema.statusOptions.map((option) => `<option value="${escapeHtml(option)}" ${value === option ? 'selected' : ''}>${escapeHtml(option)}</option>`).join('');
-            return `<div class="field${spanClass}"><label for="field-${field.key}">${escapeHtml(field.label)}</label><select id="field-${field.key}" name="${field.key}" ${required}>${options}</select></div>`;
+          if (customSelectTypes.has(field.type)) {
+            const options = buildRdSelectOptions(field, schema, record);
+            const matchedOpt = options.find((o) => o.value.toLowerCase() === String(value || '').toLowerCase());
+            const actualValue = matchedOpt ? matchedOpt.value : String(value || '');
+            const displayLabel = matchedOpt ? matchedOpt.label : (actualValue || field.placeholder || `Chọn ${field.label.toLowerCase()}`);
+            const isPlaceholder = !actualValue;
+            const selectedId = matchedOpt?.id || (field.key === 'category' ? String(record?.categoryId || '') : field.key === 'restaurant' ? String(record?.restaurantId || '') : '');
+            const searchable = field.type === 'category-select' || field.type === 'restaurant-select';
+            const searchPlaceholder = field.type === 'category-select'
+              ? 'Tìm nhanh danh mục...'
+              : field.type === 'restaurant-select'
+                ? 'Tìm tên nhà hàng, chi nhánh, địa chỉ...'
+                : 'Tìm nhanh...';
+            pendingRdSelectConfigs.push({ key: field.key, options });
+
+            return `<div class="field${spanClass}">
+              <label for="field-${field.key}-trigger">${escapeHtml(field.label)}</label>
+              <div class="rd-custom-select" data-field-key="${escapeHtml(field.key)}" data-searchable="${searchable ? '1' : '0'}" data-search-placeholder="${escapeHtml(searchPlaceholder)}">
+                <input class="rd-select-native-input" id="field-${field.key}" name="${field.key}" type="text" value="${escapeHtml(actualValue)}" data-selected-id="${escapeHtml(selectedId)}" autocomplete="off" tabindex="-1" ${required}>
+                <button type="button" class="rd-select-trigger${isPlaceholder ? ' is-placeholder' : ''}" id="field-${field.key}-trigger" aria-haspopup="listbox" aria-expanded="false">
+                  <span class="rd-select-trigger-content">
+                    <span class="rd-select-lead-icon" aria-hidden="true">${getRdLeadIconSvg(field.type)}</span>
+                    <span class="rd-select-value">${escapeHtml(displayLabel)}</span>
+                  </span>
+                  <span class="rd-select-chevron" aria-hidden="true">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                  </span>
+                </button>
+              </div>
+            </div>`;
           }
           if (field.type === 'image') {
             return `<div class="field image-field field-span-full">
               <div class="rd-media-card">
                 <div class="rd-media-inputs">
                   <label for="field-image">URL ảnh món ăn</label>
-                  <input id="field-image" name="image" type="text" maxlength="500" value="${escapeHtml(value)}" placeholder="https://..." required>
+                  <input id="field-image" name="image" type="text" maxlength="500" value="${escapeHtml(value)}" placeholder="https://..." autocomplete="off" required>
                   <div class="image-upload">
                     <label for="field-image-file">Hoặc tải ảnh từ thiết bị</label>
                     <input id="field-image-file" type="file" accept="image/jpeg,image/png,image/webp">
@@ -2619,7 +2963,10 @@
                 </div>
                 <div class="rd-media-preview-wrap">
                   <img class="image-preview" id="image-preview" alt="Xem trước ảnh món ăn" ${value ? `src="${escapeHtml(value)}"` : 'hidden'}>
-                  <span style="font-size:12px;color:#94a3b8;font-weight:600;padding:12px;text-align:center;">Chưa có ảnh xem trước</span>
+                  <span style="font-size:12px;color:#94a3b8;font-weight:600;padding:12px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px;">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#cbd5e1" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3" ry="3"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                    Chưa có ảnh xem trước
+                  </span>
                 </div>
               </div>
             </div>`;
@@ -2629,8 +2976,35 @@
           }
           const type = field.type || 'text';
           const numericAttributes = type === 'number' ? `min="${field.min ?? 0}" step="1"` : '';
-          return `<div class="field${spanClass}"><label for="field-${field.key}">${escapeHtml(field.label)}</label><input id="field-${field.key}" name="${field.key}" type="${type}" value="${escapeHtml(value)}" ${numericAttributes} ${required}></div>`;
+          const placeholderAttr = field.placeholder ? `placeholder="${escapeHtml(field.placeholder)}"` : '';
+          return `<div class="field${spanClass}"><label for="field-${field.key}">${escapeHtml(field.label)}</label><input id="field-${field.key}" name="${field.key}" type="${type}" value="${escapeHtml(value)}" ${placeholderAttr} ${numericAttributes} autocomplete="off" ${required}></div>`;
         }).join('');
+
+        pendingRdSelectConfigs.forEach(({ key, options }) => {
+          const wrapEl = dialog.querySelector(`.rd-custom-select[data-field-key="${key}"]`);
+          if (!wrapEl) return;
+          wrapEl._rdOptions = options;
+          const triggerBtn = wrapEl.querySelector('.rd-select-trigger');
+          const nativeInput = wrapEl.querySelector('.rd-select-native-input');
+          triggerBtn?.addEventListener('click', () => openRdDropdown(wrapEl));
+          triggerBtn?.addEventListener('keydown', (ev) => {
+            if (ev.key === 'ArrowDown' || ev.key === 'Enter' || ev.key === ' ') {
+              ev.preventDefault();
+              openRdDropdown(wrapEl);
+            }
+          });
+          nativeInput?.addEventListener('invalid', () => {
+            triggerBtn?.scrollIntoView({ block: 'nearest' });
+          });
+        });
+
+        const addrFieldEl = document.getElementById('field-address');
+        if (addrFieldEl) {
+          addrFieldEl.dataset.autoFilled = (!record || !String(record.address || '').trim()) ? '1' : '0';
+          addrFieldEl.addEventListener('input', () => {
+            addrFieldEl.dataset.autoFilled = '0';
+          });
+        }
 
         if (collection === 'products') {
           const sizes = Array.isArray(record?.sizes) ? record.sizes : (record?.options?.sizes || []);
@@ -2920,11 +3294,12 @@
             imagePreview.classList.remove('image-preview-error');
           });
         }
-        const firstInput = dialog.querySelector('input, select');
-        if (firstInput) firstInput.focus();
+        const firstFocusable = dialog.querySelector('input:not([type="hidden"]):not(.rd-select-native-input), textarea, .rd-select-trigger, select');
+        if (firstFocusable) firstFocusable.focus();
       }
 
       function closeDialog() {
+        closeRdDropdown();
         dialog.close();
         form.reset();
         editingId = null;
@@ -3289,12 +3664,20 @@
 
           const values = Object.fromEntries(new FormData(form).entries());
           if (collection === 'products') {
-            const selectedCategory = (data.categories || []).find((category) => category.name === values.category);
+            const catInputEl = document.getElementById('field-category');
+            const resInputEl = document.getElementById('field-restaurant');
+            const matchedCategories = (data.categories || []).filter((category) => String(category.name || '').toLowerCase() === String(values.category || '').toLowerCase());
+            matchedCategories.sort((a, b) => (Number(b.id) >= 30 ? 1 : 0) - (Number(a.id) >= 30 ? 1 : 0));
+            const selectedCategory = matchedCategories[0];
             const existingProduct = editingId
               ? (data.products || []).find((product) => String(product.id) === String(editingId))
               : null;
-            const selectedCategoryId = String(selectedCategory?.id || existingProduct?.categoryId || '1').replace(/^cat-/, '');
+            const selectedCategoryId = String(catInputEl?.dataset?.selectedId || selectedCategory?.id || existingProduct?.categoryId || '30').replace(/^cat-/, '');
             values.categoryId = Number(selectedCategoryId) || 1;
+
+            const selectedRestaurant = (data.restaurants || []).find((res) => String(res.name || '').toLowerCase() === String(values.restaurant || '').toLowerCase());
+            const selectedRestaurantId = String(resInputEl?.dataset?.selectedId || selectedRestaurant?.id || existingProduct?.restaurantId || '1').replace(/^res-/, '');
+            values.restaurantId = Number(selectedRestaurantId) || 1;
 
             // 1. Thu thập Sizes
             const sizeRows = dialog.querySelectorAll('.size-form-row');
@@ -3394,6 +3777,11 @@
         }
       });
       dialog.addEventListener('cancel', (event) => {
+        if (activeRdSelectWrap && rdFloatingDropdown && !rdFloatingDropdown.hidden) {
+          event.preventDefault();
+          closeRdDropdown();
+          return;
+        }
         if (document.getElementById('save-button').disabled) event.preventDefault();
       });
 

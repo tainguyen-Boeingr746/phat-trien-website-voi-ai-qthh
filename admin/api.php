@@ -541,11 +541,11 @@ switch ($action) {
 
         if ($id > 0) {
             if ($optionsJson !== null) {
-                $stmt = $db->prepare("UPDATE products SET name = ?, description = ?, base_price = ?, discount_price = ?, category_id = ?, image_url = ?, is_available = ?, options = ?, updated_at = NOW() WHERE id = ?");
-                $stmt->execute([$name, $description, $basePrice, $discountPrice, $categoryId, $imageUrl, $isAvailable, $optionsJson, $id]);
+                $stmt = $db->prepare("UPDATE products SET name = ?, description = ?, base_price = ?, discount_price = ?, category_id = ?, restaurant_id = ?, image_url = ?, is_available = ?, options = ?, updated_at = NOW() WHERE id = ?");
+                $stmt->execute([$name, $description, $basePrice, $discountPrice, $categoryId, $restaurantId, $imageUrl, $isAvailable, $optionsJson, $id]);
             } else {
-                $stmt = $db->prepare("UPDATE products SET name = ?, description = ?, base_price = ?, discount_price = ?, category_id = ?, image_url = ?, is_available = ?, updated_at = NOW() WHERE id = ?");
-                $stmt->execute([$name, $description, $basePrice, $discountPrice, $categoryId, $imageUrl, $isAvailable, $id]);
+                $stmt = $db->prepare("UPDATE products SET name = ?, description = ?, base_price = ?, discount_price = ?, category_id = ?, restaurant_id = ?, image_url = ?, is_available = ?, updated_at = NOW() WHERE id = ?");
+                $stmt->execute([$name, $description, $basePrice, $discountPrice, $categoryId, $restaurantId, $imageUrl, $isAvailable, $id]);
             }
             $syncGallery($db, $id, $galleryList, $hasGalleryPayload);
             if ($isAvailable === 1) {
