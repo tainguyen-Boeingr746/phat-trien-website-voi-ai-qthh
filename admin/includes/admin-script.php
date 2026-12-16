@@ -233,7 +233,7 @@
         products: {
           singular: 'sản phẩm', statusOptions: ['Đang bán', 'Tạm hết'],
           columns: [{ key: 'name', label: 'Sản phẩm' }, { key: 'category', label: 'Danh mục' }, { key: 'price', label: 'Giá bán' }, { key: 'status', label: 'Trạng thái' }],
-          fields: [{ key: 'name', label: 'Tên sản phẩm', placeholder: 'Nhập tên món ăn...', required: true }, { key: 'description', label: 'Mô tả sản phẩm', type: 'textarea', rows: 4, placeholder: 'Nhập mô tả chi tiết cho sản phẩm...' }, { key: 'category', label: 'Danh mục', type: 'category-select', placeholder: 'Chọn danh mục món ăn', required: true }, { key: 'restaurant', label: 'Nhà hàng', type: 'restaurant-select', placeholder: 'Chọn nhà hàng / chi nhánh', required: true }, { key: 'address', label: 'Địa chỉ món ăn', placeholder: 'Tự động điền theo nhà hàng hoặc nhập địa chỉ...', required: true }, { key: 'image', label: 'URL ảnh món ăn', type: 'image' }, { key: 'price', label: 'Giá gốc (đ)', type: 'number', min: 0, required: true }, { key: 'discountPrice', label: 'Giá ưu đãi (đ, 0 = không giảm)', type: 'number', min: 0 }, { key: 'status', label: 'Trạng thái', type: 'status' }],
+          fields: [{ key: 'name', label: 'Tên sản phẩm', placeholder: 'Nhập tên món ăn...', required: true }, { key: 'description', label: 'Mô tả sản phẩm', type: 'textarea', rows: 4, placeholder: 'Nhập mô tả chi tiết cho sản phẩm...' }, { key: 'category', label: 'Danh mục', type: 'category-select', placeholder: 'Chọn danh mục món ăn', required: true }, { key: 'address', label: 'Địa chỉ món ăn', placeholder: 'Nhập địa chỉ món ăn...', required: true }, { key: 'image', label: 'URL ảnh món ăn', type: 'image' }, { key: 'price', label: 'Giá gốc (đ)', type: 'number', min: 0, required: true }, { key: 'discountPrice', label: 'Giá ưu đãi (đ, 0 = không giảm)', type: 'number', min: 0 }, { key: 'status', label: 'Trạng thái', type: 'status' }],
         },
         restaurants: {
           singular: 'quán ăn', statusOptions: ['Đang hoạt động', 'Đã ẩn'],
@@ -2906,7 +2906,7 @@
         document.getElementById('dialog-title').textContent = `${record ? 'Chỉnh sửa' : 'Thêm'} ${schema.singular}`;
         document.getElementById('dialog-description').textContent = record ? 'Cập nhật thông tin bên dưới.' : 'Điền thông tin để thêm dữ liệu mới.';
         document.getElementById('save-button').textContent = record ? 'Lưu thay đổi' : 'Thêm mới';
-        const fullWidthKeys = new Set(['name', 'address', 'description', 'email', 'url', 'image']);
+        const fullWidthKeys = new Set(['name', 'category', 'address', 'description', 'email', 'url', 'image']);
         const customSelectTypes = new Set(['status', 'category-select', 'restaurant-select', 'role-select']);
         const pendingRdSelectConfigs = [];
 
@@ -3665,7 +3665,6 @@
           const values = Object.fromEntries(new FormData(form).entries());
           if (collection === 'products') {
             const catInputEl = document.getElementById('field-category');
-            const resInputEl = document.getElementById('field-restaurant');
             const matchedCategories = (data.categories || []).filter((category) => String(category.name || '').toLowerCase() === String(values.category || '').toLowerCase());
             matchedCategories.sort((a, b) => (Number(b.id) >= 30 ? 1 : 0) - (Number(a.id) >= 30 ? 1 : 0));
             const selectedCategory = matchedCategories[0];
@@ -3674,10 +3673,8 @@
               : null;
             const selectedCategoryId = String(catInputEl?.dataset?.selectedId || selectedCategory?.id || existingProduct?.categoryId || '30').replace(/^cat-/, '');
             values.categoryId = Number(selectedCategoryId) || 1;
-
-            const selectedRestaurant = (data.restaurants || []).find((res) => String(res.name || '').toLowerCase() === String(values.restaurant || '').toLowerCase());
-            const selectedRestaurantId = String(resInputEl?.dataset?.selectedId || selectedRestaurant?.id || existingProduct?.restaurantId || '1').replace(/^res-/, '');
-            values.restaurantId = Number(selectedRestaurantId) || 1;
+            values.restaurantId = Number(existingProduct?.restaurantId) || 1;
+            values.restaurant = existingProduct?.restaurant || 'FASTFOOD Kitchen';
 
             // 1. Thu thập Sizes
             const sizeRows = dialog.querySelectorAll('.size-form-row');
