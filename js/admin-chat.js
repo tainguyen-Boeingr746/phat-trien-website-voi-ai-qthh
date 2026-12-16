@@ -186,6 +186,46 @@
           margin-left: 6px;
           box-shadow: 0 2px 6px rgba(239, 68, 68, 0.45);
         }
+        .admin-typing-indicator {
+          display: inline-flex;
+          align-items: center;
+          gap: 8px;
+          padding: 6px 12px;
+          margin: 4px 0 8px;
+          border-radius: 999px;
+          background: #fff7ed;
+          border: 1px solid #fed7aa;
+          color: #c2410c;
+          font-size: 12px;
+          font-weight: 700;
+          width: fit-content;
+          animation: adminTypingPop .18s ease;
+        }
+        .admin-typing-indicator[hidden] {
+          display: none !important;
+        }
+        .admin-typing-dots {
+          display: inline-flex;
+          align-items: center;
+          gap: 3px;
+        }
+        .admin-typing-dots span {
+          width: 5px;
+          height: 5px;
+          border-radius: 50%;
+          background: #f97316;
+          animation: adminTypingBounce 1.15s infinite ease-in-out;
+        }
+        .admin-typing-dots span:nth-child(2) { animation-delay: .18s; }
+        .admin-typing-dots span:nth-child(3) { animation-delay: .36s; }
+        @keyframes adminTypingBounce {
+          0%, 80%, 100% { transform: translateY(0); opacity: .4; }
+          40% { transform: translateY(-4px); opacity: 1; }
+        }
+        @keyframes adminTypingPop {
+          from { opacity: 0; transform: translateY(4px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
       `;
       document.head?.appendChild(style);
     }
@@ -207,13 +247,87 @@
       }
     });
 
+    let customerTypingTimer = null;
+    let lastAdminTypingSentAt = 0;
+    let adminTypingIdleTimer = null;
+
+    function showAdminCustomerTyping(isTyping, customerName = 'Khách hàng') {
+      if (!messageList) return;
+      let el = document.getElementById('admin-customer-typing-indicator');
+      if (!isTyping) {
+        if (el) el.hidden = true;
+        return;
+      }
+      if (!el) {
+        el = document.createElement('div');
+        el.id = 'admin-customer-typing-indicator';
+        el.className = 'admin-typing-indicator';
+        el.innerHTML = `
+          <span class="admin-typing-text"></span>
+          <span class="admin-typing-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+        `;
+      }
+      const textEl = el.querySelector('.admin-typing-text');
+      if (textEl) textEl.textContent = `${customerName} đang soạn tin...`;
+      el.hidden = false;
+      messageList.appendChild(el);
+      messageList.scrollTop = messageList.scrollHeight;
+    }
+
+    function emitAdminTyping(isTyping) {
+      if (!selectedSessionId) return;
+      const payload = {
+        type: 'ADMIN_TYPING',
+        sessionId: selectedSessionId,
+        typing: Boolean(isTyping),
+        time: Date.now()
+      };
+      try {
+        if (realtimeChannel) realtimeChannel.postMessage(payload);
+        localStorage.setItem('fastfood_chat_sync', JSON.stringify(payload));
+      } catch (_) {}
+    }
+
+    input?.addEventListener('input', () => {
+      if (!selectedSessionId) return;
+      const hasText = Boolean(input.value.trim());
+      const now = Date.now();
+      if (hasText) {
+        if (now - lastAdminTypingSentAt > 1100) {
+          lastAdminTypingSentAt = now;
+          emitAdminTyping(true);
+        }
+        clearTimeout(adminTypingIdleTimer);
+        adminTypingIdleTimer = setTimeout(() => emitAdminTyping(false), 2200);
+      } else {
+        clearTimeout(adminTypingIdleTimer);
+        emitAdminTyping(false);
+      }
+    });
+
     async function handleIncomingSync(data) {
       if (!data) return;
+
+      if (data.type === 'CUSTOMER_TYPING') {
+        if (active && selectedSessionId && String(data.sessionId) === String(selectedSessionId)) {
+          if (data.typing) {
+            showAdminCustomerTyping(true, data.customerName || 'Khách hàng');
+            clearTimeout(customerTypingTimer);
+            customerTypingTimer = setTimeout(() => showAdminCustomerTyping(false), 3500);
+          } else {
+            clearTimeout(customerTypingTimer);
+            showAdminCustomerTyping(false);
+          }
+        }
+        return;
+      }
 
       if (data.type === 'CUSTOMER_SENT') {
         const isViewingSession = Boolean(active && selectedSessionId && String(data.sessionId) === String(selectedSessionId));
 
         if (isViewingSession) {
+          clearTimeout(customerTypingTimer);
+          showAdminCustomerTyping(false);
           if (data.text || data.imageUrl || data.metadata) {
             renderMessage({
               id: 'cmsg_' + (data.time || Date.now()),
@@ -943,6 +1057,8 @@
 
       const sendButton = form.querySelector('button[type="submit"]') || document.getElementById('admin-chat-submit-btn');
       if (sendButton) sendButton.disabled = true;
+      clearTimeout(adminTypingIdleTimer);
+      emitAdminTyping(false);
 
       try {
         let replyPayload = {

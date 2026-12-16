@@ -583,6 +583,26 @@
       this.elements.lightboxClose?.addEventListener('click', () => this.closeLightbox());
       this.elements.lightboxBackdrop?.addEventListener('click', () => this.closeLightbox());
 
+      // Phát tín hiệu "Khách hàng đang soạn tin..." sang Admin khi gõ ở tab Admin
+      this.elements.input?.addEventListener('input', () => {
+        if (this.currentChannel !== 'admin' || !this.isAuthenticated()) return;
+        const hasText = Boolean(this.elements.input.value.trim());
+        const now = Date.now();
+        if (hasText) {
+          if (!this._lastCustomerTypingAt || now - this._lastCustomerTypingAt > 1100) {
+            this._lastCustomerTypingAt = now;
+            this.emitCustomerTyping(true);
+          }
+          clearTimeout(this._customerTypingIdleTimer);
+          this._customerTypingIdleTimer = setTimeout(() => {
+            this.emitCustomerTyping(false);
+          }, 2200);
+        } else {
+          clearTimeout(this._customerTypingIdleTimer);
+          this.emitCustomerTyping(false);
+        }
+      });
+
       // Kéo thả ảnh (Drag & Drop)
       const chatWin = this.elements.window;
       if (chatWin) {
@@ -673,22 +693,40 @@
       });
 
       // Đồng bộ liên tab siêu tốc (< 15ms) qua BroadcastChannel và localStorage
+      const handleChatSyncPayload = (data) => {
+        if (!data) return;
+        if (data.type === 'ADMIN_REPLIED') {
+          if (!data.sessionId || data.sessionId === this.adminSessionId) {
+            this.hideTyping('admin');
+            if (data.message && typeof data.message === 'object') {
+              this.renderMessage(data.message, 'admin');
+            }
+            if (this.currentChannel !== 'admin' && this.elements.adminDot) {
+              this.elements.adminDot.style.display = 'inline-block';
+            }
+            this.syncLatestMessages();
+          }
+        } else if (data.type === 'ADMIN_TYPING') {
+          if (!data.sessionId || data.sessionId === this.adminSessionId) {
+            if (data.typing) {
+              this.showTyping('admin', 'Admin đang soạn tin...');
+              clearTimeout(this._adminTypingHideTimer);
+              this._adminTypingHideTimer = setTimeout(() => {
+                this.hideTyping('admin');
+              }, 3500);
+            } else {
+              clearTimeout(this._adminTypingHideTimer);
+              this.hideTyping('admin');
+            }
+          }
+        }
+      };
+
       try {
         if (typeof BroadcastChannel !== 'undefined') {
           this.broadcastChannel = new BroadcastChannel('fastfood_chat_realtime');
           this.broadcastChannel.onmessage = (event) => {
-            const data = event.data;
-            if (data && data.type === 'ADMIN_REPLIED') {
-              if (!data.sessionId || data.sessionId === this.adminSessionId) {
-                if (data.message && typeof data.message === 'object') {
-                  this.renderMessage(data.message, 'admin');
-                }
-                if (this.currentChannel !== 'admin' && this.elements.adminDot) {
-                  this.elements.adminDot.style.display = 'inline-block';
-                }
-                this.syncLatestMessages();
-              }
-            }
+            handleChatSyncPayload(event.data);
           };
         }
       } catch (_) { }
@@ -696,18 +734,7 @@
       window.addEventListener('storage', (e) => {
         if (e.key === 'fastfood_chat_sync' && e.newValue) {
           try {
-            const data = JSON.parse(e.newValue);
-            if (data && data.type === 'ADMIN_REPLIED') {
-              if (!data.sessionId || data.sessionId === this.adminSessionId) {
-                if (data.message && typeof data.message === 'object') {
-                  this.renderMessage(data.message, 'admin');
-                }
-                if (this.currentChannel !== 'admin' && this.elements.adminDot) {
-                  this.elements.adminDot.style.display = 'inline-block';
-                }
-                this.syncLatestMessages();
-              }
-            }
+            handleChatSyncPayload(JSON.parse(e.newValue));
           } catch (_) { }
         }
       });
@@ -1040,6 +1067,10 @@
 
       // Xóa preview trên input
       this.cancelImagePreview();
+      if (channel === 'admin') {
+        clearTimeout(this._customerTypingIdleTimer);
+        this.emitCustomerTyping(false);
+      }
 
       this._tmpSeq = (this._tmpSeq || 0) + 1;
       const tempId = 'tmp_' + Date.now() + '_' + this._tmpSeq;
@@ -1154,6 +1185,10 @@
           phone: userPhone,
         };
 
+        if (channel === 'ai') {
+          this.showTyping('ai', 'Trợ lý AI đang soạn nội dung...');
+        }
+
         const res = await fetch(`${API_BASE}/message`, {
           method: 'POST',
           headers,
@@ -1180,6 +1215,9 @@
         }
 
         // 2. Render câu trả lời của Trợ lý AI (chỉ ở kênh 'ai')
+        if (channel === 'ai') {
+          this.hideTyping('ai');
+        }
         if (res.ok && result.success && result.data) {
           const { reply, products, order, autoReplied } = result.data;
           const botMessageId = result.data.assistantMessageId || (autoReplied ? result.data.messageId : null);
@@ -1217,16 +1255,77 @@
           window.UIComponents?.showToast?.(err.message || 'Lỗi gửi tin nhắn. Vui lòng thử lại!', 'error');
         }
       } finally {
+        if (channel === 'ai') {
+          this.hideTyping('ai');
+        }
         this.isSubmitting = false;
         setTimeout(() => this.elements.input?.focus(), 100);
       }
     },
 
-    showTyping() {
-      if (this.elements.typing) {
-        this.elements.typing.style.display = 'none';
-        this.elements.typing.setAttribute('hidden', '');
+    emitCustomerTyping(isTyping) {
+      try {
+        if (!this.adminSessionId) return;
+        const payload = {
+          type: 'CUSTOMER_TYPING',
+          sessionId: this.adminSessionId,
+          customerName: this.getCurrentCustomerName(),
+          typing: Boolean(isTyping),
+          time: Date.now()
+        };
+        if (this.broadcastChannel) {
+          this.broadcastChannel.postMessage(payload);
+        }
+        localStorage.setItem('fastfood_chat_sync', JSON.stringify(payload));
+      } catch (_) { }
+    },
+
+    getOrCreateTypingEl(channel = 'ai') {
+      const targetBody = (channel === 'admin') ? this.elements.bodyAdmin : this.elements.bodyAi;
+      if (!targetBody) return null;
+      const elId = channel === 'admin' ? 'ff-typing-admin' : 'ff-typing-ai';
+      let typingEl = document.getElementById(elId);
+      if (!typingEl) {
+        typingEl = document.createElement('div');
+        typingEl.id = elId;
+        typingEl.className = 'ff-chat-typing';
+        typingEl.hidden = true;
+        const iconSvg = window.ffIcon
+          ? window.ffIcon(channel === 'admin' ? 'user' : 'headset', 14)
+          : (channel === 'admin' ? 'AD' : 'AI');
+        typingEl.innerHTML = `
+          <div class="ff-typing-avatar" aria-hidden="true">${iconSvg}</div>
+          <div class="ff-typing-bubble">
+            <span class="ff-typing-label">${channel === 'admin' ? 'Admin đang soạn tin...' : 'Trợ lý AI đang soạn nội dung...'}</span>
+            <span class="ff-typing-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+          </div>
+        `;
       }
+      targetBody.appendChild(typingEl);
+      return typingEl;
+    },
+
+    showTyping(channel = 'ai', label = null) {
+      const typingEl = this.getOrCreateTypingEl(channel);
+      if (!typingEl) return;
+      if (label) {
+        const labelEl = typingEl.querySelector('.ff-typing-label');
+        if (labelEl) labelEl.textContent = label;
+      }
+      typingEl.hidden = false;
+      typingEl.style.display = 'flex';
+      this.scrollToBottom();
+    },
+
+    hideTyping(channel = null) {
+      const channels = channel ? [channel] : ['ai', 'admin'];
+      channels.forEach((ch) => {
+        const el = document.getElementById(ch === 'admin' ? 'ff-typing-admin' : 'ff-typing-ai');
+        if (el) {
+          el.hidden = true;
+          el.style.display = 'none';
+        }
+      });
     },
 
     scrollToBottom() {
