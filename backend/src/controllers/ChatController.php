@@ -174,7 +174,18 @@ class ChatController extends BaseController {
                 } catch (\Exception $e) {}
             }
 
-            $aiResponse = AiService::processPrompt($message, $userId);
+            $recentHistory = [];
+            try {
+                $histRows = AiChatService::getHistory($sessionId, $userId, 12);
+                foreach ($histRows as $hr) {
+                    if ((int)($hr['id'] ?? 0) === (int)$userMsgId) {
+                        continue;
+                    }
+                    $recentHistory[] = $hr;
+                }
+            } catch (\Exception $e) {}
+
+            $aiResponse = AiService::processPrompt($message, $userId, $recentHistory);
             $replyText = $aiResponse['reply'] ?? '';
             $products = $aiResponse['products'] ?? [];
             $order = $aiResponse['order'] ?? null;

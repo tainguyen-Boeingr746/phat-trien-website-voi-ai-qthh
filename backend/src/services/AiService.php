@@ -11,12 +11,17 @@ use PDO;
  */
 class AiService {
     /**
-     * Xử lý câu hỏi của khách hàng và sinh câu trả lời thông minh
+     * Xử lý câu hỏi của khách hàng bằng Google Gemini 2.5 (ưu tiên) và fallback nội bộ nếu chưa cấu hình API key
      */
-    public static function processPrompt(string $prompt, ?int $userId = null): array {
+    public static function processPrompt(string $prompt, ?int $userId = null, array $history = []): array {
         $rawPrompt = trim($prompt);
         $clean = mb_strtolower($rawPrompt, 'UTF-8');
         $db = Database::getConnection();
+
+        $geminiResult = self::callGeminiChat($rawPrompt, $userId, $db, $history);
+        if ($geminiResult !== null) {
+            return $geminiResult;
+        }
 
         // 0. CHÀO HỎI / XÃ GIAO / LỜI CẢM ƠN (Ngắn gọn, thân thiện, lịch sự)
         $greetingWords = ['xin chào', 'xin chao', 'hello', 'hi', 'hey', 'alo', 'alô', 'chào', 'chào bạn', 'chào shop', 'chào ad', 'chào admin', 'shop ơi', 'ad ơi', 'admin ơi', 'hé lô', 'halo', 'hế nhô', 'bạn ơi'];
@@ -736,5 +741,259 @@ class AiService {
         }
 
         return $formatted;
+    }
+
+    /**
+     * Gọi Google Gemini 2.5 API với ngữ cảnh thực đơn, voucher, đơn hàng thật từ CSDL
+     */
+    private static function callGeminiChat(string $prompt, ?int $userId, PDO $db, array $history = []): ?array {
+        $apiKey = trim((string)(getenv('GEMINI_API_KEY') ?: ($_ENV['GEMINI_API_KEY'] ?? '')));
+        if ($apiKey === '' || $prompt === '') {
+            return null;
+        }
+        if (!function_exists('curl_init')) {
+            error_log('[Gemini AI] PHP cURL extension is not enabled.');
+            return null;
+        }
+
+        $model = trim((string)(getenv('GEMINI_MODEL') ?: ($_ENV['GEMINI_MODEL'] ?? 'gemini-3.1-flash-lite')));
+        if ($model === '') {
+            $model = 'gemini-3.1-flash-lite';
+        }
+
+        // 1. Lấy thực đơn thực tế từ MySQL
+        $menuLines = [];
+        try {
+            $menuStmt = $db->query("
+                SELECT p.id, p.name, p.base_price, p.discount_price, c.name AS category_name
+                FROM products p
+                LEFT JOIN categories c ON p.category_id = c.id
+                WHERE p.is_available = 1
+                ORDER BY p.is_featured DESC, p.id ASC
+                LIMIT 80
+            ");
+            foreach (($menuStmt->fetchAll(PDO::FETCH_ASSOC) ?: []) as $row) {
+                $base = (float)($row['base_price'] ?? 0);
+                $disc = (float)($row['discount_price'] ?? 0);
+                $final = ($disc > 0 && $disc < $base) ? $disc : $base;
+                $cat = trim((string)($row['category_name'] ?? 'Khác'));
+                $priceTxt = number_format($final, 0, ',', '.') . 'đ';
+                if ($disc > 0 && $disc < $base) {
+                    $priceTxt .= ' (gốc ' . number_format($base, 0, ',', '.') . 'đ)';
+                }
+                $menuLines[] = "[ID:{$row['id']}] {$row['name']} - {$priceTxt} | Danh mục: {$cat}";
+            }
+        } catch (\Throwable $e) {
+            error_log('[Gemini AI] Menu context error: ' . $e->getMessage());
+        }
+
+        // 2. Lấy voucher công khai đang hoạt động
+        $voucherLines = [];
+        try {
+            $vStmt = $db->query("
+                SELECT code, title, voucher_type, discount_value, min_order_value, max_discount_amount
+                FROM vouchers
+                WHERE is_active = 1 AND is_public = 1
+                  AND (start_date IS NULL OR start_date <= NOW())
+                  AND (end_date IS NULL OR end_date >= NOW())
+                ORDER BY id DESC
+                LIMIT 10
+            ");
+            foreach (($vStmt->fetchAll(PDO::FETCH_ASSOC) ?: []) as $v) {
+                $valTxt = $v['voucher_type'] === 'percent'
+                    ? ((int)$v['discount_value'] . '%')
+                    : (number_format((float)$v['discount_value'], 0, ',', '.') . 'đ');
+                $minTxt = number_format((float)($v['min_order_value'] ?? 0), 0, ',', '.') . 'đ';
+                $voucherLines[] = "{$v['code']} ({$v['title']}, giảm {$valTxt}, đơn tối thiểu {$minTxt})";
+            }
+        } catch (\Throwable $e) {}
+
+        // 3. Tra cứu đơn hàng gần nhất hoặc mã đơn cụ thể
+        $orderContextText = 'Khách chưa đăng nhập hoặc chưa có đơn hàng.';
+        $matchedOrder = null;
+        try {
+            $orderCode = null;
+            if (preg_match('/(?:FF[-_]?[A-Z0-9]+|#\d{3,})/i', $prompt, $m)) {
+                $orderCode = ltrim($m[0], '#');
+            }
+            if ($orderCode) {
+                $oStmt = $db->prepare("SELECT order_code, order_status, total_amount, delivery_address, recipient_name, created_at FROM orders WHERE order_code = ? OR order_code LIKE ? LIMIT 1");
+                $oStmt->execute([$orderCode, "%{$orderCode}%"]);
+                $matchedOrder = $oStmt->fetch(PDO::FETCH_ASSOC) ?: null;
+            } elseif ($userId) {
+                $oStmt = $db->prepare("SELECT order_code, order_status, total_amount, delivery_address, recipient_name, created_at FROM orders WHERE customer_id = ? ORDER BY id DESC LIMIT 1");
+                $oStmt->execute([$userId]);
+                $matchedOrder = $oStmt->fetch(PDO::FETCH_ASSOC) ?: null;
+            }
+
+            if ($matchedOrder) {
+                $statusMap = [
+                    'pending'          => 'Chờ xác nhận',
+                    'placed'           => 'Chờ xác nhận',
+                    'awaiting_payment' => 'Chờ thanh toán QR',
+                    'confirmed'        => 'Đã xác nhận',
+                    'preparing'        => 'Nhà bếp đang chuẩn bị',
+                    'delivering'       => 'Shipper đang giao hàng',
+                    'delivered'        => 'Đã giao thành công',
+                    'completed'        => 'Đã giao thành công',
+                    'cancelled'        => 'Đã hủy'
+                ];
+                $stLabel = $statusMap[$matchedOrder['order_status']] ?? $matchedOrder['order_status'];
+                $totalFmt = number_format((float)$matchedOrder['total_amount'], 0, ',', '.') . 'đ';
+                $orderContextText = "Đơn #{$matchedOrder['order_code']} | Trạng thái: {$stLabel} | Tổng: {$totalFmt} | Giao tới: {$matchedOrder['delivery_address']} | Đặt lúc: {$matchedOrder['created_at']}";
+            }
+        } catch (\Throwable $e) {}
+
+        $systemInstruction = implode("\n", [
+            "Bạn là trợ lý AI chính thức của cửa hàng đặt đồ ăn trực tuyến FASTFOOD tại Buôn Ma Thuột.",
+            "Nhiệm vụ: Trò chuyện tự nhiên, thân thiện bằng tiếng Việt (xưng 'em', gọi khách là 'bạn'), giải đáp mọi thắc mắc, tư vấn món ăn theo sở thích/ngân sách, hỗ trợ thông tin voucher, giao hàng (giao nhanh ~20 phút, hỗ trợ COD & VietQR SePay, hotline 1900 8888) và tra cứu đơn hàng.",
+            "Quy tắc bắt buộc:",
+            "1. Chỉ gợi ý món ăn, giá tiền, mã voucher và thông tin đơn hàng CÓ THẬT trong dữ liệu bên dưới; tuyệt đối không tự bịa tên món hay giá.",
+            "2. Nếu gợi ý món ăn, đưa đúng các ID món đó vào mảng `product_ids` (tối đa 4 ID) để hệ thống hiển thị thẻ đặt món nhanh.",
+            "3. Nếu khách hỏi về tình trạng đơn hàng và có dữ liệu đơn hàng bên dưới, đặt `include_order: true`.",
+            "4. Luôn trả về JSON đúng schema, trong `reply` viết ngắn gọn, rõ ràng, dễ đọc.",
+            "",
+            "--- THỰC ĐƠN HIỆN CÓ ---",
+            !empty($menuLines) ? implode("\n", $menuLines) : "(Đang cập nhật thực đơn)",
+            "",
+            "--- VOUCHER ĐANG MỞ ---",
+            !empty($voucherLines) ? implode("\n", $voucherLines) : "(Hiện chưa có voucher công khai)",
+            "",
+            "--- THÔNG TIN ĐƠN HÀNG CỦA KHÁCH ---",
+            $orderContextText
+        ]);
+
+        // 4. Lịch sử hội thoại gần nhất (tối đa 10 tin)
+        $contents = [];
+        $recentHistory = array_slice($history, -10);
+        foreach ($recentHistory as $h) {
+            $msgText = trim((string)($h['message'] ?? ''));
+            if ($msgText === '') continue;
+            $sender = (string)($h['sender'] ?? 'user');
+            $role = ($sender === 'user') ? 'user' : 'model';
+            $contents[] = [
+                'role'  => $role,
+                'parts' => [['text' => $msgText]]
+            ];
+        }
+        $contents[] = [
+            'role'  => 'user',
+            'parts' => [['text' => $prompt]]
+        ];
+
+        $payload = [
+            'system_instruction' => [
+                'parts' => [['text' => $systemInstruction]]
+            ],
+            'contents' => $contents,
+            'generationConfig' => [
+                'temperature'      => 0.7,
+                'maxOutputTokens'  => 1024,
+                'responseMimeType' => 'application/json',
+                'responseSchema'   => [
+                    'type'       => 'OBJECT',
+                    'properties' => [
+                        'reply'         => ['type' => 'STRING'],
+                        'product_ids'   => ['type' => 'ARRAY', 'items' => ['type' => 'INTEGER']],
+                        'include_order' => ['type' => 'BOOLEAN'],
+                        'suggestions'   => ['type' => 'ARRAY', 'items' => ['type' => 'STRING']],
+                    ],
+                    'required' => ['reply', 'product_ids', 'include_order', 'suggestions']
+                ]
+            ]
+        ];
+
+        $url = 'https://generativelanguage.googleapis.com/v1beta/models/' . rawurlencode($model) . ':generateContent?key=' . urlencode($apiKey);
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_POST           => true,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_HTTPHEADER     => ['Content-Type: application/json'],
+            CURLOPT_POSTFIELDS     => json_encode($payload, JSON_UNESCAPED_UNICODE),
+            CURLOPT_TIMEOUT        => 20,
+            CURLOPT_CONNECTTIMEOUT => 8,
+        ]);
+
+        $respBody = curl_exec($ch);
+        $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $curlErr  = curl_error($ch);
+        curl_close($ch);
+
+        if ($respBody === false || $httpCode < 200 || $httpCode >= 300) {
+            error_log("[Gemini AI] HTTP {$httpCode} error: {$curlErr} | Body: " . substr((string)$respBody, 0, 300));
+            return null;
+        }
+
+        $decoded = json_decode($respBody, true);
+        $rawText = $decoded['candidates'][0]['content']['parts'][0]['text'] ?? '';
+        if ($rawText === '') {
+            return null;
+        }
+
+        $aiJson = json_decode($rawText, true);
+        if (!is_array($aiJson) || empty(trim((string)($aiJson['reply'] ?? '')))) {
+            return [
+                'reply'       => trim((string)$rawText),
+                'products'    => [],
+                'suggestions' => ['🍜 Hôm nay ăn gì?', '🎁 Xem voucher ưu đãi', '📦 Tra cứu đơn hàng']
+            ];
+        }
+
+        // Lấy thông tin thẻ sản phẩm thật từ CSDL theo product_ids do Gemini chọn
+        $products = [];
+        $pickedIds = array_values(array_unique(array_filter(array_map('intval', (array)($aiJson['product_ids'] ?? [])), fn($id) => $id > 0)));
+        if (!empty($pickedIds)) {
+            $pickedIds = array_slice($pickedIds, 0, 4);
+            $placeholders = implode(',', array_fill(0, count($pickedIds), '?'));
+            $pStmt = $db->prepare("SELECT id, name, base_price, discount_price, image_url FROM products WHERE is_available = 1 AND id IN ({$placeholders})");
+            $pStmt->execute($pickedIds);
+            $rowsById = [];
+            foreach (($pStmt->fetchAll(PDO::FETCH_ASSOC) ?: []) as $pr) {
+                $rowsById[(int)$pr['id']] = $pr;
+            }
+            $orderedRows = [];
+            foreach ($pickedIds as $pid) {
+                if (isset($rowsById[$pid])) {
+                    $orderedRows[] = $rowsById[$pid];
+                }
+            }
+            $products = self::formatProducts($orderedRows);
+        }
+
+        $orderCard = null;
+        if (!empty($aiJson['include_order']) && $matchedOrder) {
+            $statusMap = [
+                'pending'          => 'Chờ xác nhận',
+                'placed'           => 'Chờ xác nhận',
+                'awaiting_payment' => 'Chờ thanh toán QR',
+                'confirmed'        => 'Đã xác nhận',
+                'preparing'        => 'Nhà bếp đang chuẩn bị',
+                'delivering'       => 'Shipper đang giao hàng',
+                'delivered'        => 'Đã giao thành công',
+                'completed'        => 'Đã giao thành công',
+                'cancelled'        => 'Đã hủy'
+            ];
+            $orderCard = [
+                'orderCode'     => $matchedOrder['order_code'],
+                'status'        => $matchedOrder['order_status'],
+                'displayStatus' => $statusMap[$matchedOrder['order_status']] ?? $matchedOrder['order_status'],
+                'totalAmount'   => (float)$matchedOrder['total_amount'],
+                'isAuthorized'  => true,
+                'found'         => true
+            ];
+        }
+
+        $suggestions = array_values(array_filter(array_map(fn($s) => trim((string)$s), (array)($aiJson['suggestions'] ?? []))));
+        if (empty($suggestions)) {
+            $suggestions = ['🍜 Gợi ý món bán chạy', '🎁 Có voucher gì hôm nay?', '📦 Kiểm tra đơn hàng'];
+        }
+
+        return [
+            'reply'       => trim((string)$aiJson['reply']),
+            'products'    => $products,
+            'order'       => $orderCard,
+            'suggestions' => array_slice($suggestions, 0, 4),
+            'model'       => $model
+        ];
     }
 }
